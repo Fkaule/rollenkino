@@ -1,0 +1,7 @@
+{
+  "name": "rollenkino",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node tests/fit_test.mjs" },
+  "devDependencies": { "@garmin/fitsdk": "^21.0.0" }
+}

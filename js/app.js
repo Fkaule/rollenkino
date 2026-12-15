@@ -1,0 +1,224 @@
+import { TRAININGS, STUFEN, segBei, profil } from './trainings.js';
+import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, zielSetzen, simStarten } from './geraete.js';
+import { videoLaden, video, musik, piep, gemerkt, quelleGueltig, gesehenAnzahl, gesehenVergessen, LOKAL } from './medien.js';
+import { fitDatei, kennzahlen } from './fit.js';
+
+const $ = id => document.getElementById(id);
+const uhr = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const NAMEN = { w: 'Einfahren', p: 'Erholung', c: 'Ausfahren' };
+const VORLAUF = 10, NACHLAUF = 20;           // Musik: Sekunden vor und nach dem Start eines Intervalls
+const PULS_ZEIT = 10, PULS_DAUER = 20, PULS_RUHE = 120;   // Puls so lange zu hoch, so lange Hinweis, so lange Ruhe danach
+
+// ---------- Einstellungen (bleiben im Browser) ----------
+const E = { quelle: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, musikGanz: false, senken: false, training: 'sweetspot37' };
+try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } catch {}
+const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
+
+for (const el of document.querySelectorAll('[data-e]')) {
+  const k = el.dataset.e, haken = el.type === 'checkbox';
+  if (haken) el.checked = E[k]; else el.value = E[k];
+  el.addEventListener('input', () => { E[k] = haken ? el.checked : el.type === 'number' ? +el.value : el.value; sichern(); startZeigen(); });
+}
+
+// ---------- Startseite ----------
+$('trainings').innerHTML = TRAININGS.map(w => `
+  <button class="training" data-id="${w.id}">
+    <svg viewBox="0 0 ${w.D} 160" preserveAspectRatio="none">${profil(w)}</svg>
+    <b>${w.name}</b>
+    <span>${Math.round(w.D / 60)} min · ${STUFEN[w.stufe]}</span>
+    <span class="stufe">${'<i></i>'.repeat(w.stufe)}${'<i class="leer"></i>'.repeat(5 - w.stufe)}</span>
+    <small>${w.text}</small>
+  </button>`).join('');
+$('trainings').addEventListener('click', e => {
+  const b = e.target.closest('.training'); if (!b) return;
+  E.training = b.dataset.id; sichern(); startZeigen();
+});
+
+function startZeigen() {
+  for (const b of document.querySelectorAll('.training')) b.classList.toggle('gewaehlt', b.dataset.id === E.training);
+  const m = gemerkt(E.quelle);
+  $('merker').textContent = !E.quelle.trim() ? 'Ohne Video läuft nur das Training.'
+    : !quelleGueltig(E.quelle) ? 'Das ist keine YouTube-Adresse.'
+    : (m ? `Zuletzt: ${m.titel || 'Video'}, Minute ${Math.floor(m.zeit / 60)}. ` : '') + 'Gesehene Videos werden übersprungen, angefangene laufen an ihrer Stelle weiter.';
+  $('b-vergessen').hidden = !gesehenAnzahl();
+  $('b-vergessen').textContent = `Gesehene vergessen (${gesehenAnzahl()})`;
+  $('b-trainer').textContent = werte.trainer ? `Trainer: ${werte.trainer}${werte.erg ? '' : ' (nur Leistung)'}` : 'Trainer verbinden';
+  $('b-gurt').textContent = werte.gurt ? `Pulsgurt: ${werte.gurt}` : 'Pulsgurt verbinden';
+  $('b-trainer').classList.toggle('an', !!werte.trainer); $('b-gurt').classList.toggle('an', !!werte.gurt);
+}
+beiAenderung(startZeigen);
+$('b-vergessen').addEventListener('click', () => { if (confirm('Alle Videos wieder als ungesehen behandeln?')) { gesehenVergessen(); startZeigen(); } });
+startZeigen();
+
+const geraet = verbinden => async () => {
+  try { await verbinden(); $('g-hinweis').textContent = werte.trainer ? '' : 'Ohne Trainer startet ein Simulator zum Ausprobieren.'; }
+  catch (err) { if (err.name !== 'NotFoundError') $('g-hinweis').textContent = 'Verbinden hat nicht geklappt: ' + err.message; }   // NotFoundError = Auswahl abgebrochen
+};
+$('b-trainer').addEventListener('click', geraet(trainerVerbinden));
+$('b-gurt').addEventListener('click', geraet(gurtVerbinden));
+
+// ---------- Fahrt ----------
+const S = {
+  W: null, t: 0, zeit: 0, zuletzt: 0, uhr: 0, sek: -1, segK: 0, s: null,
+  bias: 1, ziel: 0, v: 0, dist: 0, punkte: [], grenzen: [],
+  still: 0, pauseHand: false, pause: false, ansage: null,
+  hoch: 0, alarmBis: -1, alarmSperre: 0, alarm: false,
+  laut: false, halt: false, auf: 0, name: '',
+};
+window.rk = { S, E, werte };                 // zum Nachsehen in der Konsole
+
+$('los').addEventListener('click', () => {
+  S.W = TRAININGS.find(w => w.id === E.training);
+  S.bias = E.intensitaet / 100;
+  const d = new Date(), zwei = n => String(n).padStart(2, '0');
+  S.name = `rollenkino_${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}_${zwei(d.getHours())}${zwei(d.getMinutes())}_${S.W.id}.fit`;
+  if (!werte.trainer) simStarten(() => S.pause ? 0 : S.ziel, E.ftp);
+  $('start').hidden = true; $('fahrt').hidden = false;
+  const svg = document.querySelector('#profil svg');
+  const hoch = Math.max(...S.W.seg.map(s => Math.max(s.a, s.b))) + 8;   // die Leiste nutzt ihre ganze Höhe bis zur stärksten Vorgabe
+  svg.setAttribute('viewBox', `0 ${160 - hoch} ${S.W.D} ${hoch}`); svg.innerHTML = profil(S.W);
+  piep(1, 0.01);                             // weckt den Ton, solange der Klick noch gilt
+  musik.laden();
+  videoLaden(E.quelle);                      // die Fahrt wartet nicht auf das Video
+  navigator.wakeLock?.request('screen').catch(() => {});   // Bildschirm bleibt an
+  S.zuletzt = performance.now();
+  S.uhr = setInterval(takt, 250);
+});
+
+function takt() {
+  const jetzt = performance.now(), dt = Math.min(5, (jetzt - S.zuletzt) / 1000);
+  S.zuletzt = jetzt;
+
+  // Pause von Hand oder von selbst, wenn niemand tritt
+  S.still = werte.sim || werte.watt > 5 ? 0 : S.still + dt;
+  S.pause = S.pauseHand || S.still > 4;
+  if (!S.pause) fahren(dt);
+  if (!S.W) return;                          // die Fahrt ist gerade zu Ende gegangen
+
+  // Video hält bei Pause, Ansage und Pulshinweis; Musik läuft bei den letzten beiden
+  const laut = !S.pause && !!(S.ansage || S.alarm), halt = S.pause || laut;
+  if (laut !== S.laut) { S.laut = laut; laut ? musik.an() : musik.aus(); }
+  if (halt !== S.halt) {                     // Vorhang zu und Video an, oder Vorhang auf und das Video kurz danach weiter
+    S.halt = halt; clearTimeout(S.auf);
+    $('vorhang').classList.toggle('zu', halt);
+    if (halt) video.halt(); else S.auf = setTimeout(() => video.weiter(), 700);
+  }
+  zeichnen();
+}
+
+function fahren(dt) {
+  S.t += dt; S.zeit += dt;
+  if (S.t >= S.W.D) return beenden();
+  const s = S.s = segBei(S.W, S.t);
+  S.ziel = Math.round(E.ftp * s.pct / 100 * S.bias);
+  if (E.erg) zielSetzen(S.ziel);
+
+  // Tempo wie auf flacher Straße, nur für Strecke und Geschwindigkeit in der Datei
+  const m = E.gewicht + 9, watt = werte.watt || 0;
+  S.v = Math.max(0, S.v + (watt / Math.max(S.v, 1.5) - 0.5 * 1.2 * 0.32 * S.v * S.v - 0.004 * m * 9.81) / m * dt);
+  S.dist += S.v * dt;
+
+  // Aufzeichnung: ein Punkt je gefahrene Sekunde, eine Runde je Abschnitt
+  if (s.k !== S.segK) { S.segK = s.k; S.grenzen.push(S.punkte.length); }
+  while (S.punkte.length < Math.floor(S.zeit)) {
+    const vor = S.punkte[S.punkte.length - 1];
+    S.punkte.push({ t: Math.max(vor ? vor.t + 1 : 0, Math.round(Date.now() / 1000)), w: watt, hf: werte.hf, kad: werte.kad, v: S.v, dist: S.dist });
+    if (S.punkte.length % 60 === 0) { speichern(); video.merken(); }
+  }
+
+  // Signaltöne: 3, 2, 1 vor jedem Intervall, ein langer Ton zum Start, ein tiefer zum Ende
+  const sek = Math.floor(S.t);
+  if (sek !== S.sek) {
+    S.sek = sek;
+    for (const l of S.W.laeufe) {
+      if (l.t - sek >= 1 && l.t - sek <= 3) piep(660, 0.12);
+      if (l.t === sek) piep(990, 0.5);
+      if (l.ende === sek && l.ende - l.t >= 60) piep(440, 0.4);
+    }
+  }
+
+  // Ansage: kurz vor dem Intervall bis kurz danach (oder bis zu seinem Ende)
+  S.ansage = S.W.laeufe.find(l => l.ansage && S.t >= l.t - VORLAUF && S.t < (E.musikGanz ? l.ende : Math.min(l.ende, l.t + NACHLAUF))) || null;
+
+  // Puls zu hoch
+  S.hoch = werte.hf >= E.grenze ? S.hoch + dt : 0;
+  if (S.hoch >= PULS_ZEIT && S.t >= S.alarmSperre) {
+    S.alarmBis = S.t + PULS_DAUER; S.alarmSperre = S.t + PULS_DAUER + PULS_RUHE; S.hoch = 0;
+    if (E.senken) S.bias = Math.max(0.5, S.bias - 0.1);
+  }
+  S.alarm = S.t < S.alarmBis;
+}
+
+function zeichnen() {
+  const s = S.s || segBei(S.W, S.t), W = S.W;
+  $('z-seg').textContent = s.seg.art === 'i' ? `Intervall ${s.seg.nr}/${W.laeufe.length}` : NAMEN[s.seg.art];
+  $('z-rest').textContent = uhr(s.rest);
+  $('z-watt').textContent = werte.watt ?? '·';
+  $('z-ziel').textContent = `Ziel ${S.ziel} W` + (Math.abs(S.bias - 1) > 0.001 ? ` (${Math.round(S.bias * 100)} %)` : '');
+  $('z-hf').textContent = werte.hf ? Math.round(werte.hf) : '·';
+  $('z-hf').classList.toggle('warn', werte.hf >= E.grenze);
+  $('z-kad').textContent = werte.kad ?? '·';
+  $('z-watt').classList.toggle('warn', s.seg.art === 'i' && werte.watt !== null && Math.abs(werte.watt - S.ziel) > 0.15 * S.ziel);
+  $('z-status').textContent = werte.sim ? 'Simulator' : !werte.trainer ? 'Trainer getrennt' : '';
+  $('z-gesamt').textContent = 'noch ' + uhr(W.D - S.t);
+  $('gefahren').style.width = (100 * S.t / W.D) + '%';
+
+  const a = S.ansage;
+  let kopf = '', gross = '', unten = '', art = '';
+  if (S.pause) { art = 'pause'; kopf = 'Pause'; gross = uhr(W.D - S.t); unten = S.pauseHand ? 'Weiter mit der Leertaste' : werte.trainer ? 'Lostreten, dann geht es weiter' : 'Trainer nicht verbunden'; }
+  else if (S.alarm) { art = 'alarm'; kopf = 'Puls zu hoch'; gross = Math.round(werte.hf); unten = E.senken ? `Ziel auf ${Math.round(S.bias * 100)} % gesenkt` : `Grenze ${E.grenze}, ruhig weitertreten`; }
+  else if (a) {
+    const watt = pct => Math.round(E.ftp * pct / 100 * S.bias);
+    kopf = `Intervall ${a.nr} von ${W.laeufe.length}`;
+    if (S.t < a.t) { gross = `${uhr(a.ende - a.t)} bei ${a.min === a.max ? watt(a.min) : watt(a.min) + ' bis ' + watt(a.max)} W`; unten = `in ${Math.ceil(a.t - S.t)}`; }
+    else { art = 'los'; gross = 'Los'; unten = `noch ${uhr(a.ende - S.t)}`; }
+  }
+  $('ansage').className = (kopf ? 'da ' : '') + art;
+  if (kopf) { $('a-kopf').textContent = kopf; $('a-gross').textContent = gross; $('a-unten').textContent = unten; }   // beim Ausblenden bleibt der letzte Text stehen
+}
+
+// ---------- Tasten ----------
+addEventListener('keydown', e => {
+  if (!S.W || $('fahrt').hidden) return;
+  const tun = {
+    ' ': () => { S.pauseHand = !S.pauseHand; },
+    ArrowUp: () => { S.bias = Math.min(1.5, S.bias + 0.05); },
+    ArrowDown: () => { S.bias = Math.max(0.5, S.bias - 0.05); },
+    ArrowRight: () => { if (S.s) S.t = S.s.seg.t0 + S.s.seg.d; },
+    n: () => video.naechstes(),
+    h: () => $('leiste').classList.toggle('aus'),
+    f: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
+    Escape: () => { if (confirm('Fahrt beenden und speichern?')) beenden(); },
+  }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (tun) { e.preventDefault(); tun(); }
+});
+// Nach einem Klick ins Video landen die Tasten bei YouTube: den Fokus zurückholen
+addEventListener('blur', () => setTimeout(() => { if (S.W && document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 1500));
+
+// ---------- Speichern und Ende ----------
+const datei = () => fitDatei(S.punkte, S.grenzen, E.ftp);
+async function speichern() {
+  if (!LOKAL || S.punkte.length < 30) return null;   // ohne eigenen Server geht die Fahrt nirgendwohin, nur in den Download am Ende
+  try { return (await (await fetch('/api/fahrt?name=' + S.name, { method: 'POST', body: datei() })).json()).pfad; } catch { return null; }
+}
+
+async function beenden() {
+  clearInterval(S.uhr);
+  const W = S.W; S.W = null;
+  if (E.erg) zielSetzen(null);
+  musik.aus(); video.merken(); video.halt();
+  if (document.fullscreenElement) document.exitFullscreen();
+  $('fahrt').hidden = true; $('ende').hidden = false;
+  $('e-titel').textContent = `${W.name} · ${Math.round(S.bias * 100)} %`;
+  if (S.punkte.length < 30) { $('e-zahlen').textContent = 'Zu kurz zum Speichern (unter 30 Sekunden).'; $('e-zeigen').hidden = $('e-laden').hidden = true; return; }
+  const k = kennzahlen(S.punkte, E.ftp), zahl = (wert, name) => `<div><b>${wert}</b><span>${name}</span></div>`;
+  $('e-zahlen').innerHTML = zahl(uhr(k.sekunden), 'Fahrzeit') + zahl(Math.round(k.watt) + ' W', 'Leistung im Mittel') + zahl(Math.round(k.np) + ' W', 'Normalized Power')
+    + zahl(k.hf ? Math.round(k.hf) : '·', 'Puls im Mittel') + zahl(k.hfMax ? Math.round(k.hfMax) : '·', 'Puls höchstens') + zahl(Math.round(k.kj) + ' kJ', 'Arbeit') + zahl((k.strecke / 1000).toFixed(1).replace('.', ',') + ' km', 'Strecke');
+  const pfad = await speichern();
+  $('e-datei').textContent = pfad ? 'Gespeichert: ' + pfad : LOKAL ? 'Der Server hat die Datei nicht gespeichert, bitte herunterladen.' : 'Hier wird nichts von selbst gespeichert: bitte die Datei herunterladen.';
+  $('e-zeigen').hidden = !pfad;
+  $('e-laden').href = URL.createObjectURL(new Blob([datei()], { type: 'application/octet-stream' }));
+  $('e-laden').download = S.name;
+}
+$('e-zeigen').addEventListener('click', () => fetch('/api/zeigen?name=' + S.name, { method: 'POST' }));
+$('e-neu').addEventListener('click', () => location.reload());

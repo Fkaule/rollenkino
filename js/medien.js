@@ -1,0 +1,156 @@
+// Video (YouTube-Playlist oder einzelnes Video), Musik aus dem Ordner musik/ und Signaltöne.
+
+// Läuft die Seite vom eigenen Server (server.py)? Nur dann gibt es den Musikordner und das Speichern der Fahrten.
+export const LOKAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+
+// ---------- Video ----------
+let yt = null, selbstAngehalten = false, schluessel = '';
+
+function zerlegen(text) {
+  const t = text.trim();
+  const liste = /[?&]list=([\w-]+)/.exec(t)?.[1] || (/^(PL|UU|FL|OL|RD)[\w-]{10,}$/.test(t) ? t : null);
+  const film = /(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/|\/live\/)([\w-]{11})/.exec(t)?.[1] || (/^[\w-]{11}$/.test(t) ? t : null);
+  return { liste, film };
+}
+export const quelleGueltig = text => { const q = zerlegen(text); return !!(q.liste || q.film); };
+
+// Was schon gesehen ist, je Video: 'x' = zu Ende gesehen, Zahl = bis zu dieser Sekunde. Bleibt im Browser.
+const stand = (() => { try { return JSON.parse(localStorage.getItem('rk-videos')) || {}; } catch { return {}; } })();
+const standSichern = () => localStorage.setItem('rk-videos', JSON.stringify(stand));
+export const gesehenAnzahl = () => Object.values(stand).filter(v => v === 'x').length;
+export function gesehenVergessen() { for (const k in stand) delete stand[k]; standSichern(); localStorage.removeItem('rk-merker'); }
+
+// Das zuletzt gelaufene Video dieser Quelle (für die Startseite)
+export function gemerkt(text) {
+  const q = zerlegen(text);
+  try { const m = JSON.parse(localStorage.getItem('rk-merker')); return m && m.quelle === (q.liste || q.film) ? m : null; } catch { return null; }
+}
+
+let istListe = false, gestartet = false, aktuell = '';
+const kennung = () => yt.getVideoData()?.video_id;
+// Platz des ersten Videos ab `ab`, das noch nicht zu Ende gesehen ist (-1: keines mehr)
+function offen(ab) {
+  const l = yt.getPlaylist() || [];
+  for (let i = ab; i < l.length; i++) if (stand[l[i]] !== 'x') return i;
+  return -1;
+}
+const weiterspringen = () => { const i = offen(yt.getPlaylistIndex() + 1); if (i >= 0) yt.playVideoAt(i); return i >= 0; };
+
+function zustand(e) {
+  const id = kennung();
+  if (istListe && e.data === 5 && !gestartet) { gestartet = true; yt.playVideoAt(Math.max(0, offen(0))); }   // Liste liegt bereit: beim ersten offenen Video anfangen
+  else if (e.data === 0 && id) { stand[id] = 'x'; standSichern(); if (istListe) weiterspringen(); }              // zu Ende gesehen
+  else if (e.data === 1 && id && id !== aktuell) {                                                                // ein anderes Video läuft an
+    aktuell = id;
+    if (stand[id] === 'x' && istListe && weiterspringen()) return;                                                // schon gesehen: überspringen
+    if (stand[id] > 15) yt.seekTo(stand[id] - 5, true);                                                           // angefangen: dort weiter
+  }
+}
+
+// Lädt den Player. Eine Playlist beginnt beim ersten Video, das noch nicht zu Ende gesehen ist. Ohne gültige Adresse passiert nichts.
+export function videoLaden(text) {
+  const q = zerlegen(text);
+  schluessel = q.liste || q.film;
+  if (!schluessel) return;
+  istListe = !!q.liste;
+  window.onYouTubeIframeAPIReady = () => {
+    yt = new YT.Player('video', {
+      width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0 }, ...(q.liste ? {} : { videoId: q.film }),
+      events: {
+        onReady: () => { if (q.liste) yt.cuePlaylist({ listType: 'playlist', list: q.liste }); else yt.playVideo(); },
+        onStateChange: zustand,
+        onError: () => { if (q.liste) yt.nextVideo(); },   // gesperrte oder gelöschte Videos überspringen
+      },
+    });
+  };
+  document.head.append(Object.assign(document.createElement('script'), { src: 'https://www.youtube.com/iframe_api' }));
+}
+
+const bereit = () => yt && yt.getPlayerState;
+export const video = {
+  // hält nur an, was gerade läuft, und setzt nur fort, was es selbst angehalten hat
+  halt() { if (bereit() && [1, 3].includes(yt.getPlayerState())) { yt.pauseVideo(); selbstAngehalten = true; } },
+  weiter() { if (bereit() && selbstAngehalten) yt.playVideo(); selbstAngehalten = false; },
+  // hakt das laufende Video als gesehen ab und geht zum nächsten offenen
+  naechstes() {
+    if (!bereit()) return;
+    const id = kennung();
+    if (id) { stand[id] = 'x'; standSichern(); }
+    if (!weiterspringen()) yt.nextVideo();
+  },
+  // merkt die Stelle des laufenden Videos; kurz vor Schluss gilt es als gesehen
+  merken() {
+    if (!bereit()) return;
+    const id = kennung(), t = yt.getCurrentTime(), d = yt.getDuration();
+    if (!id || !t) return;
+    if (stand[id] !== 'x') stand[id] = d && d - t < 20 ? 'x' : Math.floor(t);
+    standSichern();
+    localStorage.setItem('rk-merker', JSON.stringify({ quelle: schluessel, zeit: t, titel: yt.getVideoData().title }));
+  },
+};
+
+// ---------- Töne ----------
+let ctx = null;
+const klang = () => ctx || (ctx = new AudioContext());
+
+export function piep(hz, dauer) {
+  const c = klang(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+  o.frequency.value = hz; o.connect(g); g.connect(c.destination);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  o.start(t); o.stop(t + dauer + 0.05);
+}
+
+// ---------- Musik ----------
+// Liegen Dateien in musik/, laufen sie der Reihe nach (zufällig gemischt) und machen dort weiter, wo sie aufgehört haben.
+// Sonst spielt ein einfacher Takt aus dem Rechner.
+const audio = new Audio();
+let titel = [], nr = 0, blende = 0, takt = null;
+const setzen = () => { audio.src = '/musik/' + encodeURIComponent(titel[nr % titel.length]); };
+
+function blenden(ziel) {
+  clearInterval(blende);
+  blende = setInterval(() => {
+    audio.volume = Math.max(0, Math.min(1, audio.volume + (ziel > audio.volume ? 0.1 : -0.1)));
+    if (Math.abs(audio.volume - ziel) < 0.05) { clearInterval(blende); if (!ziel) audio.pause(); }
+  }, 80);
+}
+
+function taktAn() {
+  const c = klang(), aus = c.createGain(), achtel = 60 / 128 / 2, bass = [55, 55, 65.4, 49];
+  aus.gain.value = 0.0001; aus.gain.exponentialRampToValueAtTime(0.6, c.currentTime + 0.8); aus.connect(c.destination);
+  const ton = (art, hz, t, laut, dauer, hzEnde) => {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = art; o.frequency.setValueAtTime(hz, t); if (hzEnde) o.frequency.exponentialRampToValueAtTime(hzEnde, t + dauer);
+    g.gain.setValueAtTime(laut, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+    o.connect(g); g.connect(aus); o.start(t); o.stop(t + dauer + 0.02);
+  };
+  let dran = c.currentTime + 0.05, schritt = 0;
+  const uhr = setInterval(() => {
+    for (; dran < c.currentTime + 0.3; dran += achtel, schritt++) {
+      const grund = bass[Math.floor(schritt / 8) % 4];
+      if (schritt % 2 === 0) ton('sine', 150, dran, 1, 0.22, 45);          // Bassdrum auf jeden Schlag
+      else ton('square', 6200, dran, 0.04, 0.04);                          // Hi-Hat dazwischen
+      ton('triangle', grund * (schritt % 2 ? 2 : 1), dran, 0.35, 0.2);     // Bass in Oktaven
+      if (schritt % 8 === 6) ton('triangle', grund * 6, dran, 0.12, 0.3);  // ein heller Ton je Takt
+    }
+  }, 60);
+  takt = { aus, uhr };
+}
+
+function taktAus() {
+  const c = klang(), { aus, uhr } = takt; takt = null;
+  aus.gain.setValueAtTime(aus.gain.value, c.currentTime); aus.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.6);
+  setTimeout(() => { clearInterval(uhr); aus.disconnect(); }, 700);
+}
+
+export const musik = {
+  async laden() {
+    if (!LOKAL) return;
+    try { titel = (await (await fetch('/api/musik')).json()).sort(() => Math.random() - 0.5); } catch { titel = []; }
+    if (!titel.length) return;
+    setzen();
+    audio.addEventListener('ended', () => { nr++; setzen(); audio.play(); });
+  },
+  an() { if (titel.length) { audio.volume = 0; audio.play(); blenden(1); } else if (!takt) taktAn(); },
+  aus() { if (titel.length) blenden(0); else if (takt) taktAus(); },
+};

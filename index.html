@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rollenkino</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<main id="start">
+  <header>
+    <h1>Rollenkino</h1>
+    <p>Intervalle fahren, Video schauen.</p>
+  </header>
+
+  <section>
+    <h2>Video</h2>
+    <input id="quelle" data-e="quelle" type="text" placeholder="Adresse einer YouTube-Playlist oder eines Videos einfügen" spellcheck="false">
+    <p class="hinweis"><span id="merker"></span> <button id="b-vergessen" class="klein" hidden></button></p>
+  </section>
+
+  <section>
+    <h2>Training</h2>
+    <div id="trainings"></div>
+  </section>
+
+  <section>
+    <h2>Geräte</h2>
+    <div class="reihe">
+      <button id="b-trainer">Trainer verbinden</button>
+      <button id="b-gurt">Pulsgurt verbinden</button>
+    </div>
+    <p class="hinweis" id="g-hinweis">Ohne Trainer startet ein Simulator zum Ausprobieren.</p>
+  </section>
+
+  <section>
+    <h2>Einstellungen</h2>
+    <div class="felder">
+      <label>FTP <span><input data-e="ftp" type="number" min="80" max="500"> W</span></label>
+      <label>Pulsgrenze <span><input data-e="grenze" type="number" min="100" max="220"> Schläge</span></label>
+      <label>Gewicht <span><input data-e="gewicht" type="number" min="40" max="150"> kg</span></label>
+      <label>Intensität <span><input data-e="intensitaet" type="number" min="50" max="130" step="5"> %</span></label>
+    </div>
+    <label class="haken"><input data-e="erg" type="checkbox"> ERG-Modus: der Trainer stellt die Zielleistung selbst ein</label>
+    <label class="haken"><input data-e="musikGanz" type="checkbox"> Musik über das ganze Intervall (sonst nur 10 s davor und 20 s danach)</label>
+    <label class="haken"><input data-e="senken" type="checkbox"> Bei zu hohem Puls die Zielleistung um 10 % senken</label>
+  </section>
+
+  <button id="los">Start</button>
+  <p class="hinweis tasten">Tasten während der Fahrt: Leertaste Pause · Pfeil hoch und runter Intensität · Pfeil rechts Abschnitt überspringen · N Video als gesehen abhaken und weiter · H Leiste aus und ein · F Vollbild · Esc beenden</p>
+</main>
+
+<div id="fahrt" hidden>
+  <div id="buehne">
+    <div id="video"></div>
+    <div id="vorhang"><i></i><i></i></div>
+    <div id="ansage"><div class="karte"><div id="a-kopf"></div><div id="a-gross"></div><div id="a-unten"></div></div></div>
+  </div>
+  <div id="leiste">
+    <div id="profil"><svg preserveAspectRatio="none"></svg><div id="gefahren"></div></div>
+    <div id="zahlen">
+      <span class="links"><span id="z-seg"></span><b id="z-rest"></b></span>
+      <span class="mitte">
+        <span><b id="z-watt"></b><i>W</i></span>
+        <span id="z-ziel"></span>
+        <span><b id="z-hf"></b><i>Puls</i></span>
+        <span><b id="z-kad"></b><i>U/min</i></span>
+      </span>
+      <span class="rechts"><span id="z-status"></span><span id="z-gesamt"></span></span>
+    </div>
+  </div>
+</div>
+
+<div id="ende" hidden>
+  <div class="karte">
+    <h1>Geschafft</h1>
+    <p id="e-titel"></p>
+    <div id="e-zahlen"></div>
+    <p class="hinweis" id="e-datei"></p>
+    <div class="reihe">
+      <button id="e-zeigen">Datei im Finder zeigen</button>
+      <a class="knopf" id="e-laden">Datei herunterladen</a>
+      <a class="knopf" href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava-Upload öffnen</a>
+      <button id="e-neu">Neue Fahrt</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

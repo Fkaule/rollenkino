@@ -1,0 +1,101 @@
+// Bluetooth: Smart-Trainer (FTMS, z. B. Kickr Core) mit ERG-Vorgabe und Pulsgurt. Dazu ein Simulator zum Ausprobieren.
+
+export const werte = { watt: null, kad: null, hf: null, trainer: '', gurt: '', erg: false, sim: false };
+const hoerer = new Set();
+export const beiAenderung = f => hoerer.add(f);
+const melde = () => hoerer.forEach(f => f());
+
+const FTMS = 0x1826, BIKE = 0x2AD2, PUNKT = 0x2AD9;
+let punkt = null, wunsch, gesendet, beschaeftigt = false, gehoert = 0;
+
+// Indoor Bike Data: erst ein Flag-Wort, dann nur die Felder, die die Flags ankündigen, in fester Reihenfolge
+function bikeDaten(d) {
+  const f = d.getUint16(0, true);
+  let o = 2;
+  if (!(f & 0x01)) o += 2;                                  // Geschwindigkeit
+  if (f & 0x02) o += 2;                                     // mittlere Geschwindigkeit
+  if (f & 0x04) { werte.kad = Math.round(d.getUint16(o, true) / 2); o += 2; }
+  if (f & 0x08) o += 2;                                     // mittlere Trittfrequenz
+  if (f & 0x10) o += 3;                                     // Strecke
+  if (f & 0x20) o += 2;                                     // Widerstand
+  if (f & 0x40) { werte.watt = Math.max(0, d.getInt16(o, true)); gehoert = performance.now(); }
+}
+
+async function trainerEinrichten(dev) {
+  const server = await dev.gatt.connect();
+  punkt = null; werte.erg = false;
+  let ftms = null, leistung = null;
+  try { ftms = await server.getPrimaryService(FTMS); } catch {}
+  try { leistung = await (await server.getPrimaryService('cycling_power')).getCharacteristic('cycling_power_measurement'); } catch {}
+  if (!ftms && !leistung) throw new Error('Das Gerät meldet keine Leistung.');
+  if (leistung) {
+    leistung.addEventListener('characteristicvaluechanged', e => { werte.watt = Math.max(0, e.target.value.getInt16(2, true)); gehoert = performance.now(); });
+    await leistung.startNotifications();
+  }
+  if (!ftms) return;
+  const bike = await ftms.getCharacteristic(BIKE);
+  bike.addEventListener('characteristicvaluechanged', e => bikeDaten(e.target.value));
+  await bike.startNotifications();
+  try {                                                     // Steuerung: ohne sie gibt es nur Messwerte, kein ERG
+    const p = await ftms.getCharacteristic(PUNKT);
+    await p.startNotifications();
+    await p.writeValueWithResponse(Uint8Array.of(0x00));    // Kontrolle anfordern
+    try { await p.writeValueWithResponse(Uint8Array.of(0x07)); } catch {}   // Start, manche Trainer wollen das
+    punkt = p; werte.erg = true; gesendet = undefined; senden();
+  } catch {}
+}
+
+async function gurtEinrichten(dev) {
+  const server = await dev.gatt.connect();
+  const ch = await (await server.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
+  ch.addEventListener('characteristicvaluechanged', e => { const d = e.target.value; werte.hf = d.getUint8(0) & 1 ? d.getUint16(1, true) : d.getUint8(1); });
+  await ch.startNotifications();
+}
+
+// Gerät wählen (Fenster des Browsers), verbinden und bei Abbruch der Verbindung von selbst wieder suchen
+async function verbinden(optionen, einrichten, feld) {
+  if (!navigator.bluetooth) throw new Error('Bluetooth geht nur in Chrome oder Edge.');
+  const dev = await navigator.bluetooth.requestDevice(optionen);
+  let sucht = false;
+  dev.addEventListener('gattserverdisconnected', async () => {
+    werte[feld] = ''; if (feld === 'trainer') { punkt = null; werte.erg = false; }
+    melde();
+    if (sucht) return;
+    sucht = true;
+    for (let k = 0; k < 100 && !dev.gatt.connected; k++) {
+      await new Promise(r => setTimeout(r, 3000));
+      try { await einrichten(dev); werte[feld] = dev.name || 'verbunden'; } catch {}
+    }
+    sucht = false; melde();
+  });
+  await einrichten(dev);
+  werte[feld] = dev.name || 'verbunden'; melde();
+}
+
+export const trainerVerbinden = () => verbinden({ filters: [{ services: [FTMS] }, { services: ['cycling_power'] }], optionalServices: [FTMS, 'cycling_power'] }, trainerEinrichten, 'trainer');
+export const gurtVerbinden = () => verbinden({ filters: [{ services: ['heart_rate'] }] }, gurtEinrichten, 'gurt');
+
+// ERG: Zielleistung in Watt, null gibt den Trainer wieder frei. Es zählt immer der letzte Wunsch.
+async function senden() {
+  if (!punkt || beschaeftigt || wunsch === gesendet || wunsch === undefined) return;
+  beschaeftigt = true;
+  const w = wunsch;
+  try { await punkt.writeValueWithResponse(w === null ? Uint8Array.of(0x01) : Uint8Array.of(0x05, w & 0xFF, (w >> 8) & 0xFF)); gesendet = w; } catch {}
+  beschaeftigt = false;
+  if (wunsch !== gesendet) setTimeout(senden, 500);
+}
+export function zielSetzen(watt) { wunsch = watt; senden(); }
+
+// Kommt keine Leistung mehr an, gilt der Wert nicht weiter
+setInterval(() => { if (!werte.sim && werte.watt !== null && performance.now() - gehoert > 4000) werte.watt = werte.kad = null; }, 1000);
+
+// Simulator: tritt die Vorgabe mit etwas Streuung, der Puls folgt träge
+export function simStarten(ziel, ftp) {
+  werte.sim = true; werte.hf = 95; werte.watt = 0;
+  setInterval(() => {
+    const z = ziel();
+    werte.watt = Math.max(0, Math.round(werte.watt + (z - werte.watt) * 0.5 + (Math.random() - 0.5) * 8));
+    werte.kad = 85 + Math.round((Math.random() - 0.5) * 6);
+    werte.hf = Math.round((werte.hf + (95 + 78 * werte.watt / ftp - werte.hf) / 30) * 10) / 10;
+  }, 1000);
+}
