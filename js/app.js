@@ -1,6 +1,6 @@
-import { TRAININGS, STUFEN, segBei, profil } from './trainings.js';
+import { TRAININGS, STUFEN, KATEGORIEN, segBei, profil } from './trainings.js';
 import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, zielSetzen, simStarten } from './geraete.js';
-import { videoLaden, video, musik, piep, gemerkt, quelleGueltig, gesehenAnzahl, gesehenVergessen, LOKAL } from './medien.js';
+import { videoLaden, video, musik, piep, gemerkt, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, LOKAL } from './medien.js';
 import { fitDatei, kennzahlen } from './fit.js';
 
 const $ = id => document.getElementById(id);
@@ -10,7 +10,7 @@ const VORLAUF = 10, NACHLAUF = 20;           // Musik: Sekunden vor und nach dem
 const PULS_ZEIT = 10, PULS_DAUER = 20, PULS_RUHE = 120;   // Puls so lange zu hoch, so lange Hinweis, so lange Ruhe danach
 
 // ---------- Einstellungen (bleiben im Browser) ----------
-const E = { quelle: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, musikGanz: false, senken: false, training: 'sweetspot37' };
+const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, musikGanz: false, training: 'sweetspot37', kategorie: 'Alle' };
 try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } catch {}
 const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
 
@@ -20,26 +20,46 @@ for (const el of document.querySelectorAll('[data-e]')) {
   el.addEventListener('input', () => { E[k] = haken ? el.checked : el.type === 'number' ? +el.value : el.value; sichern(); startZeigen(); });
 }
 
+// ---------- Bewertungen (bleiben im Browser): je Training eine Liste { datum, sterne } ----------
+const bewertungen = (() => { try { return JSON.parse(localStorage.getItem('rk-bewertungen')) || {}; } catch { return {}; } })();
+const note = id => { const b = bewertungen[id] || []; return b.length ? b.reduce((s, x) => s + x.sterne, 0) / b.length : 0; };
+
 // ---------- Startseite ----------
-$('trainings').innerHTML = TRAININGS.map(w => `
-  <button class="training" data-id="${w.id}">
-    <svg viewBox="0 0 ${w.D} 160" preserveAspectRatio="none">${profil(w)}</svg>
-    <b>${w.name}</b>
-    <span>${Math.round(w.D / 60)} min · ${STUFEN[w.stufe]}</span>
-    <span class="stufe">${'<i></i>'.repeat(w.stufe)}${'<i class="leer"></i>'.repeat(5 - w.stufe)}</span>
-    <small>${w.text}</small>
-  </button>`).join('');
+const FILTER = ['Alle', ...KATEGORIEN, 'Bewertet'];
+$('kategorien').innerHTML = FILTER.map(k => `<button class="chip" data-k="${k}">${k}</button>`).join('');
+$('kategorien').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  E.kategorie = b.dataset.k; sichern(); startZeigen();
+});
 $('trainings').addEventListener('click', e => {
   const b = e.target.closest('.training'); if (!b) return;
   E.training = b.dataset.id; sichern(); startZeigen();
 });
 
+function trainingsZeigen() {
+  const liste = E.kategorie === 'Alle' ? TRAININGS
+    : E.kategorie === 'Bewertet' ? TRAININGS.filter(w => note(w.id)).sort((a, b) => note(b.id) - note(a.id))
+    : TRAININGS.filter(w => w.kat === E.kategorie);
+  for (const b of document.querySelectorAll('.chip')) b.classList.toggle('gewaehlt', b.dataset.k === E.kategorie);
+  $('trainings').innerHTML = liste.map(w => `
+  <button class="training${w.id === E.training ? ' gewaehlt' : ''}" data-id="${w.id}">
+    <svg viewBox="0 -15 ${w.D} 175" preserveAspectRatio="none">${profil(w)}</svg>
+    <b>${w.name}</b>
+    <span>${Math.round(w.D / 60)} min · ${STUFEN[w.stufe]}${E.kategorie === w.kat ? '' : ' · ' + w.kat}</span>
+    <span class="stufe">${'<i></i>'.repeat(w.stufe)}${'<i class="leer"></i>'.repeat(5 - w.stufe)}</span>
+    <small>${w.text}</small>
+    ${note(w.id) ? `<small class="note">★ ${note(w.id).toFixed(1).replace('.', ',')} · ${bewertungen[w.id].length} mal bewertet</small>` : ''}
+  </button>`).join('') || '<p class="hinweis">Noch kein Training bewertet. Die Sterne gibt es am Ende jeder Fahrt.</p>';
+}
+
 function startZeigen() {
-  for (const b of document.querySelectorAll('.training')) b.classList.toggle('gewaehlt', b.dataset.id === E.training);
+  trainingsZeigen();
   const m = gemerkt(E.quelle);
   $('merker').textContent = !E.quelle.trim() ? 'Ohne Video läuft nur das Training.'
     : !quelleGueltig(E.quelle) ? 'Das ist keine YouTube-Adresse.'
     : (m ? `Zuletzt: ${m.titel || 'Video'}, Minute ${Math.floor(m.zeit / 60)}. ` : '') + 'Gesehene Videos werden übersprungen, angefangene laufen an ihrer Stelle weiter.';
+  $('s-hinweis').textContent = !E.spotify.trim() ? (LOKAL ? 'Ohne Spotify: Dateien aus dem Ordner musik/, sonst ein einfacher Takt.' : 'Ohne Spotify spielt ein einfacher Takt.')
+    : spotifyGueltig(E.spotify) ? 'Ganze Lieder gibt es nur, wenn du in diesem Browser bei Spotify angemeldet bist, sonst kurze Ausschnitte.' : 'Das ist keine Spotify-Adresse.';
   $('b-vergessen').hidden = !gesehenAnzahl();
   $('b-vergessen').textContent = `Gesehene vergessen (${gesehenAnzahl()})`;
   $('b-trainer').textContent = werte.trainer ? `Trainer: ${werte.trainer}${werte.erg ? '' : ' (nur Leistung)'}` : 'Trainer verbinden';
@@ -78,7 +98,7 @@ $('los').addEventListener('click', () => {
   const hoch = Math.max(...S.W.seg.map(s => Math.max(s.a, s.b))) + 8;   // die Leiste nutzt ihre ganze Höhe bis zur stärksten Vorgabe
   svg.setAttribute('viewBox', `0 ${160 - hoch} ${S.W.D} ${hoch}`); svg.innerHTML = profil(S.W);
   piep(1, 0.01);                             // weckt den Ton, solange der Klick noch gilt
-  musik.laden();
+  musik.laden(E.spotify);
   videoLaden(E.quelle);                      // die Fahrt wartet nicht auf das Video
   navigator.wakeLock?.request('screen').catch(() => {});   // Bildschirm bleibt an
   S.zuletzt = performance.now();
@@ -144,7 +164,6 @@ function fahren(dt) {
   S.hoch = werte.hf >= E.grenze ? S.hoch + dt : 0;
   if (S.hoch >= PULS_ZEIT && S.t >= S.alarmSperre) {
     S.alarmBis = S.t + PULS_DAUER; S.alarmSperre = S.t + PULS_DAUER + PULS_RUHE; S.hoch = 0;
-    if (E.senken) S.bias = Math.max(0.5, S.bias - 0.1);
   }
   S.alarm = S.t < S.alarmBis;
 }
@@ -166,7 +185,7 @@ function zeichnen() {
   const a = S.ansage;
   let kopf = '', gross = '', unten = '', art = '';
   if (S.pause) { art = 'pause'; kopf = 'Pause'; gross = uhr(W.D - S.t); unten = S.pauseHand ? 'Weiter mit der Leertaste' : werte.trainer ? 'Lostreten, dann geht es weiter' : 'Trainer nicht verbunden'; }
-  else if (S.alarm) { art = 'alarm'; kopf = 'Puls zu hoch'; gross = Math.round(werte.hf); unten = E.senken ? `Ziel auf ${Math.round(S.bias * 100)} % gesenkt` : `Grenze ${E.grenze}, ruhig weitertreten`; }
+  else if (S.alarm) { art = 'alarm'; kopf = 'Puls zu hoch'; gross = Math.round(werte.hf); unten = `Grenze ${E.grenze}, ruhig weitertreten`; }
   else if (a) {
     const watt = pct => Math.round(E.ftp * pct / 100 * S.bias);
     kopf = `Intervall ${a.nr} von ${W.laeufe.length}`;
@@ -186,6 +205,7 @@ addEventListener('keydown', e => {
     ArrowDown: () => { S.bias = Math.max(0.5, S.bias - 0.05); },
     ArrowRight: () => { if (S.s) S.t = S.s.seg.t0 + S.s.seg.d; },
     n: () => video.naechstes(),
+    p: () => { if (werte.sim) werte.hf = E.grenze + 25; },   // nur im Simulator: Puls über die Grenze, zum Ansehen des Hinweises
     h: () => $('leiste').classList.toggle('aus'),
     f: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
     Escape: () => { if (confirm('Fahrt beenden und speichern?')) beenden(); },
@@ -204,7 +224,7 @@ async function speichern() {
 
 async function beenden() {
   clearInterval(S.uhr);
-  const W = S.W; S.W = null;
+  const W = S.W; S.W = null; S.id = W.id;
   if (E.erg) zielSetzen(null);
   musik.aus(); video.merken(); video.halt();
   if (document.fullscreenElement) document.exitFullscreen();
@@ -220,5 +240,14 @@ async function beenden() {
   $('e-laden').href = URL.createObjectURL(new Blob([datei()], { type: 'application/octet-stream' }));
   $('e-laden').download = S.name;
 }
+// Sterne: ein Klick bewertet diese Fahrt, ein weiterer ändert die Bewertung
+$('e-sterne').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !S.id) return;
+  const liste = bewertungen[S.id] ||= [];
+  if (S.bewertet) liste.pop();
+  liste.push({ datum: new Date().toISOString().slice(0, 10), sterne: +b.dataset.n }); S.bewertet = true;
+  localStorage.setItem('rk-bewertungen', JSON.stringify(bewertungen));
+  for (const x of $('e-sterne').children) x.classList.toggle('an', +x.dataset.n <= +b.dataset.n);
+});
 $('e-zeigen').addEventListener('click', () => fetch('/api/zeigen?name=' + S.name, { method: 'POST' }));
 $('e-neu').addEventListener('click', () => location.reload());

@@ -12,7 +12,7 @@ Zwei Wege, Bluetooth geht jeweils nur in Chrome oder Edge, nicht in Safari:
 Einstellungen und die Liste der gesehenen Videos bleiben im Browser, getrennt je Adresse.
 
 1. Adresse einer YouTube-Playlist einfügen. Gesehene Videos werden übersprungen, angefangene laufen an ihrer Stelle weiter (gemerkt im Browser, nicht im YouTube-Konto).
-2. Training wählen (30 bis 45 min, fünf Stufen).
+2. Training wählen: 31 Stück, 30 bis 45 min, fünf Stufen, sortiert nach Grundlage, Tempo, Sweet Spot, Schwelle, VO2max, Sprint und Gemischt.
 3. Trainer und Pulsgurt verbinden. Ohne Trainer läuft ein Simulator.
 4. FTP und Pulsgrenze eintragen, Start.
 
@@ -21,13 +21,18 @@ Einstellungen und die Liste der gesehenen Videos bleiben im Browser, getrennt je
 - Trainer über Bluetooth FTMS (Kickr Core): Leistung und Trittfrequenz lesen, im ERG-Modus die Zielleistung setzen.
 - Pulsgurt über Bluetooth (Heart Rate Service).
 - 10 s vor einem Intervall: der Vorhang schließt sich, das Video hält an, Ansage und Musik; 20 s nach dem Start geht der Vorhang auf und das Video läuft weiter.
-- Puls 10 s über der Grenze: Video hält 20 s an, Hinweis und Musik, danach 2 min Ruhe vor dem nächsten Hinweis.
-- Musik: Dateien im Ordner `musik/` (mp3, m4a, ogg, wav, flac). Ist der Ordner leer, spielt ein einfacher Takt aus dem Rechner.
+- Puls 10 s über der Grenze: der Vorhang schließt sich für 20 s, Hinweis und Musik, danach 2 min Ruhe vor dem nächsten Hinweis. Die Vorgabe bleibt, wie sie ist.
+- Musik: eine Spotify-Playlist (Adresse auf der Startseite; ganze Lieder nur, wenn man im selben Browser bei Spotify angemeldet ist, sonst kurze Ausschnitte), sonst Dateien im Ordner `musik/` (mp3, m4a, ogg, wav, flac), sonst ein einfacher Takt aus dem Rechner.
+- Am Ende Sterne für das Training vergeben; die Karten zeigen den Schnitt, der Filter „Bewertet“ die besten zuerst (bleibt im Browser).
 - Aufzeichnung als FIT-Datei in `fahrten/`, jede Minute zwischengespeichert, eine Runde je Abschnitt.
 
 ## Tasten während der Fahrt
 
-Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 %, Pfeil rechts Abschnitt überspringen, N Video als gesehen abhaken und weiter, H Leiste aus und ein, F Vollbild, Esc beenden.
+Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 %, Pfeil rechts Abschnitt überspringen, N Video als gesehen abhaken und weiter, H Leiste aus und ein, F Vollbild, Esc beenden. Im Simulator setzt P den Puls über die Grenze, um den Hinweis anzusehen.
+
+## Trainings
+
+Selbst zusammengestellt aus den üblichen Bausteinen des Radtrainings, Vorgaben in Prozent der FTP (Bereiche nach Coggan). Die Stufe ist eine Einschätzung. Eigene Trainings: Eintrag in `js/trainings.js` ergänzen.
 
 ## Aufbau
 

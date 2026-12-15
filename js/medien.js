@@ -143,14 +143,37 @@ function taktAus() {
   setTimeout(() => { clearInterval(uhr); aus.disconnect(); }, 700);
 }
 
+// Spotify: eingebetteter Player (Playlist, Album oder Lied), gesteuert über Spotifys iFrame-API. Lautstärke lässt sich dort nicht regeln.
+function spotifyUri(text) {
+  const m = /spotify\.com\/(?:intl-[\w-]+\/)?(playlist|album|track|artist)\/(\w+)/.exec(text) || /^\s*spotify:(playlist|album|track|artist):(\w+)\s*$/.exec(text);
+  return m ? `spotify:${m[1]}:${m[2]}` : null;
+}
+export const spotifyGueltig = text => !!spotifyUri(text);
+let spotify = null, spotifyLief = false, laeuft = '';
+
 export const musik = {
-  async laden() {
+  // Reihenfolge: Spotify, wenn eine Adresse eingetragen ist und der Player lädt, sonst der Ordner musik/, sonst der Takt
+  async laden(spotifyText) {
+    const uri = spotifyUri(spotifyText || '');
+    if (uri) {
+      window.onSpotifyIframeApiReady = api => api.createController(document.getElementById('spotify'), { uri, width: '100%', height: 80 },
+        c => c.addListener('ready', () => { spotify = c; }));
+      document.head.append(Object.assign(document.createElement('script'), { src: 'https://open.spotify.com/embed/iframe-api/v1' }));
+    }
     if (!LOKAL) return;
     try { titel = (await (await fetch('/api/musik')).json()).sort(() => Math.random() - 0.5); } catch { titel = []; }
     if (!titel.length) return;
     setzen();
     audio.addEventListener('ended', () => { nr++; setzen(); audio.play(); });
   },
-  an() { if (titel.length) { audio.volume = 0; audio.play(); blenden(1); } else if (!takt) taktAn(); },
-  aus() { if (titel.length) blenden(0); else if (takt) taktAus(); },
+  an() {
+    if (laeuft) return;
+    if (spotify) { laeuft = 'spotify'; spotifyLief ? spotify.resume() : spotify.play(); spotifyLief = true; }   // play() finge die Liste von vorn an
+    else if (titel.length) { laeuft = 'datei'; audio.volume = 0; audio.play(); blenden(1); }
+    else { laeuft = 'takt'; taktAn(); }
+  },
+  aus() {
+    if (laeuft === 'spotify') spotify.pause(); else if (laeuft === 'datei') blenden(0); else if (laeuft === 'takt') taktAus();
+    laeuft = '';
+  },
 };

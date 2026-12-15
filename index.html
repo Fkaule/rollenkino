@@ -21,7 +21,14 @@
   </section>
 
   <section>
+    <h2>Musik vor den Intervallen</h2>
+    <input id="spotify-adresse" data-e="spotify" type="text" placeholder="Adresse einer Spotify-Playlist einfügen (freiwillig)" spellcheck="false">
+    <p class="hinweis" id="s-hinweis"></p>
+  </section>
+
+  <section>
     <h2>Training</h2>
+    <div id="kategorien" class="reihe"></div>
     <div id="trainings"></div>
   </section>
 
@@ -44,18 +51,17 @@
     </div>
     <label class="haken"><input data-e="erg" type="checkbox"> ERG-Modus: der Trainer stellt die Zielleistung selbst ein</label>
     <label class="haken"><input data-e="musikGanz" type="checkbox"> Musik über das ganze Intervall (sonst nur 10 s davor und 20 s danach)</label>
-    <label class="haken"><input data-e="senken" type="checkbox"> Bei zu hohem Puls die Zielleistung um 10 % senken</label>
   </section>
 
   <button id="los">Start</button>
-  <p class="hinweis tasten">Tasten während der Fahrt: Leertaste Pause · Pfeil hoch und runter Intensität · Pfeil rechts Abschnitt überspringen · N Video als gesehen abhaken und weiter · H Leiste aus und ein · F Vollbild · Esc beenden</p>
+  <p class="hinweis tasten">Tasten während der Fahrt: Leertaste Pause · Pfeil hoch und runter Intensität · Pfeil rechts Abschnitt überspringen · N Video als gesehen abhaken und weiter · H Leiste aus und ein · F Vollbild · Esc beenden · im Simulator: P setzt den Puls über die Grenze</p>
 </main>
 
 <div id="fahrt" hidden>
   <div id="buehne">
     <div id="video"></div>
     <div id="vorhang"><i></i><i></i></div>
-    <div id="ansage"><div class="karte"><div id="a-kopf"></div><div id="a-gross"></div><div id="a-unten"></div></div></div>
+    <div id="ansage"><div class="karte"><div id="a-kopf"></div><div id="a-gross"></div><div id="a-unten"></div><div id="spotify"></div></div></div>
   </div>
   <div id="leiste">
     <div id="profil"><svg preserveAspectRatio="none"></svg><div id="gefahren"></div></div>
@@ -78,6 +84,7 @@
     <p id="e-titel"></p>
     <div id="e-zahlen"></div>
     <p class="hinweis" id="e-datei"></p>
+    <div id="e-bewertung"><span>Wie hat dir das Training gefallen?</span><span id="e-sterne"><button data-n="1">★</button><button data-n="2">★</button><button data-n="3">★</button><button data-n="4">★</button><button data-n="5">★</button></span></div>
     <div class="reihe">
       <button id="e-zeigen">Datei im Finder zeigen</button>
       <a class="knopf" id="e-laden">Datei herunterladen</a>
