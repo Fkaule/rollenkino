@@ -48,9 +48,11 @@
       <label>Pulsgrenze <span><input data-e="grenze" type="number" min="100" max="220"> Schläge</span></label>
       <label>Gewicht <span><input data-e="gewicht" type="number" min="40" max="150"> kg</span></label>
       <label>Intensität <span><input data-e="intensitaet" type="number" min="50" max="130" step="5"> %</span></label>
+      <label>Video aus ab <span><input data-e="videoAus" type="number" min="50" max="200" step="5"> % der FTP</span></label>
+      <label>Video erst ab <span><input data-e="pauseMin" type="number" min="0" max="600" step="10"> s Pause</span></label>
     </div>
     <label class="haken"><input data-e="erg" type="checkbox"> ERG-Modus: der Trainer stellt die Zielleistung selbst ein</label>
-    <label class="haken"><input data-e="musikGanz" type="checkbox"> Musik über das ganze Intervall (sonst nur 10 s davor und 20 s danach)</label>
+    <p class="hinweis">Das Video geht 10 s vor jedem Intervall aus. Ist das Intervall so stark wie „Video aus ab“, bleibt es bis zu dessen Ende aus, sonst kommt es nach 20 s zurück. Bleibt bis zum nächsten Intervall weniger Zeit als „Video erst ab“, bleibt es ebenfalls aus.</p>
   </section>
 
   <button id="los">Start</button>
@@ -60,8 +62,20 @@
 <div id="fahrt" hidden>
   <div id="buehne">
     <div id="video"></div>
-    <div id="vorhang"><i></i><i></i></div>
-    <div id="ansage"><div class="karte"><div id="a-kopf"></div><div id="a-gross"></div><div id="a-unten"></div><div id="spotify"></div></div></div>
+    <div id="schau">
+      <div id="s-kopf"></div>
+      <div id="s-mitte">
+        <div class="wert"><b id="s-watt"></b><span>Watt</span><small id="s-ziel"></small></div>
+        <div id="s-ring">
+          <canvas id="wellen"></canvas>
+          <svg viewBox="0 0 200 200"><circle class="bahn" cx="100" cy="100" r="92"/><circle id="s-bogen" cx="100" cy="100" r="92" transform="rotate(-90 100 100)"/></svg>
+          <div class="innen"><b id="s-gross"></b><span id="s-unten"></span></div>
+        </div>
+        <div class="wert"><b id="s-hf"></b><span><i id="s-herz"></i>Puls</span><small id="s-kad"></small></div>
+      </div>
+      <div id="s-phase"><svg id="s-profil" preserveAspectRatio="none"></svg><div id="s-gefahren"></div></div>
+      <div id="spotify"></div>
+    </div>
   </div>
   <div id="leiste">
     <div id="profil"><svg preserveAspectRatio="none"></svg><div id="gefahren"></div></div>

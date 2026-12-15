@@ -105,7 +105,7 @@ function vorbereiten(w) {
     s.t0 = t; t += s.d;
     if (s.art !== 'i') return;
     const vor = seg[k - 1];
-    if (!vor || vor.art !== 'i') laeufe.push({ t: s.t0, ende: s.t0, nr: laeufe.length + 1, min: s.a, max: s.a, ansage: !!vor && vor.d >= 60 });
+    if (!vor || vor.art !== 'i') laeufe.push({ t: s.t0, ende: s.t0, nr: laeufe.length + 1, min: s.a, max: s.a });
     const l = laeufe[laeufe.length - 1];
     l.ende += s.d; l.min = Math.min(l.min, s.a); l.max = Math.max(l.max, s.a);
     s.nr = l.nr;

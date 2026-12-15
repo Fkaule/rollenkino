@@ -1,16 +1,16 @@
-import { TRAININGS, STUFEN, KATEGORIEN, segBei, profil } from './trainings.js';
+import { TRAININGS, STUFEN, KATEGORIEN, segBei, profil, farbe } from './trainings.js';
 import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, zielSetzen, simStarten } from './geraete.js';
-import { videoLaden, video, musik, piep, gemerkt, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, LOKAL } from './medien.js';
+import { videoLaden, video, musik, spektrum, piep, gemerkt, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, LOKAL } from './medien.js';
 import { fitDatei, kennzahlen } from './fit.js';
 
 const $ = id => document.getElementById(id);
 const uhr = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const NAMEN = { w: 'Einfahren', p: 'Erholung', c: 'Ausfahren' };
-const VORLAUF = 10, NACHLAUF = 20;           // Musik: Sekunden vor und nach dem Start eines Intervalls
+const VORLAUF = 10, NACHLAUF = 20;           // Video aus: Sekunden vor dem Start eines Intervalls und, bei leichten Intervallen, danach
 const PULS_ZEIT = 10, PULS_DAUER = 20, PULS_RUHE = 120;   // Puls so lange zu hoch, so lange Hinweis, so lange Ruhe danach
 
 // ---------- Einstellungen (bleiben im Browser) ----------
-const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, musikGanz: false, training: 'sweetspot37', kategorie: 'Alle' };
+const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoAus: 106, pauseMin: 90, training: 'sweetspot37', kategorie: 'Alle' };
 try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } catch {}
 const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
 
@@ -81,14 +81,26 @@ $('b-gurt').addEventListener('click', geraet(gurtVerbinden));
 const S = {
   W: null, t: 0, zeit: 0, zuletzt: 0, uhr: 0, sek: -1, segK: 0, s: null,
   bias: 1, ziel: 0, v: 0, dist: 0, punkte: [], grenzen: [],
-  still: 0, pauseHand: false, pause: false, ansage: null,
+  still: 0, pauseHand: false, pause: false, phasen: [], phase: null,
   hoch: 0, alarmBis: -1, alarmSperre: 0, alarm: false,
   laut: false, halt: false, auf: 0, name: '',
 };
 window.rk = { S, E, werte };                 // zum Nachsehen in der Konsole
 
+// Phasen ohne Video: ab 10 s vor jedem Intervall. Ein starkes Intervall (ab "Video aus ab") bleibt bis zu seinem Ende ohne Video,
+// ein leichteres nur die ersten 20 s. Liegt bis zur nächsten Phase weniger als "Video erst ab", wachsen beide zusammen.
+function phasen(W) {
+  const liste = [];
+  for (const l of W.laeufe) {
+    const t = Math.max(0, l.t - VORLAUF), ende = l.max >= E.videoAus ? l.ende : Math.min(l.ende, l.t + NACHLAUF), vor = liste[liste.length - 1];
+    if (vor && t - vor.ende < E.pauseMin) vor.ende = Math.max(vor.ende, ende); else liste.push({ t, ende });
+  }
+  return liste;
+}
+
 $('los').addEventListener('click', () => {
   S.W = TRAININGS.find(w => w.id === E.training);
+  S.phasen = phasen(S.W);
   S.bias = E.intensitaet / 100;
   const d = new Date(), zwei = n => String(n).padStart(2, '0');
   S.name = `rollenkino_${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}_${zwei(d.getHours())}${zwei(d.getMinutes())}_${S.W.id}.fit`;
@@ -96,7 +108,7 @@ $('los').addEventListener('click', () => {
   $('start').hidden = true; $('fahrt').hidden = false;
   const svg = document.querySelector('#profil svg');
   const hoch = Math.max(...S.W.seg.map(s => Math.max(s.a, s.b))) + 8;   // die Leiste nutzt ihre ganze Höhe bis zur stärksten Vorgabe
-  svg.setAttribute('viewBox', `0 ${160 - hoch} ${S.W.D} ${hoch}`); svg.innerHTML = profil(S.W);
+  svg.setAttribute('viewBox', `0 ${160 - hoch} ${S.W.D} ${hoch}`); svg.innerHTML = profil(S.W); S.hoehe = hoch;
   piep(1, 0.01);                             // weckt den Ton, solange der Klick noch gilt
   musik.laden(E.spotify);
   videoLaden(E.quelle);                      // die Fahrt wartet nicht auf das Video
@@ -115,13 +127,14 @@ function takt() {
   if (!S.pause) fahren(dt);
   if (!S.W) return;                          // die Fahrt ist gerade zu Ende gegangen
 
-  // Video hält bei Pause, Ansage und Pulshinweis; Musik läuft bei den letzten beiden
-  const laut = !S.pause && !!(S.ansage || S.alarm), halt = S.pause || laut;
+  // Video aus bei Pause, in den Phasen rund um die Intervalle und beim Pulshinweis; Musik läuft bei den letzten beiden
+  const laut = !S.pause && !!(S.phase || S.alarm), halt = S.pause || laut;
   if (laut !== S.laut) { S.laut = laut; laut ? musik.an() : musik.aus(); }
-  if (halt !== S.halt) {                     // Vorhang zu und Video an, oder Vorhang auf und das Video kurz danach weiter
+  if (halt !== S.halt) {                     // das Bild wird unscharf und läuft dabei kurz aus; zurück geht es sofort
     S.halt = halt; clearTimeout(S.auf);
-    $('vorhang').classList.toggle('zu', halt);
-    if (halt) video.halt(); else S.auf = setTimeout(() => video.weiter(), 700);
+    $('buehne').classList.toggle('aus', halt);
+    if (!halt) video.weiter(); else if (S.pause) video.halt(); else S.auf = setTimeout(() => video.halt(), 600);
+    if (halt) requestAnimationFrame(wellen);
   }
   zeichnen();
 }
@@ -157,8 +170,7 @@ function fahren(dt) {
     }
   }
 
-  // Ansage: kurz vor dem Intervall bis kurz danach (oder bis zu seinem Ende)
-  S.ansage = S.W.laeufe.find(l => l.ansage && S.t >= l.t - VORLAUF && S.t < (E.musikGanz ? l.ende : Math.min(l.ende, l.t + NACHLAUF))) || null;
+  S.phase = S.phasen.find(f => S.t >= f.t && S.t < f.ende) || null;
 
   // Puls zu hoch
   S.hoch = werte.hf >= E.grenze ? S.hoch + dt : 0;
@@ -182,18 +194,78 @@ function zeichnen() {
   $('z-gesamt').textContent = 'noch ' + uhr(W.D - S.t);
   $('gefahren').style.width = (100 * S.t / W.D) + '%';
 
-  const a = S.ansage;
-  let kopf = '', gross = '', unten = '', art = '';
-  if (S.pause) { art = 'pause'; kopf = 'Pause'; gross = uhr(W.D - S.t); unten = S.pauseHand ? 'Weiter mit der Leertaste' : werte.trainer ? 'Lostreten, dann geht es weiter' : 'Trainer nicht verbunden'; }
-  else if (S.alarm) { art = 'alarm'; kopf = 'Puls zu hoch'; gross = Math.round(werte.hf); unten = `Grenze ${E.grenze}, ruhig weitertreten`; }
-  else if (a) {
-    const watt = pct => Math.round(E.ftp * pct / 100 * S.bias);
-    kopf = `Intervall ${a.nr} von ${W.laeufe.length}`;
-    if (S.t < a.t) { gross = `${uhr(a.ende - a.t)} bei ${a.min === a.max ? watt(a.min) : watt(a.min) + ' bis ' + watt(a.max)} W`; unten = `in ${Math.ceil(a.t - S.t)}`; }
-    else { art = 'los'; gross = 'Los'; unten = `noch ${uhr(a.ende - S.t)}`; }
+  if (!S.halt) return;                       // beim Ausblenden bleibt der letzte Stand stehen
+
+  // Ansicht ohne Video: Ring mit der Zeit, links Leistung, rechts Puls, darunter der Ausschnitt des Trainings
+  const f = S.phase, watt = pct => Math.round(E.ftp * pct / 100 * S.bias);
+  let kopf, gross, unten, ton, anteil, von = 0, bis = W.D;
+  if (S.pause) {
+    kopf = 'Pause'; gross = uhr(W.D - S.t); ton = '#8b98a5'; anteil = S.t / W.D;
+    unten = S.pauseHand ? 'weiter mit der Leertaste' : werte.trainer ? 'lostreten, dann geht es weiter' : 'Trainer nicht verbunden';
+  } else if (!f) {
+    kopf = 'Puls zu hoch'; gross = Math.round(werte.hf); unten = `Grenze ${E.grenze}, ruhig weitertreten`; ton = '#ff5d6c'; anteil = (S.alarmBis - S.t) / PULS_DAUER;
+  } else {
+    von = Math.max(0, f.t - 20); bis = Math.min(W.D, f.ende + 40);
+    const l = W.laeufe.find(l => S.t < l.ende && l.ende > f.t) || W.laeufe[W.laeufe.length - 1];   // das laufende oder das nächste Intervall
+    kopf = `Intervall ${l.nr} von ${W.laeufe.length}`; ton = farbe(l.max);
+    if (S.t < l.t) {                         // davor: herunterzählen, bei einer kurzen Erholung zwischen zwei Intervallen genauso
+      const lang = s.seg.art === 'p' ? Math.min(s.seg.d, l.t - f.t) : VORLAUF;
+      gross = l.t - S.t > 60 ? uhr(l.t - S.t) : Math.ceil(l.t - S.t); anteil = 1 - (l.t - S.t) / lang;
+      unten = `dann ${uhr(l.ende - l.t)} bei ${l.min === l.max ? watt(l.min) : watt(l.min) + ' bis ' + watt(l.max)} W`;
+      if (s.seg.art === 'p' && S.t > f.t + VORLAUF) kopf = `Erholung, gleich ${kopf}`;
+    } else { gross = uhr(l.ende - S.t); anteil = (l.ende - S.t) / (l.ende - l.t); unten = S.t < l.t + 4 ? 'Los' : `bei ${S.ziel} W`; }
   }
-  $('ansage').className = (kopf ? 'da ' : '') + art;
-  if (kopf) { $('a-kopf').textContent = kopf; $('a-gross').textContent = gross; $('a-unten').textContent = unten; }   // beim Ausblenden bleibt der letzte Text stehen
+  $('schau').style.setProperty('--ton', ton); S.ton = ton;
+  $('s-kopf').textContent = kopf; $('s-gross').textContent = gross; $('s-unten').textContent = unten;
+  $('s-bogen').style.strokeDashoffset = 578.05 * (1 - Math.max(0, Math.min(1, anteil)));
+  $('s-watt').textContent = werte.watt ?? '·'; $('s-ziel').textContent = `Ziel ${S.ziel} W`;
+  $('s-hf').textContent = werte.hf ? Math.round(werte.hf) : '·'; $('s-hf').classList.toggle('warn', werte.hf >= E.grenze);
+  $('s-herz').style.animationDuration = (60 / Math.max(40, werte.hf || 60)) + 's';
+  $('s-kad').textContent = werte.kad ? `${werte.kad} U/min` : '';
+  const svg = $('s-profil'), ausschnitt = `${von} ${160 - S.hoehe} ${bis - von} ${S.hoehe}`;
+  if (svg.getAttribute('viewBox') !== ausschnitt) { svg.setAttribute('viewBox', ausschnitt); if (!svg.innerHTML) svg.innerHTML = profil(W); }
+  $('s-gefahren').style.width = (100 * Math.max(0, Math.min(1, (S.t - von) / (bis - von)))) + '%';
+}
+
+// ---------- Animation um den Ring ----------
+// Strahlen im Takt der Musik (Dateien und eingebauter Takt). Spotify gibt keine Klangdaten heraus: dort schlagen sie im Takt der Trittfrequenz.
+const BALKEN = 120, stand = new Float32Array(BALKEN), ringe = [];
+let bass = 0, schlag = 0, tritt = 0, davor = 0;
+function wellen(jetzt) {
+  if (!S.halt || !S.W) return;
+  requestAnimationFrame(wellen);
+  const dt = Math.min(0.1, (jetzt - davor) / 1000 || 0); davor = jetzt;
+  const cv = $('wellen'), px = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio));
+  if (cv.width !== px) cv.width = cv.height = px;
+  const c = cv.getContext('2d'), m = px / 2, R = px / 2.6 * 0.46, sp = S.pause ? null : spektrum();
+  let tief = 0;
+  if (sp) { for (let k = 1; k < 7; k++) tief += sp[k] / 6 / 255; }
+  else {                                     // ohne Klangdaten: ein Schlag je Kurbelumdrehung, in der Pause ruhiges Atmen
+    tritt += dt * (S.pause ? 0.25 : (werte.kad || 80) / 60);
+    tief = S.pause ? 0.25 + 0.1 * Math.sin(tritt * 6.283) : Math.exp(-5 * (tritt % 1));
+  }
+  if (tief > bass * 1.25 && tief > 0.45 && jetzt - schlag > 260) { schlag = jetzt; ringe.push(0); }
+  bass += (tief - bass) * Math.min(1, dt * 6);
+  c.clearRect(0, 0, px, px);
+  c.strokeStyle = c.fillStyle = S.ton; c.lineCap = 'round';
+  for (let k = ringe.length - 1; k >= 0; k--) {            // Ringe, die mit jedem Schlag nach außen laufen
+    const a = ringe[k] += dt * 1.1;
+    if (a >= 1) { ringe.splice(k, 1); continue; }
+    c.globalAlpha = 0.45 * (1 - a) ** 2; c.lineWidth = px / 300;
+    c.beginPath(); c.arc(m, m, R * (1 + 1.1 * a), 0, 6.283); c.stroke();
+  }
+  c.lineWidth = px / 230;
+  for (let k = 0; k < BALKEN; k++) {                       // Strahlen, links und rechts gespiegelt, tiefe Töne unten
+    const j = k < BALKEN / 2 ? k : BALKEN - 1 - k;
+    const soll = sp ? sp[2 + Math.floor(j * 2.2)] / 255 : tief * (0.45 + 0.55 * Math.abs(Math.sin(j * 1.7 + jetzt / 900))) * (0.5 + 0.5 * Math.sin(j * 0.37 - jetzt / 500) ** 2);
+    stand[k] += (soll - stand[k]) * Math.min(1, dt * (soll > stand[k] ? 30 : 7));
+    const w = Math.PI / 2 + (k + 0.5) / BALKEN * 6.283, r0 = R * 1.07, r1 = r0 + R * (0.02 + 0.5 * stand[k] ** 1.5);
+    c.globalAlpha = 0.25 + 0.75 * stand[k];
+    c.beginPath(); c.moveTo(m + Math.cos(w) * r0, m + Math.sin(w) * r0); c.lineTo(m + Math.cos(w) * r1, m + Math.sin(w) * r1); c.stroke();
+  }
+  c.globalAlpha = 0.1 + 0.25 * bass;                       // Schein hinter dem Ring
+  const g = c.createRadialGradient(m, m, R * 0.9, m, m, R * 1.9); g.addColorStop(0, S.ton); g.addColorStop(1, 'transparent');
+  c.fillStyle = g; c.beginPath(); c.arc(m, m, R * 1.9, 0, 6.283); c.fill();
 }
 
 // ---------- Tasten ----------

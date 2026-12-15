@@ -101,6 +101,23 @@ export function piep(hz, dauer) {
 }
 
 // ---------- Musik ----------
+// Takt und Dateien laufen durch einen Analysator, damit die Animation der Musik folgen kann. Bei Spotify gibt es diese Daten nicht.
+let analyse = null, daten = null;
+function analysator() {
+  if (!analyse) {
+    const c = klang();
+    analyse = c.createAnalyser(); analyse.fftSize = 1024; analyse.smoothingTimeConstant = 0.7; analyse.connect(c.destination);
+    daten = new Uint8Array(analyse.frequencyBinCount);
+  }
+  return analyse;
+}
+// Lautstärke je Frequenz (0 bis 255), oder null, wenn gerade nichts Messbares spielt
+export function spektrum() {
+  if (laeuft !== 'datei' && laeuft !== 'takt') return null;
+  analyse.getByteFrequencyData(daten);
+  return daten;
+}
+
 // Liegen Dateien in musik/, laufen sie der Reihe nach (zufällig gemischt) und machen dort weiter, wo sie aufgehört haben.
 // Sonst spielt ein einfacher Takt aus dem Rechner.
 const audio = new Audio();
@@ -117,7 +134,7 @@ function blenden(ziel) {
 
 function taktAn() {
   const c = klang(), aus = c.createGain(), achtel = 60 / 128 / 2, bass = [55, 55, 65.4, 49];
-  aus.gain.value = 0.0001; aus.gain.exponentialRampToValueAtTime(0.6, c.currentTime + 0.8); aus.connect(c.destination);
+  aus.gain.value = 0.0001; aus.gain.exponentialRampToValueAtTime(0.6, c.currentTime + 0.8); aus.connect(analysator());
   const ton = (art, hz, t, laut, dauer, hzEnde) => {
     const o = c.createOscillator(), g = c.createGain();
     o.type = art; o.frequency.setValueAtTime(hz, t); if (hzEnde) o.frequency.exponentialRampToValueAtTime(hzEnde, t + dauer);
@@ -164,6 +181,7 @@ export const musik = {
     try { titel = (await (await fetch('/api/musik')).json()).sort(() => Math.random() - 0.5); } catch { titel = []; }
     if (!titel.length) return;
     setzen();
+    klang().createMediaElementSource(audio).connect(analysator());
     audio.addEventListener('ended', () => { nr++; setzen(); audio.play(); });
   },
   an() {

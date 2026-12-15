@@ -20,8 +20,9 @@ Einstellungen und die Liste der gesehenen Videos bleiben im Browser, getrennt je
 
 - Trainer über Bluetooth FTMS (Kickr Core): Leistung und Trittfrequenz lesen, im ERG-Modus die Zielleistung setzen.
 - Pulsgurt über Bluetooth (Heart Rate Service).
-- 10 s vor einem Intervall: der Vorhang schließt sich, das Video hält an, Ansage und Musik; 20 s nach dem Start geht der Vorhang auf und das Video läuft weiter.
-- Puls 10 s über der Grenze: der Vorhang schließt sich für 20 s, Hinweis und Musik, danach 2 min Ruhe vor dem nächsten Hinweis. Die Vorgabe bleibt, wie sie ist.
+- 10 s vor einem Intervall geht das Video aus: das Bild wird unscharf und dunkel, davor erscheint die Intervall-Ansicht mit Ring (Zeit), Leistung, Puls und dem Ausschnitt des Trainings, dazu Musik. Um den Ring läuft eine Animation im Takt der Musik (bei Spotify im Takt der Trittfrequenz, weil der eingebettete Player keine Klangdaten herausgibt).
+- Wie lange das Video aus bleibt: bei einem starken Intervall (Einstellung „Video aus ab“, voreingestellt 106 % der FTP) bis zu dessen Ende, bei einem leichteren 20 s. Ist die Erholung bis zum nächsten Intervall kürzer als „Video erst ab“ (voreingestellt 90 s), bleibt das Video aus.
+- Puls 10 s über der Grenze: das Video geht für 20 s aus, Hinweis und Musik, danach 2 min Ruhe vor dem nächsten Hinweis. Die Vorgabe bleibt, wie sie ist.
 - Musik: eine Spotify-Playlist (Adresse auf der Startseite; ganze Lieder nur, wenn man im selben Browser bei Spotify angemeldet ist, sonst kurze Ausschnitte), sonst Dateien im Ordner `musik/` (mp3, m4a, ogg, wav, flac), sonst ein einfacher Takt aus dem Rechner.
 - Am Ende Sterne für das Training vergeben; die Karten zeigen den Schnitt, der Filter „Bewertet“ die besten zuerst (bleibt im Browser).
 - Aufzeichnung als FIT-Datei in `fahrten/`, jede Minute zwischengespeichert, eine Runde je Abschnitt.

@@ -4,7 +4,7 @@ import { Decoder, Stream } from '@garmin/fitsdk';
 import { fitDatei } from '../js/fit.js';
 import { TRAININGS, segBei } from '../js/trainings.js';
 
-for (const w of TRAININGS) console.log(String(Math.round(w.D / 60)).padStart(3), 'min  Stufe', w.stufe, ' Intervalle', String(w.laeufe.length).padStart(2), ' Ansagen', w.laeufe.filter(l => l.ansage).length, ' ', w.name);
+for (const w of TRAININGS) console.log(String(Math.round(w.D / 60)).padStart(3), 'min  Stufe', w.stufe, ' Intervalle', String(w.laeufe.length).padStart(2), ' ', w.name);
 assert.ok(TRAININGS.every(w => w.D >= 30 * 60 && w.D <= 45 * 60), 'alle Trainings dauern 30 bis 45 min');
 
 // eine Fahrt nach Plan: Schwelle 4 mal 5 bei FTP 200, mit einer Pause von 40 s mittendrin
