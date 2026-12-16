@@ -21,12 +21,12 @@ assert.equal(({}).x, undefined);
 for (const unsinn of [null, 5, 'x', [], { videos: null, app: 5 }]) zusammen(saeubern(unsinn), saeubern(unsinn));
 
 // ---------- Server ----------
-const { adresse, datei, ende } = await starten(8940);
+const { adresse, datei, ende } = await starten(8940); let geraete = 0;
 try {
   const neu = () => {                        // ein Browser mit eigenen Cookies
-    const k = {}, b = {
+    const k = {}, ip = `10.0.0.${++geraete}`, b = {
       async geh(url, o = {}) {
-        const r = await fetch(new URL(url, adresse), { redirect: 'manual', ...o, headers: { ...(url.startsWith('http') && !url.startsWith(adresse) ? {} : { cookie: Object.entries(k).map(x => x.join('=')).join('; ') }), ...o.headers } });
+        const r = await fetch(new URL(url, adresse), { redirect: 'manual', ...o, headers: { 'fly-client-ip': ip, ...(url.startsWith('http') && !url.startsWith(adresse) ? {} : { cookie: Object.entries(k).map(x => x.join('=')).join('; ') }), ...o.headers } });
         for (const c of r.headers.getSetCookie()) { const [n, w] = c.split(';')[0].split(/=(.*)/); if (w) k[n] = w; else delete k[n]; }
         return r;
       },
@@ -40,8 +40,16 @@ try {
   assert.equal((await felix.konto()).ich, null);
   assert.equal((await felix.ruf('stand')).code, 401, 'ohne Anmeldung geht nichts');
   starten.sub = '111'; assert.equal(await felix.kette('/anmelden'), '/#angemeldet');
-  starten.sub = '222'; assert.equal(await klaus.kette('/anmelden'), '/#angemeldet');
-  starten.sub = '333'; assert.equal(await dritter.kette('/anmelden'), '/#angemeldet');
+  const gast = (await felix.ruf('einladung')).link.split('freund=')[1];
+  starten.sub = '222'; assert.equal(await klaus.kette('/anmelden'), '/#nur-eingeladen', 'ohne Einladung kein neues Konto');
+  assert.equal((await klaus.konto()).ich, null);
+  assert.equal(await klaus.kette('/anmelden?freund=falsch'), '/#nur-eingeladen');
+  assert.equal(await klaus.kette('/anmelden?freund=' + gast), '/#angemeldet');
+  assert.equal(await neu().kette('/anmelden'), '/#angemeldet', 'mit Konto geht es ohne Link');
+  const fremd = (await klaus.ruf('einladung')).link.split('freund=')[1];
+  starten.sub = '333'; assert.equal(await dritter.kette('/anmelden?freund=' + fremd), '/#nur-eingeladen', 'nur der Gastgeber lädt neue Leute ein');
+  assert.equal(await dritter.kette('/anmelden?freund=' + gast), '/#angemeldet');
+  assert.deepEqual([(await felix.konto()).ich.gastgeber, (await klaus.konto()).ich.gastgeber], [true, false]);
   assert.equal(await neu().kette('/anmelden/zurueck?code=x&state=y'), '/#anmeldung-abgebrochen', 'fremde Antwort wird nicht angenommen');
   const a = neu(); await a.geh('/anmelden'); assert.equal(await a.kette('/anmelden/zurueck?code=x&state=falsch'), '/#anmeldung-abgebrochen');
   const ersteId = (await felix.konto()).ich.id;

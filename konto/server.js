@@ -92,8 +92,8 @@ const koerper = (req, grenze) => new Promise((ja, nein) => {
 const holen = (adresse, felder) => fetch(adresse, { method: 'POST', body: new URLSearchParams(felder), signal: AbortSignal.timeout(15000) });
 
 // ---------- Wege mit Weiterleitung: Google und Strava ----------
-function losSchicken(ziel, art, felder, mitPkce) {
-  const geheim = { art, state: zufall(), nonce: zufall(), pkce: zufall() };
+function losSchicken(ziel, art, felder, mitPkce, freund) {
+  const geheim = { art, freund, state: zufall(), nonce: zufall(), pkce: zufall() };
   const u = new URL(ziel);
   u.search = new URLSearchParams({ ...felder, response_type: 'code', state: geheim.state, ...(mitPkce && { nonce: geheim.nonce, code_challenge: hash(geheim.pkce), code_challenge_method: 'S256' }) });
   return { ziel: u.href, keks: keks(START, Buffer.from(JSON.stringify(geheim)).toString('base64url'), 600) };
@@ -103,8 +103,12 @@ function zurueck(req, url, art) {            // gehört die Antwort zu dem, was 
   return g.art === art && g.state && g.state === url.searchParams.get('state') && url.searchParams.get('code') ? g : null;
 }
 
+// Neue Konten nur über einen Einladungslink des Gastgebers: das ist, wer sich als Erster angemeldet hat. Links von anderen verbinden nur, wer schon ein Konto hat.
+const gastgeber = () => sql('SELECT id FROM nutzer ORDER BY seit, rowid LIMIT 1')[0]?.id;
+const darfRein = code => !gastgeber() || !!sql('SELECT id FROM nutzer WHERE id = ? AND einladung = ? AND einladung_bis > ?', gastgeber(), String(code), Date.now()).length;
+
 const WEGE = {
-  '/anmelden': () => GOOGLE_DA && losSchicken(GOOGLE.an, 'google', { client_id: U.GOOGLE_ID, redirect_uri: ADRESSE + '/anmelden/zurueck', scope: 'openid', prompt: 'select_account' }, true),
+  '/anmelden': (req, url) => GOOGLE_DA && losSchicken(GOOGLE.an, 'google', { client_id: U.GOOGLE_ID, redirect_uri: ADRESSE + '/anmelden/zurueck', scope: 'openid', prompt: 'select_account' }, true, url.searchParams.get('freund')?.slice(0, 40)),
 
   async '/anmelden/zurueck'(req, url) {
     const g = zurueck(req, url, 'google'); if (!g) return { ziel: '/#anmeldung-abgebrochen' };
@@ -114,6 +118,7 @@ const WEGE = {
     const p = JSON.parse(Buffer.from((await r.json()).id_token.split('.')[1], 'base64url'));
     if (!['https://accounts.google.com', 'accounts.google.com'].includes(p.iss) || p.aud !== U.GOOGLE_ID || p.exp * 1000 < Date.now() || p.nonce !== g.nonce || !p.sub) throw new Error('Google: Antwort passt nicht');
     let [n] = sql('SELECT id FROM nutzer WHERE google = ?', String(p.sub));
+    if (!n && !darfRein(g.freund)) return { ziel: '/#nur-eingeladen' };   // es wird nichts gespeichert
     if (!n) { n = { id: randomBytes(9).toString('base64url') }; sql('INSERT INTO nutzer (id, google, seit) VALUES (?, ?, ?)', n.id, String(p.sub), Date.now()); }
     return { ziel: '/#angemeldet', keks: anmelden(n.id) };
   },
@@ -171,7 +176,7 @@ const KENNUNGEN = new Set(TRAININGS.map(t => t.id));
 const freunde = id => sql('SELECT n.id, n.name FROM freund f JOIN nutzer n ON n.id = f.b WHERE f.a = ? ORDER BY n.name', id);
 const uebersicht = ich => ({
   google: GOOGLE_DA, ich: ich && {
-    id: ich.id, name: ich.name, werte: !!ich.werte, freunde: freunde(ich.id), strava: { da: STRAVA_DA, verbunden: !!ich.strava, hochladen: !!ich.hochladen },
+    id: ich.id, name: ich.name, gastgeber: ich.id === gastgeber(), werte: !!ich.werte, freunde: freunde(ich.id), strava: { da: STRAVA_DA, verbunden: !!ich.strava, hochladen: !!ich.hochladen },
     fahrten: sql(`SELECT f.nutzer, n.name, f.zeit, f.trainings, f.dauer, f.intensitaet, f.sterne, f.watt, f.np, f.hf, f.hfmax, CASE WHEN f.nutzer = ? THEN f.strava END AS strava FROM fahrt f JOIN nutzer n ON n.id = f.nutzer
       WHERE f.nutzer = ? OR f.nutzer IN (SELECT b FROM freund WHERE a = ?) ORDER BY f.zeit DESC LIMIT 40`, ich.id, ich.id, ich.id).map(f => ({ ...f, trainings: f.trainings.split(' ') })),
   },

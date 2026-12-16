@@ -111,6 +111,7 @@ async function laden() {
 // ---------- Einrichten ----------
 const MELDUNG = {
   'anmeldung-abgebrochen': 'Die Anmeldung wurde abgebrochen.', 'anmeldung-fehler': 'Das hat nicht geklappt, versuch es gleich noch einmal.', 'strava-abgebrochen': 'Strava wurde nicht verbunden.',
+  'nur-eingeladen': 'Neue Konten gibt es nur über einen Einladungslink. Öffne den Link, den du bekommen hast, und melde dich dort an.',
   'strava-ohne-recht': 'Ohne das Recht zum Hochladen geht es nicht. Lass den Haken bei Strava bitte gesetzt.', 'strava-verbunden': 'Strava ist verbunden. Deine nächste Fahrt landet von selbst dort.',
 };
 const sagen = text => { $('k-stand').textContent = text; };
@@ -147,6 +148,7 @@ export async function kontoEinrichten(schnitt) {
 
   const marke = location.hash.slice(1); if (marke) history.replaceState(null, '', location.pathname);
   if (marke.startsWith('freund=')) sessionStorage.setItem('rk-freund', marke.slice(7));
+  if (sessionStorage.getItem('rk-freund')) $('k-google').href = '/anmelden?freund=' + encodeURIComponent(sessionStorage.getItem('rk-freund'));
   await laden();
   if (ich && localStorage.getItem('rk-nutzer') !== ich.id) {           // ein anderes Konto als zuletzt in diesem Browser: nichts vermischen
     if (localStorage.getItem('rk-nutzer')) app.leeren();
@@ -172,7 +174,7 @@ export async function kontoEinrichten(schnitt) {
     if (!fenster.open) oeffnen();
     $('k-link').hidden = false; $('k-link').value = link; $('k-link').select();
     if (matchMedia('(pointer: coarse)').matches && navigator.share) await navigator.share({ title: 'Rollenkino', text: 'Fahr mit mir in Rollenkino:', url: link }).catch(() => {});
-    else await navigator.clipboard.writeText(link).then(() => setTimeout(() => sagen('Link kopiert, er gilt sieben Tage.')), () => {});
+    else await navigator.clipboard.writeText(link).then(() => setTimeout(() => sagen('Link kopiert, er gilt sieben Tage' + (ich.gastgeber ? '.' : ', für alle, die schon ein Konto haben.'))), () => {});
   }));
   $('f-liste').addEventListener('click', e => {
     const t = e.target.closest('[data-training]'), w = e.target.closest('[data-fahrt]');

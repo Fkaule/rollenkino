@@ -1,9 +1,10 @@
 import { TRAININGS, STUFEN, KATEGORIEN, LAENGEN, segBei, profil, farbe } from './trainings.js';
 import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, zielSetzen, simStarten } from './geraete.js';
-import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, angefangen, videoStand, videoStandSetzen, istPlaylist, auswahl, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, liedStelle, LOKAL } from './medien.js';
+import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, angefangen, videoStand, videoStandSetzen, videoStelle, istPlaylist, auswahl, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, liedStelle, LOKAL } from './medien.js';
 import { fitDatei, kennzahlen } from './fit.js';
 import { meldenEinrichten, fehlerMerken } from './melden.js';
 import { auswahlEinrichten } from './auswahl.js';
+import { filmeEinrichten, filmRest } from './filme.js';
 import { zusammen } from './abgleich.js';
 import { kontoEinrichten, abgleichen, baldAbgleichen, fahrtFertig, bewertet } from './konto.js';
 
@@ -16,7 +17,7 @@ const PULS_ZEIT = 10, PULS_DAUER = 20, PULS_RUHE = 120;   // Puls so lange zu ho
 
 // ---------- Einstellungen (bleiben im Browser, mit Konto kommen die aus APP zusätzlich auf den Server) ----------
 const APP = ['quelle', 'spotify', 'videoAus', 'pauseMin', 'erg'];
-const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoAus: 106, pauseMin: 90, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
+const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoAus: 106, pauseMin: 90, film: null, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
 try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } catch {}
 const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
 
@@ -89,18 +90,23 @@ function trainingsZeigen() {
   }
 }
 
+// Der gewählte Radfilm { id, titel, sek } läuft vor der eigenen Playlist, bis er zu Ende gesehen ist
+const film = () => E.film && videoStelle(E.film.id) !== 'x' ? E.film : null;
+const filmWaehlen = f => { E.film = f; sichern(); startZeigen(); };
+const filmeZeigen = filmeEinrichten({ zeit: videoZeit, gewaehlt: film, waehlen: filmWaehlen, geaendert: () => { startZeigen(); baldAbgleichen(); } });
+
 function startZeigen() {
-  trainingsZeigen();
+  trainingsZeigen(); filmeZeigen();
   const m = gemerkt(E.quelle);
-  $('merker').textContent = !E.quelle.trim() ? 'Ohne Video läuft nur das Training.'
+  $('merker').textContent = (film() ? `Zuerst läuft „${film().titel}“. ` : '') + (!E.quelle.trim() ? film() ? '' : 'Ohne Video läuft nur das Training.'
     : !quelleGueltig(E.quelle) ? 'Das ist keine YouTube-Adresse.'
-    : (m?.titel ? `Zuletzt: ${m.titel}, Minute ${Math.floor(m.zeit / 60)}. ` : '') + 'Gesehenes wird übersprungen, Angefangenes läuft weiter.';
+    : (m?.titel ? `Zuletzt: ${m.titel}, Minute ${Math.floor(m.zeit / 60)}. ` : '') + 'Gesehenes wird übersprungen, Angefangenes läuft weiter.');
   const wahl = istPlaylist(E.quelle) ? auswahl(E.quelle).length : 0;
   $('b-auswahl').hidden = !istPlaylist(E.quelle);
   $('b-auswahl').textContent = wahl ? `${wahl} ${wahl === 1 ? 'Video' : 'Videos'} ausgewählt, ändern` : 'Videos auswählen';
-  const auch = angefangen(E.quelle);
+  const auch = angefangen(E.quelle).filter(a => a.quelle !== film()?.id);
   $('weiter').hidden = !auch.length;
-  $('weiter').replaceChildren('Auch angefangen: ', ...auch.map(a => Object.assign(document.createElement('button'), { type: 'button', className: 'klein', textContent: `${a.titel}, Minute ${Math.floor(a.zeit / 60)}`, onclick: () => { einstellen({ quelle: a.quelle, am: Date.now() }); baldAbgleichen(); startZeigen(); } })));
+  $('weiter').replaceChildren('Auch angefangen: ', ...auch.map(a => Object.assign(document.createElement('button'), { type: 'button', className: 'klein', textContent: `${a.titel}, Minute ${Math.floor(a.zeit / 60)}`, onclick: () => { if (!istPlaylist(a.quelle)) return filmWaehlen({ id: a.quelle, titel: a.titel, sek: a.zeit + 1200 }); einstellen({ quelle: a.quelle, am: Date.now() }); baldAbgleichen(); startZeigen(); } })));
   $('s-hinweis').textContent = !E.spotify.trim() ? (LOKAL ? 'Sonst spielt der Ordner musik/ oder ein einfacher Takt.' : 'Sonst spielt ein einfacher Takt.')
     : spotifyGueltig(E.spotify) ? (liedStelle(E.spotify) ? `Geht mit Lied ${liedStelle(E.spotify) + 1} weiter. ` : '') + 'Ganze Lieder nur, wenn du hier bei Spotify angemeldet bist.' : 'Das ist keine Spotify-Adresse.';
   $('b-vergessen').hidden = !gesehenAnzahl();
@@ -141,7 +147,7 @@ const geraet = (id, verbinden) => $(id).addEventListener('click', async () => {
 });
 geraet('b-trainer', trainerVerbinden); geraet('b-gurt', gurtVerbinden);
 meldenEinrichten(() => E.training);
-auswahlEinrichten(() => E.quelle, videoZeit, () => { startZeigen(); baldAbgleichen(); });
+auswahlEinrichten(() => E.quelle, () => { const z = videoZeit(), f = film(); return { ...z, film: f, frei: f ? Math.max(0, z.frei - filmRest(f)) : z.frei }; }, () => { startZeigen(); baldAbgleichen(); });
 kontoEinrichten({
   stand: () => ({ ...videoStand(), bewertungen, app: { am: E.am || 0, ...Object.fromEntries(APP.map(k => [k, E[k]])) } }),
   setzen(s) {
@@ -150,7 +156,7 @@ kontoEinrichten({
     if (s.app && !S.W && !document.activeElement?.dataset.e) einstellen(s.app);   // nicht mitten in der Fahrt oder beim Tippen
     startZeigen();
   },
-  leeren() { videoStandSetzen({ videos: {}, stellen: {}, vergessen: 0 }); bewertungen = {}; einstellen({ quelle: '', spotify: '', am: 0 }); startZeigen(); },
+  leeren() { videoStandSetzen({ videos: {}, stellen: {}, vergessen: 0 }); bewertungen = {}; E.film = null; einstellen({ quelle: '', spotify: '', am: 0 }); startZeigen(); },
   waehlen(id) { E.training = id; E.kategorie = 'Alle'; E.laenge = ''; sichern(); startZeigen(); document.querySelector('.training.gewaehlt').scrollIntoView({ block: 'center', behavior: 'smooth' }); },
 });
 
@@ -199,7 +205,7 @@ $('los').addEventListener('click', () => {
   groessen();
   piep(1, 0.01);                             // weckt den Ton, solange der Klick noch gilt
   musik.laden(E.spotify);
-  videoLaden(E.quelle);                      // die Fahrt wartet nicht auf das Video
+  videoLaden(E.quelle, film()?.id);                      // die Fahrt wartet nicht auf das Video
   wach();
   S.zuletzt = performance.now();
   S.uhr = setInterval(takt, 250);
@@ -220,7 +226,7 @@ function weiterfahren() {
   if (!E.erg) zielSetzen(null);
   $('start').hidden = true; $('fahrt').hidden = false;
   groessen(); zahlenWege();
-  musik.wechseln(E.spotify); videoWechseln(E.quelle);
+  musik.wechseln(E.spotify); videoWechseln(E.quelle, film()?.id);
   S.pauseHand = false; S.zuletzt = performance.now();
   anstossen();
 }

@@ -6,7 +6,7 @@ export const LOKAL = ['localhost', '127.0.0.1'].includes(location.hostname) && l
 export const KONTO = !LOKAL && !location.hostname.endsWith('github.io');
 
 // ---------- Video ----------
-let yt = null, selbstAngehalten = false, schluessel = null, ziel = null;
+let yt = null, selbstAngehalten = false, schluessel = null, ziel = null, danach = '';   // danach: was nach dem vorangestellten Film kommt
 
 function zerlegen(text) {
   const t = text.trim();
@@ -44,6 +44,7 @@ export const istPlaylist = text => !!zerlegen(text).liste;
 export const auswahl = text => wahl(zerlegen(text).liste);
 export function auswahlSetzen(text, ids) { const k = zerlegen(text).liste; stellen[k] = { id: '', zeit: 0, titel: '', ...stellen[k], auswahl: ids, am: Date.now() }; standSichern(); }
 export const videoStelle = id => stand[id];
+export function videosGesehen(ids) { for (const id of ids) stand[id] = 'x'; standSichern(); }
 
 let istListe = false, gestartet = false, aktuell = '';
 const kennung = () => yt.getVideoData()?.video_id;
@@ -76,7 +77,7 @@ const weiterspringen = () => {
 function zustand(e) {
   const id = kennung();
   if (istListe && e.data === 5 && !gestartet) { gestartet = true; yt.playVideoAt(einstieg()); }   // Liste liegt bereit
-  else if (e.data === 0 && id) { stand[id] = 'x'; standSichern(); if (istListe) weiterspringen(); }              // zu Ende gesehen
+  else if (e.data === 0 && id) { stand[id] = 'x'; standSichern(); if (istListe) weiterspringen(); else nachDemFilm(); }   // zu Ende gesehen
   else if (e.data === 1 && id && id !== aktuell) {                                                                // ein anderes Video läuft an
     aktuell = id;
     if (stand[id] === 'x' && istListe && weiterspringen()) return;                                                // schon gesehen: überspringen
@@ -92,12 +93,14 @@ function fehler(e) {
     if (neuGeladen.id !== id) neuGeladen = { id, mal: 0 };
     if (neuGeladen.mal++ < 3) {
       video.merken(); aktuell = '';          // beim Anlaufen springt zustand() an die gemerkte Stelle
+      if (stand[id] === 'x' && (istListe ? weiterspringen() : nachDemFilm())) return;   // Abbruch im Abspann: gilt als zu Ende
       return istListe ? yt.playVideoAt(yt.getPlaylistIndex()) : yt.loadVideoById(id);
     }
   }
   if (id) gesperrt.add(id);
-  if (istListe && !weiterspringen()) yt.nextVideo();
+  if (!istListe) nachDemFilm(); else if (!weiterspringen()) yt.nextVideo();
 }
+function nachDemFilm() { if (!danach) return false; videoWechseln(danach); return true; }
 
 let api = null, angelegt = false;
 const ytApi = () => api ||= new Promise((ja, nein) => {
@@ -145,9 +148,10 @@ export async function laengenHolen(ids, weiter, melden) {
   }).finally(() => localStorage.setItem('rk-laengen', JSON.stringify(laengen)));
 }
 
-// Lädt den Player. Ohne gültige Adresse passiert nichts.
-export function videoLaden(text) {
-  const q = ziel = zerlegen(text);
+// Lädt den Player. Ohne gültige Adresse passiert nichts. Mit film (Kennung) läuft der zuerst.
+export function videoLaden(text, film) {
+  danach = film ? text : '';
+  const q = ziel = zerlegen(film || text);
   schluessel = q.liste || q.film;
   if (!schluessel) return;
   istListe = !!q.liste; angelegt = true;
@@ -172,14 +176,16 @@ function anspielen(versuch = 0) {
 }
 
 // Während der Fahrt eine andere Adresse eingetragen
-export function videoWechseln(text) {
-  const q = zerlegen(text);
+export function videoWechseln(text, film) {
+  danach = film ? text : '';
+  const q = zerlegen(film || text);
   if ((q.liste || q.film) === schluessel) {  // dieselbe Playlist, aber vielleicht anders ausgesucht
     const i = istListe && gestartet && bereit() ? ausgesucht() : -1;
     if (i >= 0 && yt.getPlaylist()[i] !== kennung()) { video.merken(); yt.playVideoAt(i); }
+    else if (i < 0 && istListe && gestartet && bereit() && stand[kennung()] === 'x') weiterspringen();   // gerade als gesehen abgehakt
     return;
   }
-  if (!yt && !angelegt) return videoLaden(text);   // bisher lief die Fahrt ohne Video
+  if (!yt && !angelegt) return videoLaden(text, film);   // bisher lief die Fahrt ohne Video
   video.merken();
   ziel = q; schluessel = q.liste || q.film; istListe = !!q.liste; gestartet = selbstAngehalten = false; aktuell = '';
   if (bereit()) anspielen();                 // sonst übernimmt es onReady
@@ -195,7 +201,7 @@ export const video = {
     if (!bereit()) return;
     const id = kennung();
     if (id) { stand[id] = 'x'; standSichern(); }
-    if (!weiterspringen()) yt.nextVideo();
+    if (!istListe) nachDemFilm(); else if (!weiterspringen()) yt.nextVideo();
   },
   // merkt die Stelle des laufenden Videos; kurz vor Schluss gilt es als gesehen
   merken() {
