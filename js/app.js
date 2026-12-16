@@ -51,7 +51,6 @@ function trainingsZeigen() {
   const w = TRAININGS.find(w => w.id === E.training);      // unten: das gewählte Training
   $('w-kurve').setAttribute('viewBox', `0 -15 ${w.D} 175`); $('w-kurve').innerHTML = profil(w);
   $('w-name').textContent = w.name; $('w-text').textContent = `${Math.round(w.D / 60)} min · ${STUFEN[w.stufe]} · ${w.text}`;
-  $('e-kurz').textContent = `FTP ${E.ftp} W · Puls bis ${E.grenze} · Intensität ${E.intensitaet} %`;
 }
 
 function startZeigen() {
@@ -64,20 +63,33 @@ function startZeigen() {
     : spotifyGueltig(E.spotify) ? 'Ganze Lieder nur, wenn du hier bei Spotify angemeldet bist.' : 'Das ist keine Spotify-Adresse.';
   $('b-vergessen').hidden = !gesehenAnzahl();
   $('b-vergessen').textContent = `Gesehene vergessen (${gesehenAnzahl()})`;
-  $('b-trainer').textContent = werte.trainer ? `Trainer: ${werte.trainer}${werte.erg ? '' : ' (nur Leistung)'}` : 'Trainer verbinden';
-  $('b-gurt').textContent = werte.gurt ? `Pulsgurt: ${werte.gurt}` : 'Pulsgurt verbinden';
-  $('b-trainer').classList.toggle('an', !!werte.trainer); $('b-gurt').classList.toggle('an', !!werte.gurt);
+  geraeteZeigen();
 }
+
+// Kacheln für Trainer und Pulsgurt: verbunden zeigen sie den laufenden Messwert
+function geraeteZeigen() {
+  const kachel = (id, name, art, wert) => {
+    const b = $(id); b.classList.toggle('an', !!name);
+    b.querySelector('small').textContent = name ? name + art : 'Nicht verbunden';
+    b.querySelector('em').textContent = name ? wert : 'Verbinden';
+  };
+  kachel('b-trainer', werte.trainer, werte.erg ? ', steuert die Leistung' : ', nur Leistung', `${werte.watt ?? '·'} W`);
+  kachel('b-gurt', werte.gurt, '', werte.hf ? Math.round(werte.hf) : '·');
+  if (werte.trainer) $('g-hinweis').textContent = '';
+}
+setInterval(() => { if (!$('start').hidden && (werte.trainer || werte.gurt)) geraeteZeigen(); }, 500);
 beiAenderung(startZeigen);
 $('b-vergessen').addEventListener('click', () => { if (confirm('Alle Videos wieder als ungesehen behandeln?')) { gesehenVergessen(); startZeigen(); } });
 startZeigen();
 
-const geraet = verbinden => async () => {
-  try { await verbinden(); $('g-hinweis').textContent = werte.trainer ? '' : 'Ohne Trainer startet ein Simulator.'; }
+$('g-hinweis').textContent = 'Ohne Trainer startet ein Simulator zum Ausprobieren.';
+const geraet = (id, verbinden) => $(id).addEventListener('click', async () => {
+  $(id).querySelector('em').textContent = 'Suche …';
+  try { await verbinden(); }
   catch (err) { if (err.name !== 'NotFoundError') $('g-hinweis').textContent = 'Verbinden hat nicht geklappt: ' + err.message; }   // NotFoundError = Auswahl abgebrochen
-};
-$('b-trainer').addEventListener('click', geraet(trainerVerbinden));
-$('b-gurt').addEventListener('click', geraet(gurtVerbinden));
+  geraeteZeigen();
+});
+geraet('b-trainer', trainerVerbinden); geraet('b-gurt', gurtVerbinden);
 
 // ---------- Fahrt ----------
 const S = {

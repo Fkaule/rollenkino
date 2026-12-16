@@ -18,12 +18,19 @@
 <main id="start">
   <header>
     <h1><img src="bilder/symbol.svg" alt="">Rollenkino</h1>
-    <div id="geraete">
-      <button id="b-trainer">Trainer verbinden</button>
-      <button id="b-gurt">Pulsgurt verbinden</button>
-      <p class="hinweis" id="g-hinweis">Ohne Trainer startet ein Simulator.</p>
-    </div>
   </header>
+
+  <div id="geraete">
+    <button id="b-trainer" class="geraet">
+      <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19"/><circle cx="24" cy="24" r="5"/><path d="M24 5v14M24 29v14M5 24h14M29 24h14"/></svg>
+      <span><b>Trainer</b><small></small></span><em></em>
+    </button>
+    <button id="b-gurt" class="geraet">
+      <svg viewBox="0 0 48 48"><path d="M24 41C10 31 5 24 5 16.500A9.500 9.500 0 0 1 24 13a9.500 9.500 0 0 1 19 3.500C43 24 38 31 24 41Z"/><path d="M6 25h11l4-8 6 14 4-6h11"/></svg>
+      <span><b>Pulsgurt</b><small></small></span><em></em>
+    </button>
+  </div>
+  <p class="hinweis" id="g-hinweis"></p>
 
   <div id="quellen">
     <label>Video
@@ -36,23 +43,26 @@
     </label>
   </div>
 
-  <details id="einstellungen">
-    <summary>Einstellungen <span id="e-kurz"></span></summary>
-    <div class="felder">
-      <label>FTP <span><input data-e="ftp" type="number" min="80" max="500"> W</span></label>
-      <label>Pulsgrenze <span><input data-e="grenze" type="number" min="100" max="220"> Schläge</span></label>
-      <label>Gewicht <span><input data-e="gewicht" type="number" min="40" max="150"> kg</span></label>
-      <label>Intensität <span><input data-e="intensitaet" type="number" min="50" max="130" step="5"> %</span></label>
-      <label>Video aus ab <span><input data-e="videoAus" type="number" min="50" max="200" step="5"> % der FTP</span></label>
-      <label>Video erst ab <span><input data-e="pauseMin" type="number" min="0" max="600" step="10"> s Pause</span></label>
+  <section id="einstellungen">
+    <div class="block">
+      <h2>Fahrer</h2>
+      <label><span><b>FTP</b><small>Leistung, die du etwa 1 h hältst</small></span><input data-e="ftp" type="number" min="80" max="500"><i>W</i></label>
+      <label><span><b>Pulsgrenze</b><small>Darüber geht das Video aus</small></span><input data-e="grenze" type="number" min="100" max="220"><i>Schläge</i></label>
+      <label><span><b>Gewicht</b></span><input data-e="gewicht" type="number" min="40" max="150"><i>kg</i></label>
     </div>
-    <label class="haken"><input data-e="erg" type="checkbox"> ERG-Modus: der Trainer stellt die Zielleistung selbst ein</label>
-    <p class="hinweis">Das Video geht 10 s vor jedem Intervall aus. Ist das Intervall so stark wie „Video aus ab“, bleibt es bis zu dessen Ende aus, sonst kommt es nach 20 s zurück. Bleibt bis zum nächsten Intervall weniger Zeit als „Video erst ab“, bleibt es ebenfalls aus.</p>
-    <p class="hinweis tasten"><span><kbd>Leertaste</kbd>Pause</span><span><kbd>↑</kbd><kbd>↓</kbd>Intensität</span><span><kbd>→</kbd>Abschnitt überspringen</span><span><kbd>N</kbd>Video gesehen, weiter</span><span><kbd>H</kbd>Leiste aus und ein</span><span><kbd>F</kbd>Vollbild</span><span><kbd>Esc</kbd>beenden</span><span><kbd>P</kbd>Puls zu hoch (nur Simulator)</span></p>
-  </details>
+    <div class="block">
+      <h2>App</h2>
+      <label><span><b>Intensität</b><small>Macht das ganze Training leichter oder härter</small></span><input data-e="intensitaet" type="number" min="50" max="130" step="5"><i>%</i></label>
+      <label><span><b>Video aus ab</b><small>So harte Intervalle fährst du ganz ohne Video, bei leichteren kommt es nach 20 s zurück</small></span><input data-e="videoAus" type="number" min="50" max="200"><i>% FTP</i></label>
+      <label><span><b>Video erst ab</b><small>Ist die Pause kürzer, bleibt das Video bis zum nächsten Intervall aus</small></span><input data-e="pauseMin" type="number" min="0" max="600" step="10"><i>s Pause</i></label>
+      <label><span><b>ERG-Modus</b><small>Der Trainer stellt die Zielleistung selbst ein</small></span><input data-e="erg" type="checkbox"></label>
+    </div>
+  </section>
 
   <div id="kategorien"></div>
   <div id="trainings"></div>
+
+  <p class="hinweis tasten"><span><kbd>Leertaste</kbd>Pause</span><span><kbd>↑</kbd><kbd>↓</kbd>Intensität</span><span><kbd>→</kbd>Abschnitt überspringen</span><span><kbd>N</kbd>Video gesehen, weiter</span><span><kbd>H</kbd>Leiste aus und ein</span><span><kbd>F</kbd>Vollbild</span><span><kbd>Esc</kbd>beenden</span><span><kbd>P</kbd>Puls zu hoch (nur Simulator)</span></p>
 
   <div id="wahl">
     <div>
