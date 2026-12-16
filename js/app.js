@@ -1,4 +1,4 @@
-import { TRAININGS, STUFEN, KATEGORIEN, segBei, profil, farbe } from './trainings.js';
+import { TRAININGS, STUFEN, KATEGORIEN, LAENGEN, segBei, profil, farbe } from './trainings.js';
 import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, zielSetzen, simStarten } from './geraete.js';
 import { videoLaden, video, musik, spektrum, piep, gemerkt, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, LOKAL } from './medien.js';
 import { fitDatei, kennzahlen } from './fit.js';
@@ -11,7 +11,7 @@ const VORLAUF = 10, NACHLAUF = 20;           // Video aus: Sekunden vor dem Star
 const PULS_ZEIT = 10, PULS_DAUER = 20, PULS_RUHE = 120;   // Puls so lange zu hoch, so lange Hinweis, so lange Ruhe danach
 
 // ---------- Einstellungen (bleiben im Browser) ----------
-const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoAus: 106, pauseMin: 90, training: 'sweetspot37', kategorie: 'Alle' };
+const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoAus: 106, pauseMin: 90, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
 try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } catch {}
 const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
 
@@ -32,26 +32,35 @@ $('kategorien').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   E.kategorie = b.dataset.k; sichern(); startZeigen();
 });
+$('laengen').innerHTML = [['Jede Länge', ''], ...LAENGEN.map(l => [l[0], l[0]])].map(([name, l]) => `<button class="chip" data-l="${l}">${name}</button>`).join('');
+$('laengen').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  E.laenge = b.dataset.l; sichern(); startZeigen();
+});
 $('trainings').addEventListener('click', e => {
   const b = e.target.closest('.training'); if (!b) return;
   E.training = b.dataset.id; sichern(); startZeigen();
 });
 
 function trainingsZeigen() {
-  const liste = E.kategorie === 'Alle' ? TRAININGS
+  const [, von, bis] = LAENGEN.find(l => l[0] === E.laenge) || ['', 0, Infinity];
+  const liste = (E.kategorie === 'Alle' ? TRAININGS
     : E.kategorie === 'Bewertet' ? TRAININGS.filter(w => note(w.id)).sort((a, b) => note(b.id) - note(a.id))
-    : TRAININGS.filter(w => w.kat === E.kategorie);
-  for (const b of document.querySelectorAll('.chip')) b.classList.toggle('gewaehlt', b.dataset.k === E.kategorie);
+    : TRAININGS.filter(w => w.kat === E.kategorie)).filter(w => w.D > von * 60 && w.D <= bis * 60);
+  for (const b of $('kategorien').children) b.classList.toggle('gewaehlt', b.dataset.k === E.kategorie);
+  for (const b of $('laengen').children) b.classList.toggle('gewaehlt', b.dataset.l === E.laenge);
   $('trainings').innerHTML = liste.map(w => `
   <button class="training${w.id === E.training ? ' gewaehlt' : ''}" data-id="${w.id}">
     <svg viewBox="0 -15 ${w.D} 175" preserveAspectRatio="none">${profil(w)}</svg>
     <b>${w.name}</b>
     <span>${Math.round(w.D / 60)} min${note(w.id) ? ` · <span class="note">★ ${note(w.id).toFixed(1).replace('.', ',')}</span>` : ''}</span>
     <span class="stufe" title="${STUFEN[w.stufe]}">${[1, 2, 3, 4, 5].map(k => `<i style="--k:${k}"${k > w.stufe ? ' class="leer"' : ''}></i>`).join('')}</span>
-  </button>`).join('') || '<p class="hinweis">Noch kein Training bewertet. Die Sterne gibt es am Ende jeder Fahrt.</p>';
+  </button>`).join('') || `<p class="hinweis">${E.kategorie === 'Bewertet' && !TRAININGS.some(w => note(w.id)) ? 'Noch kein Training bewertet. Die Sterne gibt es am Ende jeder Fahrt.' : 'In dieser Länge gibt es hier kein Training.'}</p>`;
   const w = TRAININGS.find(w => w.id === E.training);      // unten: das gewählte Training
   $('w-kurve').setAttribute('viewBox', `0 -15 ${w.D} 175`); $('w-kurve').innerHTML = profil(w);
   $('w-name').textContent = w.name; $('w-text').textContent = `${Math.round(w.D / 60)} min · ${STUFEN[w.stufe]} · ${w.text}`;
+  $('w-quelle').hidden = !w.quelle;
+  if (w.quelle) { $('w-quelle').textContent = 'nach ' + w.quelle[0]; $('w-quelle').href = w.quelle[1]; }
 }
 
 function startZeigen() {

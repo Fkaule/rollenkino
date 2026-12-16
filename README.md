@@ -14,7 +14,7 @@ Zwei Wege, Bluetooth geht jeweils nur in Chrome oder Edge, nicht in Safari, Fire
 Einstellungen und die Liste der gesehenen Videos bleiben im Browser, getrennt je Adresse.
 
 1. Adresse einer YouTube-Playlist einfügen. Gesehene Videos werden übersprungen, angefangene laufen an ihrer Stelle weiter (gemerkt im Browser, nicht im YouTube-Konto).
-2. Training wählen: 31 Stück, 30 bis 45 min, fünf Stufen, sortiert nach Grundlage, Tempo, Sweet Spot, Schwelle, VO2max, Sprint und Gemischt.
+2. Training wählen: 58 Stück, 30 min bis 2 h, fünf Stufen, filterbar nach Art (Grundlage, Tempo, Sweet Spot, Schwelle, VO2max, Sprint, Gemischt) und Länge.
 3. Trainer und Pulsgurt verbinden. Ohne Trainer läuft ein Simulator.
 4. FTP und Pulsgrenze eintragen, Start.
 
@@ -35,7 +35,28 @@ Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 % (auch ü
 
 ## Trainings
 
-Selbst zusammengestellt aus den üblichen Bausteinen des Radtrainings, Vorgaben in Prozent der FTP (Bereiche nach Coggan). Die Stufe ist eine Einschätzung. Eigene Trainings: Eintrag in `js/trainings.js` ergänzen.
+Vorgaben in Prozent der FTP, Bereiche nach Coggan. Die Stufe ist eine Einschätzung.
+
+23 Trainings folgen im Aufbau (Anzahl, Dauer, meist auch Pausen) einer Quelle, die unten auf der Startseite beim gewählten Training verlinkt ist. Die übrigen sind selbst zusammengestellt aus den üblichen Bausteinen des Radtrainings.
+
+| Quelle | Aufbau |
+|---|---|
+| [Rønnestad u. a. 2020](https://pubmed.ncbi.nlm.nih.gov/31977120/) | 3 Sätze mit 13 mal 30 s / 15 s |
+| [Rønnestad u. a. 2021](https://e-space.mmu.ac.uk/630338/) | 5 Sätze mit 12 mal 30 s / 15 s |
+| [Seiler u. a. 2013](https://pubmed.ncbi.nlm.nih.gov/21812820/) | 4 mal 8 min, 4 mal 16 min |
+| [Helgerud u. a. 2007](https://pubmed.ncbi.nlm.nih.gov/17414804/) (gelaufen) | 4 mal 4 min, 47 mal 15 s / 15 s |
+| [Bossi u. a. 2020](https://pubmed.ncbi.nlm.nih.gov/32244222/) | 6 mal 5 min mit Spitzen |
+| [Stepto u. a. 1999](https://pubmed.ncbi.nlm.nih.gov/10331896/) | 8 mal 4 min |
+| [Gibala u. a. 2012](https://pmc.ncbi.nlm.nih.gov/articles/PMC3381816/) | 10 mal 1 min |
+| [Burgomaster u. a. 2008](https://pmc.ncbi.nlm.nih.gov/articles/PMC2375551/) | 6 mal 30 s |
+| [CTS](https://trainright.com/huge-aerobic-engine-cycling-workouts/) | Tempo und Sweet Spot, 10 bis 60 min je Intervall |
+| [CTS, Zone 2](https://trainright.com/zone-2-training-and-indoor-cycling/) | Trittfrequenz-Wechsel |
+| [Rouvy](https://rouvy.com/blog/sweet-spot-training) | Sweet Spot 2 mal 20, 3 mal 15 min |
+| [TrainerRoad](https://www.trainerroad.com/blog/over-under-intervals-the-science-behind-them-and-tips-for-success/), [Cycling Weekly](https://cyclingweekly.com/fitness/training/cycling-workout-of-the-week-underovers-improve-your-ability-to-recover-while-still-pushing-the-pace-59-mins) | Über und unter der Schwelle |
+
+Die Studien geben die Intensität als Puls oder in Prozent der maximalen aeroben Leistung an. Die Wattvorgaben hier sind daraus umgerechnet (FTP = 80 % der maximalen aeroben Leistung) oder geschätzt, Ein- und Ausfahren sind angepasst. Wo die Quelle keine Pause nennt, steht es in `js/trainings.js`.
+
+Bei Antritten von 15 s kommt der ERG-Modus kaum hinterher: dafür selbst kräftig antreten. Eigene Trainings: Eintrag in `js/trainings.js` ergänzen.
 
 ## Aufbau
 

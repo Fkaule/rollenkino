@@ -2,10 +2,13 @@
 import assert from 'node:assert/strict';
 import { Decoder, Stream } from '@garmin/fitsdk';
 import { fitDatei } from '../js/fit.js';
-import { TRAININGS, segBei } from '../js/trainings.js';
+import { TRAININGS, LAENGEN, segBei } from '../js/trainings.js';
 
 for (const w of TRAININGS) console.log(String(Math.round(w.D / 60)).padStart(3), 'min  Stufe', w.stufe, ' Intervalle', String(w.laeufe.length).padStart(2), ' ', w.name);
-assert.ok(TRAININGS.every(w => w.D >= 30 * 60 && w.D <= 45 * 60), 'alle Trainings dauern 30 bis 45 min');
+assert.ok(TRAININGS.every(w => w.D >= 30 * 60 && w.D <= 120 * 60), 'alle Trainings dauern 30 bis 120 min');
+assert.equal(new Set(TRAININGS.map(w => w.id)).size, TRAININGS.length, 'jede Kennung nur einmal');
+assert.ok(TRAININGS.every(w => !w.nach || w.quelle), 'jede genannte Quelle gibt es');
+assert.ok(TRAININGS.every(w => LAENGEN.filter(([, von, bis]) => w.D > von * 60 && w.D <= bis * 60).length === 1), 'jedes Training liegt in genau einer Länge');
 
 // eine Fahrt nach Plan: Schwelle 4 mal 5 bei FTP 200, mit einer Pause von 40 s mittendrin
 const w = TRAININGS.find(x => x.id === 'schwelle'), ftp = 200, start = 1797350400;

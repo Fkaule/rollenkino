@@ -5,6 +5,8 @@ const sek = m => Math.round(m * 60);
 const i = (m, pct) => ({ d: sek(m), a: pct, b: pct, art: 'i' });
 const p = (m, pct = 50) => ({ d: sek(m), a: pct, b: pct, art: 'p' });
 const ein = m => ({ d: sek(m), a: 45, b: 75, art: 'w' });
+// Einfahren vor sehr harten Intervallen, 10 min: zwei kurze Belastungen bis zur Schwelle, damit der erste harte Abschnitt nicht kalt trifft
+const einhart = [ein(6), { d: 30, a: 95, b: 95, art: 'w' }, { d: 60, a: 55, b: 55, art: 'w' }, { d: 30, a: 100, b: 100, art: 'w' }, { d: 120, a: 55, b: 55, art: 'w' }];
 const aus = m => ({ d: sek(m), a: 60, b: 40, art: 'c' });
 // n-mal Arbeit, dazwischen Pause (nach dem letzten Mal keine)
 const serie = (n, arbeit, pause) => Array.from({ length: n }, (_, k) => k < n - 1 ? [arbeit, pause] : [arbeit]).flat(2);
@@ -15,9 +17,28 @@ const mal = (n, ...folge) => Array.from({ length: n }, () => folge).flat();
 export const STUFEN = ['', 'locker', 'mittel', 'fordernd', 'hart', 'sehr hart'];
 export const KATEGORIEN = ['Grundlage', 'Tempo', 'Sweet Spot', 'Schwelle', 'VO2max', 'Sprint', 'Gemischt'];
 
-// Selbst zusammengestellt aus den üblichen Bausteinen des Radtrainings (Bereiche in Prozent der FTP nach Coggan):
-// Grundlage 56 bis 75, Tempo 76 bis 90, Sweet Spot 88 bis 94, Schwelle 95 bis 105, VO2max 106 bis 120, darüber anaerob.
-// Die Stufe ist eine Einschätzung, keine Messung.
+export const LAENGEN = [['bis 45 min', 0, 45], ['46 bis 60 min', 45, 60], ['61 bis 89 min', 60, 89.9], ['ab 90 min', 89.9, Infinity]];
+
+// Bereiche in Prozent der FTP nach Coggan: Grundlage 56 bis 75, Tempo 76 bis 90, Sweet Spot 88 bis 94, Schwelle 95 bis 105,
+// VO2max 106 bis 120, darüber anaerob. Die Stufe ist eine Einschätzung, keine Messung.
+// Trainings mit nach: Aufbau (Dauer, Anzahl, Pausen) aus der Quelle, Abweichungen stehen daneben. Alle anderen selbst zusammengestellt.
+// Studien geben die Intensität als Puls oder in Prozent der maximalen aeroben Leistung an, nicht in Prozent der FTP:
+// die Werte hier sind umgerechnet (FTP = 80 % der maximalen aeroben Leistung) oder geschätzt. Ein- und Ausfahren ist angepasst.
+const QUELLEN = {
+  bossi: ['Bossi u. a. 2020', 'https://pubmed.ncbi.nlm.nih.gov/32244222/'],
+  burgomaster: ['Burgomaster u. a. 2008', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2375551/'],
+  cts: ['CTS, Long Tempo und Low Threshold', 'https://trainright.com/huge-aerobic-engine-cycling-workouts/'],
+  ctsz2: ['CTS, Zone 2 auf der Rolle', 'https://trainright.com/zone-2-training-and-indoor-cycling/'],
+  cw: ['Cycling Weekly, Under/Overs', 'https://cyclingweekly.com/fitness/training/cycling-workout-of-the-week-underovers-improve-your-ability-to-recover-while-still-pushing-the-pace-59-mins'],
+  gibala: ['Gibala u. a. 2012', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3381816/'],
+  helgerud: ['Helgerud u. a. 2007', 'https://pubmed.ncbi.nlm.nih.gov/17414804/'],
+  ronnestad20: ['Rønnestad u. a. 2020', 'https://pubmed.ncbi.nlm.nih.gov/31977120/'],
+  ronnestad21: ['Rønnestad u. a. 2021', 'https://e-space.mmu.ac.uk/630338/'],
+  rouvy: ['Rouvy, Sweet Spot', 'https://rouvy.com/blog/sweet-spot-training'],
+  seiler: ['Seiler u. a. 2013', 'https://pubmed.ncbi.nlm.nih.gov/21812820/'],
+  stepto: ['Stepto u. a. 1999', 'https://pubmed.ncbi.nlm.nih.gov/10331896/'],
+  trainerroad: ['TrainerRoad, Over-Under', 'https://www.trainerroad.com/blog/over-under-intervals-the-science-behind-them-and-tips-for-success/'],
+};
 const LISTE = [
   // Grundlage
   { id: 'locker', kat: 'Grundlage', name: 'Locker rollen', stufe: 1, text: '3 mal 5 min Grundlage',
@@ -26,8 +47,17 @@ const LISTE = [
     seg: [ein(5), i(30, 68), aus(5)] },
   { id: 'wellen', kat: 'Grundlage', name: 'Grundlage in Wellen', stufe: 2, text: '4 mal 4 min am oberen Rand der Grundlage',
     seg: [ein(5), ...serie(4, i(4, 75), p(3, 62)), aus(5)] },
-  { id: 'sprints', kat: 'Grundlage', name: 'Grundlage mit Sprints', stufe: 2, text: '5 kurze Sprints, sonst ruhig',
-    seg: [ein(5), ...serie(5, [p(3.5, 68), i(1 / 6, 150)], p(1 / 3, 50)), p(2, 65), aus(4)] },
+  { id: 'sprints', kat: 'Grundlage', name: 'Grundlage mit Sprints', stufe: 2, text: '5 Antritte von 15 s, sonst ruhig',
+    seg: [ein(5), ...serie(5, [p(3.5, 68), i(.25, 150)], p(.5, 50)), p(2, 65), aus(5)] },
+
+  { id: 'grundlage60', kat: 'Grundlage', name: 'Grundlage 1 Stunde', stufe: 2, text: '50 min gleichmäßig',
+    seg: [ein(5), i(50, 68), aus(5)] },
+  { id: 'trittwechsel', kat: 'Grundlage', name: 'Trittfrequenz-Wechsel', stufe: 2, text: '2 mal 28 min, dabei reihum 3 min langsam, 3 min normal, 1 min schnell treten', nach: 'ctsz2',
+    seg: [ein(5), ...serie(2, mal(4, i(3, 70), i(3, 69), i(1, 68)), p(5, 48)), aus(5)] },
+  { id: 'grundlage90', kat: 'Grundlage', name: 'Grundlage 90 Minuten', stufe: 2, text: '4 Wellen, je 15 min ruhig und 5 min zügiger',
+    seg: [ein(5), ...mal(4, i(15, 65), i(5, 75)), aus(5)] },
+  { id: 'spielfilm', kat: 'Grundlage', name: 'Grundlage 2 Stunden', stufe: 3, text: 'Spielfilmlänge, alle 20 min 1 min zum Durchbewegen',
+    seg: [ein(5), ...serie(5, i(20, 66), i(1, 85)), i(5, 62), aus(6)] },
 
   // Tempo
   { id: 'tempo', kat: 'Tempo', name: 'Tempo 3 mal 6', stufe: 2, text: '3 mal 6 min zügig',
@@ -39,6 +69,17 @@ const LISTE = [
   { id: 'tempotreppe', kat: 'Tempo', name: 'Tempo-Treppe', stufe: 3, text: '2 Treppen von 76 auf 88 %, jede Stufe 3:30',
     seg: [ein(6), ...serie(2, [i(3.5, 76), i(3.5, 80), i(3.5, 84), i(3.5, 88)], p(4, 55)), aus(5)] },
 
+  { id: 'tempo220', kat: 'Tempo', name: 'Tempo 2 mal 20', stufe: 3, text: '2 mal 20 min, gern mit 70 bis 80 U/min', nach: 'cts',
+    seg: [ein(8), ...serie(2, i(20, 84), p(5)), aus(6)] },
+  { id: 'tempo410', kat: 'Tempo', name: 'Tempo 4 mal 10', stufe: 3, text: '4 mal 10 min, gern mit 70 bis 80 U/min', nach: 'cts',
+    seg: [ein(8), ...serie(4, i(10, 84), p(5)), aus(6)] },
+  { id: 'tempo160', kat: 'Tempo', name: 'Tempo 1 Stunde am Stück', stufe: 4, text: '60 min zügig durchfahren, gern mit 70 bis 80 U/min', nach: 'cts',
+    seg: [ein(10), i(60, 80), aus(8)] },
+  { id: 'tempo230', kat: 'Tempo', name: 'Tempo 2 mal 30', stufe: 4, text: '2 mal 30 min, gern mit 70 bis 80 U/min', nach: 'cts',
+    seg: [ein(10), ...serie(2, i(30, 82), p(6)), aus(7)] },
+  { id: 'tempo415', kat: 'Tempo', name: 'Tempo 4 mal 15', stufe: 4, text: '4 mal 15 min, gern mit 70 bis 80 U/min', nach: 'cts',
+    seg: [ein(8), ...serie(4, i(15, 83), p(5)), aus(7)] },
+
   // Sweet Spot
   { id: 'sweetspot20', kat: 'Sweet Spot', name: 'Sweet Spot am Stück', stufe: 3, text: '20 min knapp unter der Schwelle',
     seg: [ein(8), i(20, 88), aus(5)] },
@@ -47,53 +88,93 @@ const LISTE = [
   { id: 'sweetspot212', kat: 'Sweet Spot', name: 'Sweet Spot 2 mal 12', stufe: 3, text: '2 lange Blöcke knapp unter der Schwelle',
     seg: [ein(7), ...serie(2, i(12, 90), p(4, 55)), aus(5)] },
   { id: 'sweetspot46', kat: 'Sweet Spot', name: 'Sweet Spot 4 mal 6', stufe: 3, text: '4 mal 6 min, kurze Pausen',
-    seg: [ein(7), ...serie(4, i(6, 92), p(2.5, 55)), aus(4)] },
+    seg: [ein(7), ...serie(4, i(6, 92), p(2.5, 55)), aus(5)] },
   { id: 'spitzen', kat: 'Sweet Spot', name: 'Sweet Spot mit Spitzen', stufe: 4, text: '3 mal 8 min, alle 2 min ein Antritt von 15 s',
-    seg: [ein(7), ...serie(3, mal(4, i(1.75, 88), i(.25, 130)), p(3, 55)), aus(4)] },
+    seg: [ein(7), ...serie(3, mal(4, i(1.75, 88), i(.25, 130)), p(3, 55)), aus(5)] },
+
+  { id: 'sweetspot220', kat: 'Sweet Spot', name: 'Sweet Spot 2 mal 20', stufe: 4, text: '2 mal 20 min knapp unter der Schwelle', nach: 'rouvy',
+    seg: [ein(9), ...serie(2, i(20, 90), p(5)), aus(6)] },
+  { id: 'sweetspot315', kat: 'Sweet Spot', name: 'Sweet Spot 3 mal 15', stufe: 4, text: '3 mal 15 min knapp unter der Schwelle', nach: 'rouvy',
+    seg: [ein(9), ...serie(3, i(15, 90), p(5)), aus(6)] },
+  { id: 'sweetspotwechsel', kat: 'Sweet Spot', name: 'Sweet Spot im Wechsel', stufe: 4, text: '4 mal 12 min, alle 2 min zwischen 80 und 95 oder 100 %', nach: 'trainerroad',   // Pausen selbst gewählt
+    seg: [ein(8), ...serie(4, [i(2, 80), i(2, 95), i(2, 80), i(2, 100), i(2, 80), i(2, 95)], p(4)), aus(6)] },
+  { id: 'sweetspot230', kat: 'Sweet Spot', name: 'Sweet Spot 2 mal 30', stufe: 5, text: '2 mal 30 min an der unteren Schwelle', nach: 'cts',
+    seg: [ein(10), ...serie(2, i(30, 90), p(6)), aus(7)] },
+  { id: 'sweetspot415', kat: 'Sweet Spot', name: 'Sweet Spot 4 mal 15', stufe: 5, text: '4 mal 15 min an der unteren Schwelle', nach: 'cts',
+    seg: [ein(9), ...serie(4, i(15, 91), p(5)), aus(7)] },
 
   // Schwelle
   { id: 'schwellentreppe', kat: 'Schwelle', name: 'Schwellen-Treppe', stufe: 4, text: '3 Treppen: je 2 min bei 92, 98 und 104 %',
-    seg: [ein(7), ...serie(3, [i(2, 92), i(2, 98), i(2, 104)], p(3.5)), aus(4)] },
+    seg: [ein(7), ...serie(3, [i(2, 92), i(2, 98), i(2, 104)], p(3.5)), aus(5)] },
   { id: 'schwelle210', kat: 'Schwelle', name: 'Schwelle 2 mal 10', stufe: 4, text: '2 mal 10 min knapp an der Schwelle',
     seg: [ein(7), ...serie(2, i(10, 98), p(5)), aus(5)] },
   { id: 'schwelle', kat: 'Schwelle', name: 'Schwelle 4 mal 5', stufe: 4, text: '4 mal 5 min an der Schwelle',
-    seg: [ein(7), ...serie(4, i(5, 100), p(3)), aus(4)] },
+    seg: [ein(7), ...serie(4, i(5, 100), p(3)), aus(5)] },
   { id: 'ueberunter', kat: 'Schwelle', name: 'Über und unter', stufe: 4, text: '3 Blöcke, 9 min im Wechsel 95 und 105 %',
-    seg: [ein(7), ...serie(3, mal(3, i(2, 95), i(1, 105)), p(4)), aus(3)] },
-  { id: 'schwelle38', kat: 'Schwelle', name: 'Schwelle 3 mal 8', stufe: 5, text: '3 mal 8 min an der Schwelle',
-    seg: [ein(7), ...serie(3, i(8, 100), p(4)), aus(4)] },
+    seg: [ein(7), ...serie(3, mal(3, i(2, 95), i(1, 105)), p(3)), aus(5)] },
+  { id: 'schwelle38', kat: 'Schwelle', name: 'Schwelle 3 mal 8', stufe: 4, text: '3 mal 8 min an der Schwelle',
+    seg: [ein(7), ...serie(3, i(8, 100), p(4)), aus(5)] },
+
+  { id: 'seiler48', kat: 'Schwelle', name: 'Schwelle 4 mal 8', stufe: 5, text: '4 mal 8 min, so hart, wie alle vier gehen', nach: 'seiler',   // Pause 2 min nur aus zweiter Hand belegt
+    seg: [ein(12), ...serie(4, i(8, 103), p(2)), aus(6)] },
+  { id: 'unterueber', kat: 'Schwelle', name: 'Über und unter 2 mal 12', stufe: 4, text: '2 Blöcke mit 4 mal 1 min bei 115 und 2 min bei 95 %', nach: 'cw',
+    seg: [ein(15), ...serie(2, mal(4, i(1, 115), i(2, 95)), p(10)), aus(10)] },
+  { id: 'ueberunter312', kat: 'Schwelle', name: 'Über und unter 3 mal 12', stufe: 5, text: '3 Blöcke, alle 2 min zwischen 95 und 105 %', nach: 'trainerroad',   // Pausen selbst gewählt
+    seg: [ein(10), ...serie(3, mal(3, i(2, 95), i(2, 105)), p(5)), aus(6)] },
+  { id: 'seiler416', kat: 'Schwelle', name: 'Schwelle 4 mal 16', stufe: 5, text: '4 mal 16 min, gerade noch durchzuhalten', nach: 'seiler',   // Pausen selbst gewählt
+    seg: [ein(10), ...serie(4, i(16, 95), p(3)), aus(7)] },
 
   // VO2max
   { id: 'vo262', kat: 'VO2max', name: 'VO2max 6 mal 2', stufe: 4, text: '6 mal 2 min, gleich lange Pausen',
-    seg: [ein(7), ...serie(6, i(2, 118), p(2)), aus(4)] },
-  { id: 'dreissig', kat: 'VO2max', name: '30 / 30', stufe: 4, text: '2 Sätze mit 8 mal 30 s hart, 30 s locker',
-    seg: [ein(7), ...serie(8, i(.5, 120), p(.5, 50)), p(4.5), ...serie(8, i(.5, 120), p(.5, 50)), aus(4)] },
+    seg: [...einhart, ...serie(6, i(2, 118), p(2)), aus(5)] },
+  { id: 'dreissig', kat: 'VO2max', name: '30 / 30', stufe: 4, text: '2 Sätze mit 12 mal 30 s hart, 30 s locker',
+    seg: [...einhart, ...serie(2, serie(12, i(.5, 120), p(.5, 50)), p(4)), aus(5)] },
   { id: 'vo2', kat: 'VO2max', name: 'VO2max 5 mal 3', stufe: 5, text: '5 mal 3 min deutlich über der Schwelle',
-    seg: [ein(7), ...serie(5, i(3, 115), p(2.5)), aus(3)] },
-  { id: 'vo244', kat: 'VO2max', name: 'VO2max 4 mal 4', stufe: 5, text: '4 mal 4 min, der Klassiker',
-    seg: [ein(8), ...serie(4, i(4, 108), p(3.5)), aus(4)] },
+    seg: [...einhart, ...serie(5, i(3, 115), p(2.5)), aus(5)] },
+  { id: 'vo244', kat: 'VO2max', name: 'VO2max 4 mal 4', stufe: 5, text: '4 mal 4 min, der Klassiker aus Norwegen', nach: 'helgerud',
+    seg: [...einhart, ...serie(4, i(4, 110), p(3, 55)), aus(5)] },
   { id: 'vierzig', kat: 'VO2max', name: '40 / 20', stufe: 5, text: '3 Sätze mit 6 mal 40 s hart, 20 s locker',
-    seg: [ein(7), ...serie(3, serie(6, i(2 / 3, 120), p(1 / 3, 50)), p(4.5)), aus(4)] },
-  { id: 'dreissigfuenfzehn', kat: 'VO2max', name: '30 / 15', stufe: 5, text: '3 Sätze mit 9 mal 30 s hart, 15 s locker',
-    seg: [ein(7), ...serie(3, serie(9, i(.5, 118), p(.25, 50)), p(5)), aus(4)] },
+    seg: [...einhart, ...serie(3, serie(6, i(2 / 3, 120), p(1 / 3, 50)), p(4.5)), aus(5)] },
+  { id: 'dreissigfuenfzehn', kat: 'VO2max', name: '30 / 15 kurz', stufe: 4, text: '3 Sätze mit 9 mal 30 s hart, 15 s locker',
+    seg: [...einhart, ...serie(3, serie(9, i(.5, 118), p(.25, 50)), p(5)), aus(5)] },
+
+  { id: 'gibala', kat: 'VO2max', name: '10 mal 1 min', stufe: 4, text: '10 mal 1 min, gleich lange Pausen', nach: 'gibala',
+    seg: [...einhart, ...serie(10, i(1, 118), p(1)), aus(5)] },
+  { id: 'fuenfzehn', kat: 'VO2max', name: '15 / 15', stufe: 4, text: '47 mal 15 s hart, 15 s locker, in der Studie gelaufen', nach: 'helgerud',
+    seg: [...einhart, ...serie(47, i(.25, 120), p(.25, 60)), aus(5)] },
+  { id: 'ronnestad13', kat: 'VO2max', name: '30 / 15', stufe: 5, text: '3 Sätze mit 13 mal 30 s hart, 15 s halb so stark', nach: 'ronnestad20',
+    seg: [...einhart, ...serie(3, serie(13, i(.5, 118), p(.25, 59)), p(3)), aus(6)] },
+  { id: 'stepto84', kat: 'VO2max', name: 'VO2max 8 mal 4', stufe: 5, text: '8 mal 4 min knapp über der Schwelle', nach: 'stepto',   // Pausen selbst gewählt
+    seg: [...einhart, ...serie(8, i(4, 106), p(2.5)), aus(6)] },
+  { id: 'bossi', kat: 'VO2max', name: 'VO2max mit Spitzen', stufe: 5, text: '6 mal 5 min, darin je 3 Spitzen von 30 s', nach: 'bossi',
+    seg: [...einhart, ...serie(6, [i(.5, 125), i(1, 96), i(.5, 125), i(1, 96), i(.5, 125), i(1.5, 96)], p(2.5, 38)), aus(6)] },
+  { id: 'ronnestad12', kat: 'VO2max', name: '30 / 15 lang', stufe: 5, text: '5 Sätze mit 12 mal 30 s hart, 15 s halb so stark', nach: 'ronnestad21',
+    seg: [...einhart, ...serie(5, serie(12, i(.5, 114), p(.25, 57)), p(3)), aus(6)] },
 
   // Sprint
-  { id: 'sprints15', kat: 'Sprint', name: 'Sprints 10 mal 15 s', stufe: 3, text: '10 volle Antritte, lange Pausen',
-    seg: [ein(8), ...serie(10, i(.25, 170), p(2.25, 55)), aus(5)] },
+  { id: 'sprints15', kat: 'Sprint', name: 'Sprints 10 mal 15 s', stufe: 3, text: '10 kräftige Antritte, lange Pausen',
+    seg: [...einhart, ...serie(10, i(.25, 170), p(2.25, 55)), aus(5)] },
   { id: 'einminueter', kat: 'Sprint', name: '8 mal 1 min', stufe: 5, text: '8 mal 1 min weit über der Schwelle',
-    seg: [ein(8), ...serie(8, i(1, 125), p(2)), aus(5)] },
-  { id: 'zwanzigzehn', kat: 'Sprint', name: '20 / 10', stufe: 5, text: '2 Sätze mit 8 mal 20 s voll, 10 s Pause',
-    seg: [ein(10), ...serie(2, serie(8, i(1 / 3, 150), p(1 / 6, 40)), p(8)), aus(6)] },
+    seg: [...einhart, ...serie(8, i(1, 135), p(3)), aus(5)] },
+  { id: 'zwanzigzehn', kat: 'Sprint', name: '20 / 10', stufe: 5, text: '2 Sätze mit 8 mal 20 s sehr hart, 10 s Pause',
+    seg: [...einhart, ...serie(2, serie(8, i(1 / 3, 150), p(1 / 6, 40)), p(8)), aus(6)] },
+
+  { id: 'wingate', kat: 'Sprint', name: '6 mal 30 s voll', stufe: 5, text: '6 mal 30 s so hart es geht, 4:30 min Pause', nach: 'burgomaster',   // in der Studie 4 bis 6 mal, steigernd
+    seg: [...einhart, ...serie(6, i(.5, 175), p(4.5, 45)), aus(6)] },
 
   // Gemischt
-  { id: 'pyramide', kat: 'Gemischt', name: 'Pyramide', stufe: 3, text: '1, 2, 3, 4, 3, 2, 1 min, kurz ist hart',
-    seg: [ein(7), i(1, 108), p(1), i(2, 102), p(2), i(3, 96), p(3), i(4, 90), p(3), i(3, 96), p(3), i(2, 102), p(2), i(1, 108), aus(5)] },
+  { id: 'pyramide', kat: 'Gemischt', name: 'Pyramide', stufe: 4, text: '1, 2, 3, 4, 3, 2, 1 min, kurz ist hart',
+    seg: [ein(7), i(1, 118), p(1), i(2, 108), p(2), i(3, 100), p(3), i(4, 94), p(3), i(3, 100), p(3), i(2, 108), p(2), i(1, 118), aus(5)] },
   { id: 'leiter', kat: 'Gemischt', name: 'Leiter', stufe: 4, text: '1 bis 5 min, je länger, desto ruhiger',
-    seg: [ein(7), i(1, 110), p(1.5), i(2, 105), p(2), i(3, 100), p(2.5), i(4, 95), p(3), i(5, 90), aus(5)] },
+    seg: [ein(7), i(1, 120), p(1.5), i(2, 110), p(2), i(3, 104), p(2.5), i(4, 98), p(3), i(5, 92), aus(5)] },
   { id: 'abwaerts', kat: 'Gemischt', name: 'Abwärts', stufe: 4, text: 'das Härteste zuerst: 3, 5, 8, 6 min',
-    seg: [ein(8), i(3, 112), p(3), i(5, 100), p(3), i(8, 90), p(2), i(6, 80), aus(4)] },
+    seg: [ein(10), i(3, 112), p(3), i(5, 100), p(3), i(8, 90), p(2), i(6, 80), aus(5)] },
   { id: 'allesdabei', kat: 'Gemischt', name: 'Von allem etwas', stufe: 4, text: 'Tempo, Sweet Spot, Schwelle, VO2max, Sprint',
     seg: [ein(7), i(8, 82), p(3), i(5, 92), p(3), i(3, 102), p(3), i(2, 112), p(3), i(.5, 150), aus(5)] },
+  { id: 'rundreise', kat: 'Gemischt', name: 'Rundreise', stufe: 4, text: 'Grundlage, Tempo, Sweet Spot, Schwelle und zurück',
+    seg: [ein(8), i(10, 70), i(8, 82), p(3, 55), i(8, 90), p(3, 55), i(5, 100), p(4, 55), i(8, 82), i(8, 70), aus(5)] },
+  { id: 'bergtour', kat: 'Gemischt', name: 'Bergtour', stufe: 4, text: '3 Anstiege von 12 min mit zügigem Schluss, dazwischen Grundlage',
+    seg: [ein(10), ...serie(3, [i(10, 88), i(1.5, 98), i(.5, 105)], [p(4, 50), p(10, 66)]), aus(16)] },
 ];
 
 // Rechnet Startzeiten, Intervallnummern und die Läufe aus (ein Lauf = aufeinanderfolgende Intervall-Abschnitte).
@@ -110,10 +191,10 @@ function vorbereiten(w) {
     l.ende += s.d; l.min = Math.min(l.min, s.a); l.max = Math.max(l.max, s.a);
     s.nr = l.nr;
   });
-  return { ...w, seg, laeufe, D: t };
+  return { ...w, seg, laeufe, D: t, quelle: QUELLEN[w.nach] };
 }
 
-export const TRAININGS = LISTE.map(vorbereiten);
+export const TRAININGS = LISTE.map(vorbereiten).sort((a, b) => KATEGORIEN.indexOf(a.kat) - KATEGORIEN.indexOf(b.kat) || a.D - b.D);   // je Kategorie von kurz nach lang
 
 // Abschnitt und Vorgabe zur Trainingszeit t
 export function segBei(w, t) {
