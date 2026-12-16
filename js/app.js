@@ -71,7 +71,7 @@ function geraeteZeigen() {
   const kachel = (id, name, art, wert) => {
     const b = $(id); b.classList.toggle('an', !!name);
     b.querySelector('small').textContent = name ? name + art : 'Nicht verbunden';
-    b.querySelector('em').textContent = name ? wert : 'Verbinden';
+    b.querySelector('em').textContent = name ? wert : navigator.bluetooth ? 'Verbinden' : 'Nicht möglich';
   };
   kachel('b-trainer', werte.trainer, werte.erg ? ', steuert die Leistung' : ', nur Leistung', `${werte.watt ?? '·'} W`);
   kachel('b-gurt', werte.gurt, '', werte.hf ? Math.round(werte.hf) : '·');
@@ -83,6 +83,11 @@ $('b-vergessen').addEventListener('click', () => { if (confirm('Alle Videos wied
 startZeigen();
 
 $('g-hinweis').textContent = 'Ohne Trainer startet ein Simulator zum Ausprobieren.';
+if (!navigator.bluetooth) {                  // z. B. DuckDuckGo, Safari, Firefox und alle Browser auf iPhone und iPad
+  $('g-hinweis').innerHTML = '<b>Dieser Browser kann Trainer und Pulsgurt nicht verbinden.</b> Öffne die Seite am Rechner in Chrome oder Edge. Hier geht nur der Simulator.';
+  $('g-hinweis').classList.add('wichtig');
+  $('b-trainer').disabled = $('b-gurt').disabled = true;
+}
 const geraet = (id, verbinden) => $(id).addEventListener('click', async () => {
   $(id).querySelector('em').textContent = 'Suche …';
   try { await verbinden(); }

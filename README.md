@@ -6,7 +6,7 @@ Intervalltraining auf dem Smart-Trainer, bei dem das YouTube-Video die Hauptsach
 
 ## Starten
 
-Zwei Wege, Bluetooth geht jeweils nur in Chrome oder Edge, nicht in Safari:
+Zwei Wege, Bluetooth geht jeweils nur in Chrome oder Edge, nicht in Safari, Firefox oder DuckDuckGo (die Startseite sagt es dann):
 
 - **Online:** https://fkaule.github.io/rollenkino/ öffnen. Die Fahrt wird dort nicht von selbst gespeichert, am Ende die FIT-Datei herunterladen. Musik ist der eingebaute Takt.
 - **Lokal:** Repo laden, Doppelklick auf `start.command` (oder `python3 server.py` und http://localhost:8925/ öffnen). Dann gibt es zusätzlich den Musikordner und das Speichern der Fahrten in `fahrten/`.

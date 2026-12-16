@@ -30,6 +30,9 @@ button.klein { font-size: 13px; padding: 0; background: none; color: var(--text)
 .geraet.an svg { stroke: var(--akzent); }
 .geraet.an em { background: none; color: var(--text); font-size: 30px; line-height: 1; padding: 0; }
 #g-hinweis { margin: 12px 0 34px; }
+#g-hinweis.wichtig { font-size: 16px; padding: 16px 22px; border-radius: 14px; background: rgba(255, 99, 69, .14); color: var(--text); }
+.geraet:disabled, .geraet:disabled:hover { cursor: default; background: var(--flaeche); }
+.geraet:disabled em { background: var(--linie); color: var(--leise); }
 #quellen { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 #quellen label { display: flex; flex-direction: column; gap: 10px; }
 #quellen b { font-size: 21px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; }
