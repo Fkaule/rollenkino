@@ -18,7 +18,7 @@
 <main id="start">
   <header>
     <h1><img src="bilder/symbol.svg" alt="">Rollenkino</h1>
-    <button class="b-melden">Fehler oder Wunsch melden</button>
+    <span class="reihe"><button class="b-melden">Fehler oder Wunsch melden</button><button id="b-konto" hidden></button></span>
   </header>
 
   <div id="geraete">
@@ -38,6 +38,7 @@
       <small>Läuft beim Einfahren, in den Pausen und in leichten Intervallen. Wird es hart oder der Puls zu hoch, geht es aus.</small></span></span>
       <input id="quelle" data-e="quelle" type="text" placeholder="YouTube-Playlist oder Video" spellcheck="false">
       <span class="hinweis"><span id="merker"></span> <button id="b-vergessen" class="klein" hidden></button></span>
+      <span class="hinweis" id="weiter" hidden></span>
     </label>
     <label><span class="kopf"><img src="bilder/musik.svg" alt=""><span><b>Musik</b>
       <small>Übernimmt, sobald das Video ausgeht: kurz vor dem Intervall, in harten Intervallen und bei zu hohem Puls.</small></span></span>
@@ -60,6 +61,12 @@
       <label><span><b>Video erst ab</b><small>Ist die Pause kürzer, bleibt das Video bis zum nächsten Intervall aus</small></span><input data-e="pauseMin" type="number" min="0" max="600" step="10"><i>s Pause</i></label>
       <label><span><b>ERG-Modus</b><small>Der Trainer stellt die Zielleistung selbst ein</small></span><input data-e="erg" type="checkbox"></label>
     </div>
+  </section>
+
+  <section id="freunde" hidden>
+    <header><h2>Zuletzt gefahren</h2><button type="button" class="b-einladen">Freunde einladen</button></header>
+    <p class="hinweis" id="f-woche"></p>
+    <div id="f-liste"></div>
   </section>
 
   <div id="kategorien" class="filter"></div>
@@ -134,12 +141,14 @@
     <p id="e-titel"></p>
     <div id="e-zahlen"></div>
     <p class="hinweis" id="e-datei"></p>
+    <p id="e-strava" role="status" hidden></p>
     <div id="e-bewertung"><span>Wie hat dir das Training gefallen?</span><span id="e-sterne"><button data-n="1">★</button><button data-n="2">★</button><button data-n="3">★</button><button data-n="4">★</button><button data-n="5">★</button></span></div>
     <div class="reihe">
       <button id="e-zeigen">Datei im Finder zeigen</button>
       <button id="e-teilen" hidden>Datei teilen oder sichern</button>
       <a class="knopf" id="e-laden">Datei herunterladen</a>
-      <a class="knopf" href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava-Upload öffnen</a>
+      <button id="e-strava-los" hidden></button>
+      <a class="knopf" id="e-strava-hand" href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava-Upload öffnen</a>
       <button class="b-melden">Fehler oder Wunsch melden</button>
       <button id="e-neu" class="haupt">Neue Fahrt</button>
     </div>
@@ -168,6 +177,39 @@
     <p>Wenn du eine Mail angegeben hast, melde ich mich bei Rückfragen.</p>
     <button type="button" class="zu haupt">Schließen</button>
   </div>
+</dialog>
+
+<dialog id="konto" class="fenster" autofocus>
+  <button type="button" class="zu" aria-label="Schließen">×</button>
+  <h2 id="k-titel">Mit Konto fahren</h2>
+  <p id="k-stand" role="status"></p>
+  <div id="k-rein">
+    <ul>
+      <li>Videos und Playlists laufen auf jedem Gerät an der gemerkten Stelle weiter</li>
+      <li>Fahrten landen von selbst in Strava</li>
+      <li>Du siehst, was deine Freunde gefahren sind</li>
+    </ul>
+    <a class="knopf" id="k-google" href="/anmelden"><svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.500 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.600c0-1.600-.2-3.100-.4-4.600H24v9h12.900c-.6 3-2.200 5.500-4.800 7.200l7.700 6C44.400 38 47 31.800 47 24.600z"/><path fill="#FBBC05" d="M10.500 28.600a14.500 14.500 0 0 1 0-9.200l-8-6.200a24 24 0 0 0 0 21.600z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>Mit Google anmelden</a>
+    <p class="hinweis">Von Google kommt nur eine Kennnummer, kein Name und keine Mail. Ohne Anmeldung geht alles andere wie bisher. <a href="datenschutz.html" target="_blank">Datenschutz</a></p>
+  </div>
+  <form id="k-form" hidden>
+    <label class="feld">Name, den deine Freunde sehen<input name="wer" type="text" maxlength="30" required autocomplete="nickname"></label>
+    <label class="haken"><input name="werte" type="checkbox"><span><b>Freunde sehen meine Watt und meinen Puls</b><small>Mittelwerte und Höchstpuls je Fahrt. Ohne Haken bleiben sie in deinem Browser, Freunde sehen dann nur Training, Dauer, Intensität und Sterne.</small></span></label>
+    <button id="k-fertig" class="haupt">Los geht’s</button>
+    <div id="k-mehr" hidden>
+      <div id="k-strava">
+        <h3>Strava</h3>
+        <a class="knopf" id="k-strava-an" href="/strava/verbinden">Mit Strava verbinden</a>
+        <label class="haken" id="k-hochladen"><input name="hochladen" type="checkbox"><span><b>Fahrten von selbst hochladen</b><small>Echte Fahrten ab 5 min, nicht der Simulator</small></span></label>
+        <button type="button" class="klein" id="k-strava-aus">Strava trennen</button>
+      </div>
+      <h3>Freunde</h3>
+      <ul id="k-freunde"></ul>
+      <button type="button" class="b-einladen">Einladungslink holen</button>
+      <input id="k-link" type="text" readonly hidden aria-label="Einladungslink">
+      <p class="fuss"><button type="button" class="klein" id="k-raus">Abmelden</button><button type="button" class="klein" id="k-loeschen">Konto löschen</button><a href="datenschutz.html" target="_blank">Datenschutz</a></p>
+    </div>
+  </form>
 </dialog>
 
 <script type="module" src="js/app.js"></script>

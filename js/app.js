@@ -1,8 +1,10 @@
 import { TRAININGS, STUFEN, KATEGORIEN, LAENGEN, segBei, profil, farbe } from './trainings.js';
 import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, zielSetzen, simStarten } from './geraete.js';
-import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, LOKAL } from './medien.js';
+import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, angefangen, videoStand, videoStandSetzen, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, LOKAL } from './medien.js';
 import { fitDatei, kennzahlen } from './fit.js';
 import { meldenEinrichten, fehlerMerken } from './melden.js';
+import { zusammen } from './abgleich.js';
+import { kontoEinrichten, abgleichen, baldAbgleichen, fahrtFertig, bewertet } from './konto.js';
 
 const $ = id => document.getElementById(id);
 const uhr = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -11,7 +13,8 @@ const VORLAUF = 10, NACHLAUF = 20;           // Video aus: Sekunden vor dem Star
 const TOUCH = matchMedia('(pointer: coarse)').matches;   // Handy und Tablet: Knöpfe statt Tasten
 const PULS_ZEIT = 10, PULS_DAUER = 20, PULS_RUHE = 120;   // Puls so lange zu hoch, so lange Hinweis, so lange Ruhe danach
 
-// ---------- Einstellungen (bleiben im Browser) ----------
+// ---------- Einstellungen (bleiben im Browser, mit Konto kommen die aus APP zusätzlich auf den Server) ----------
+const APP = ['quelle', 'spotify', 'videoAus', 'pauseMin', 'erg'];
 const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoAus: 106, pauseMin: 90, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
 try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } catch {}
 const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
@@ -19,11 +22,19 @@ const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E)
 for (const el of document.querySelectorAll('[data-e]')) {
   const k = el.dataset.e, haken = el.type === 'checkbox';
   if (haken) el.checked = E[k]; else el.value = E[k];
-  el.addEventListener('input', () => { E[k] = haken ? el.checked : el.type === 'number' ? +el.value : el.value; sichern(); startZeigen(); });
+  el.addEventListener('input', () => {
+    E[k] = haken ? el.checked : el.type === 'number' ? +el.value : el.value;
+    if (APP.includes(k)) { E.am = Date.now(); baldAbgleichen(); }
+    sichern(); startZeigen();
+  });
+}
+function einstellen(neu) {                   // Werte von außen übernehmen und in die Felder schreiben
+  Object.assign(E, neu); sichern();
+  for (const el of document.querySelectorAll('[data-e]')) if (el.dataset.e in neu) { if (el.type === 'checkbox') el.checked = E[el.dataset.e]; else el.value = E[el.dataset.e]; }
 }
 
-// ---------- Bewertungen (bleiben im Browser): je Training eine Liste { datum, sterne } ----------
-const bewertungen = (() => { try { return JSON.parse(localStorage.getItem('rk-bewertungen')) || {}; } catch { return {}; } })();
+// ---------- Bewertungen: je Training eine Liste { datum, sterne, am } ----------
+let bewertungen = (() => { try { return JSON.parse(localStorage.getItem('rk-bewertungen')) || {}; } catch { return {}; } })();
 const note = id => { const b = bewertungen[id] || []; return b.length ? b.reduce((s, x) => s + x.sterne, 0) / b.length : 0; };
 
 // ---------- Stand der Fahrt ----------
@@ -83,6 +94,9 @@ function startZeigen() {
   $('merker').textContent = !E.quelle.trim() ? 'Ohne Video läuft nur das Training.'
     : !quelleGueltig(E.quelle) ? 'Das ist keine YouTube-Adresse.'
     : (m ? `Zuletzt: ${m.titel || 'Video'}, Minute ${Math.floor(m.zeit / 60)}. ` : '') + 'Gesehenes wird übersprungen, Angefangenes läuft weiter.';
+  const auch = angefangen(E.quelle);
+  $('weiter').hidden = !auch.length;
+  $('weiter').replaceChildren('Auch angefangen: ', ...auch.map(a => Object.assign(document.createElement('button'), { type: 'button', className: 'klein', textContent: `${a.titel}, Minute ${Math.floor(a.zeit / 60)}`, onclick: () => { einstellen({ quelle: a.quelle, am: Date.now() }); baldAbgleichen(); startZeigen(); } })));
   $('s-hinweis').textContent = !E.spotify.trim() ? (LOKAL ? 'Sonst spielt der Ordner musik/ oder ein einfacher Takt.' : 'Sonst spielt ein einfacher Takt.')
     : spotifyGueltig(E.spotify) ? 'Ganze Lieder nur, wenn du hier bei Spotify angemeldet bist.' : 'Das ist keine Spotify-Adresse.';
   $('b-vergessen').hidden = !gesehenAnzahl();
@@ -103,7 +117,7 @@ function geraeteZeigen() {
 }
 setInterval(() => { if (!$('start').hidden && (werte.trainer || werte.gurt)) geraeteZeigen(); }, 500);
 beiAenderung(startZeigen);
-$('b-vergessen').addEventListener('click', () => { if (confirm('Alle Videos wieder als ungesehen behandeln?')) { gesehenVergessen(); startZeigen(); } });
+$('b-vergessen').addEventListener('click', () => { if (confirm('Alle Videos wieder als ungesehen behandeln?')) { gesehenVergessen(); abgleichen(); startZeigen(); } });
 startZeigen();
 
 $('g-hinweis').textContent = 'Ohne Trainer startet ein Simulator zum Ausprobieren.';
@@ -123,6 +137,17 @@ const geraet = (id, verbinden) => $(id).addEventListener('click', async () => {
 });
 geraet('b-trainer', trainerVerbinden); geraet('b-gurt', gurtVerbinden);
 meldenEinrichten(() => E.training);
+kontoEinrichten({
+  stand: () => ({ ...videoStand(), bewertungen, app: { am: E.am || 0, ...Object.fromEntries(APP.map(k => [k, E[k]])) } }),
+  setzen(s) {
+    videoStandSetzen(s);
+    bewertungen = s.bewertungen; localStorage.setItem('rk-bewertungen', JSON.stringify(bewertungen));
+    if (s.app && !S.W && !document.activeElement?.dataset.e) einstellen(s.app);   // nicht mitten in der Fahrt oder beim Tippen
+    startZeigen();
+  },
+  leeren() { videoStandSetzen({ videos: {}, stellen: {}, vergessen: 0 }); bewertungen = {}; einstellen({ quelle: '', spotify: '', am: 0 }); startZeigen(); },
+  waehlen(id) { E.training = id; E.kategorie = 'Alle'; E.laenge = ''; sichern(); startZeigen(); document.querySelector('.training.gewaehlt').scrollIntoView({ block: 'center', behavior: 'smooth' }); },
+});
 
 // ---------- Fahrt ----------
 window.rk = { S, E, werte };                 // zum Nachsehen in der Konsole
@@ -191,7 +216,7 @@ function weiterfahren() {
 
 // Bildschirm bleibt an. Nach einem Wechsel in eine andere App ist das vergessen, also neu anfordern.
 function wach() { navigator.wakeLock?.request('screen').catch(() => {}); }
-document.addEventListener('visibilitychange', () => { if (S.W && !document.hidden) wach(); });
+document.addEventListener('visibilitychange', () => { if (!S.W) return; if (document.hidden) { video.merken(); abgleichen(); } else wach(); });
 
 function takt() {
   const jetzt = performance.now(), dt = Math.min(5, (jetzt - S.zuletzt) / 1000);
@@ -215,7 +240,7 @@ function takt() {
 }
 
 function fahren(dt) {
-  S.t += dt; S.zeit += dt;
+  S.t += dt; S.zeit += dt; S.simuliert ||= werte.sim;
   if (S.t >= S.W.D) return beenden();
   const s = S.s = segBei(S.W, S.t);
   S.ziel = Math.round(E.ftp * s.pct / 100 * S.bias);
@@ -231,7 +256,7 @@ function fahren(dt) {
   while (S.punkte.length < Math.floor(S.zeit)) {
     const vor = S.punkte[S.punkte.length - 1];
     S.punkte.push({ t: Math.max(vor ? vor.t + 1 : 0, Math.round(Date.now() / 1000)), w: watt, hf: werte.hf, kad: werte.kad, v: S.v, dist: S.dist });
-    if (S.punkte.length % 60 === 0) { speichern(); video.merken(); }
+    if (S.punkte.length % 60 === 0) { speichern(); video.merken(); abgleichen(); }
   }
 
   // Signaltöne: 3, 2, 1 vor jedem Intervall, ein langer Ton zum Start, ein tiefer zum Ende
@@ -476,14 +501,18 @@ async function beenden() {
   if (TOUCH && navigator.canShare?.({ files: [fit] })) {   // iPhone: in Dateien sichern oder an eine andere App geben
     $('e-teilen').hidden = false; $('e-teilen').onclick = () => navigator.share({ files: [fit] }).catch(() => {});
   }
+  const rund = x => x ? Math.round(x) : null;
+  fahrtFertig({ zeit: S.punkte[0].t, trainings: S.namen.map(n => TRAININGS.find(w => w.name === n).id), dauer: rund(k.sekunden), intensitaet: Math.round(S.bias * 100) },
+    { watt: rund(k.watt), np: rund(k.np), hf: rund(k.hf), hfmax: rund(k.hfMax) }, !S.simuliert && S.punkte.length >= 300, dateiname(), fit);
 }
 // Sterne: ein Klick bewertet diese Fahrt, ein weiterer ändert die Bewertung
 $('e-sterne').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !S.id) return;
   const liste = bewertungen[S.id] ||= [];
-  if (S.bewertet) liste.pop();
-  liste.push({ datum: new Date().toISOString().slice(0, 10), sterne: +b.dataset.n }); S.bewertet = true;
-  localStorage.setItem('rk-bewertungen', JSON.stringify(bewertungen));
+  if (S.bewertet) liste.splice(liste.findIndex(x => x.am === S.bewertet), 1);
+  S.bewertet ||= Date.now();
+  liste.push({ datum: new Date().toISOString().slice(0, 10), sterne: +b.dataset.n, am: S.bewertet });
+  localStorage.setItem('rk-bewertungen', JSON.stringify(bewertungen)); baldAbgleichen(); bewertet(+b.dataset.n);
   for (const x of $('e-sterne').children) x.classList.toggle('an', +x.dataset.n <= +b.dataset.n);
 });
 $('e-zeigen').addEventListener('click', () => fetch('/api/zeigen?name=' + encodeURIComponent(S.name), { method: 'POST' }));

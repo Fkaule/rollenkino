@@ -1,0 +1,11 @@
+# nur was die Seite braucht, keine Fahrten und keine Musik
+*
+!package.json
+!index.html
+!datenschutz.html
+!manifest.webmanifest
+!css
+!js
+!bilder
+!konto/server.js
+!konto/package.json

@@ -190,6 +190,53 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #m-stand:empty { display: none; }
 #m-danke p { margin: 0 0 22px; color: var(--leise); }
 
+/* Konto */
+.fenster { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 0; border-radius: 20px; padding: 28px 30px; background: var(--flaeche); color: var(--text); }
+.fenster:focus { outline: none; }
+#b-konto { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fenster::backdrop { background: rgba(5, 8, 15, .78); }
+.fenster h2, #freunde h2 { font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin: 0; }
+.fenster h3 { font-size: 17px; margin: 26px 0 10px; }
+.fenster > .zu { float: right; width: 40px; height: 40px; padding: 0; margin: -6px -10px 0 0; font-size: 26px; line-height: 1; background: none; color: var(--leise); }
+.fenster button:not(.haupt, .klein, .zu), .fenster .knopf { background: var(--linie); }
+.fenster a:not(.knopf), #e-strava a { color: var(--text); text-underline-offset: 3px; }
+.fenster ul { margin: 18px 0 22px; padding-left: 20px; display: grid; gap: 8px; }
+#k-stand { margin: 14px 0 0; color: #ff9a66; }
+#k-stand:empty { display: none; }
+#k-rein .hinweis { margin-top: 18px; }
+.fenster #k-google { display: inline-flex; align-items: center; gap: 12px; background: #fff; color: #1f1f1f; font-weight: 600; padding: 12px 24px 12px 18px; }
+#k-google svg { width: 20px; height: 20px; }
+.feld { display: flex; flex-direction: column; gap: 6px; margin: 18px 0; color: var(--leise); font-size: 14px; }
+.fenster input[type=text] { background: var(--grund); font-size: 16px; }
+.haken { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; margin-bottom: 18px; }
+.haken input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; }
+.haken span { display: flex; flex-direction: column; gap: 3px; }
+.haken b { font-weight: 600; }
+.haken small { color: var(--leise); font-size: 14px; line-height: 1.35; }
+.fenster #k-strava-an { background: #fc4c02; color: #fff; font-weight: 700; }
+.fenster #k-freunde { list-style: none; padding: 0; margin: 0 0 14px; }
+#k-freunde li { display: flex; justify-content: space-between; gap: 12px; }
+#k-freunde b { font-weight: 600; overflow-wrap: anywhere; }
+#k-link { margin-top: 12px; }
+.fuss { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 28px 0 0; padding-top: 18px; border-top: 1px solid var(--linie); font-size: 13px; }
+
+/* Zuletzt gefahren, von dir und deinen Freunden */
+#freunde { margin: 0 0 44px; }
+#start #freunde header { margin: 0 0 4px; }
+#f-liste { display: flex; gap: 14px; overflow-x: auto; margin-top: 16px; padding-bottom: 8px; scrollbar-width: thin; scrollbar-color: var(--linie) transparent; }
+.gefahren { position: relative; flex: 0 0 232px; display: flex; }
+.gefahren > button:first-child { flex: 1; min-width: 0; text-align: left; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 2px; }
+.gefahren svg { width: 100%; height: 40px; margin-bottom: 8px; }
+.gefahren small { color: #ff9a66; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 20px; }
+.gefahren b { font-weight: 600; }
+.gefahren span { color: var(--leise); font-size: 14px; }
+.gefahren .note { color: #ff9a66; }
+.gefahren .zu, .gefahren .zu:hover { position: absolute; right: 6px; top: 56px; width: 32px; height: 32px; padding: 0; background: none; color: var(--leise); font-size: 20px; line-height: 1; }
+.gefahren .zu:hover { color: var(--text); }
+#weiter .klein { margin-right: 14px; text-align: left; color: var(--leise); }
+#weiter .klein:hover { color: var(--text); }
+#e-strava { margin: 0 0 18px; }
+
 /* Knöpfe in der Leiste: am Rechner Pause, Ändern und Beenden, auf Geräten mit Fingerbedienung alle */
 #knoepfe { display: flex; gap: 8px; grid-area: 1 / 1; justify-self: start; }
 #knoepfe [data-t=ArrowRight], #knoepfe [data-t=n] { display: none; }   /* am Rechner reichen dafür die Tasten */
@@ -249,7 +296,7 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
   #wahl span { font-size: 13px; line-height: 1.35; }
   #w-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   #los { padding: 13px 28px; }
-  #melden { padding: 22px 18px; }
+  #melden, .fenster { padding: 22px 18px; }
   #ende { padding: 24px 16px; }
   #ende h1 { font-size: 32px; }
   #e-zahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -379,3 +426,9 @@ button { touch-action: manipulation; }
   #zahlen #knoepfe { gap: 3px; }
   #zahlen #knoepfe button { width: 35px; padding: 9px 6px; }
 }
+
+/* Textseite */
+#text { max-width: 720px; margin: 0 auto; padding: 36px 24px 80px; line-height: 1.6; }
+#text h1 { font-size: 34px; font-weight: 800; letter-spacing: -.028em; margin: 32px 0 12px; }
+#text h2 { font-size: 21px; margin: 34px 0 6px; }
+#text ul { padding-left: 20px; display: grid; gap: 8px; }

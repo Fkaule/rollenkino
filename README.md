@@ -6,16 +6,17 @@ Intervalltraining auf dem Smart-Trainer, bei dem das YouTube-Video die Hauptsach
 
 ## Starten
 
-Zwei Wege, Bluetooth geht jeweils nur in Chrome oder Edge (Rechner oder Android), nicht in Safari, Firefox oder DuckDuckGo (die Startseite sagt es dann):
+Drei Wege, Bluetooth geht jeweils nur in Chrome oder Edge (Rechner oder Android), nicht in Safari, Firefox oder DuckDuckGo (die Startseite sagt es dann):
 
 - **Online:** https://fkaule.github.io/rollenkino/ öffnen. Die Fahrt wird dort nicht von selbst gespeichert, am Ende die FIT-Datei herunterladen. Musik ist der eingebaute Takt.
+- **Mit Konto:** https://rollenkino.fly.dev/ (Anmeldung mit Google, freiwillig). Videos und Playlists laufen auf jedem Gerät an der gemerkten Stelle weiter, Fahrten gehen auf Wunsch von selbst zu Strava, und Freunde sehen gegenseitig, was sie gefahren sind.
 - **Lokal:** Repo laden, Doppelklick auf `start.command` (oder `python3 server.py` und http://localhost:8925/ öffnen). Dann gibt es zusätzlich den Musikordner und das Speichern der Fahrten in `fahrten/`.
 
-Einstellungen und die Liste der gesehenen Videos bleiben im Browser, getrennt je Adresse.
+Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, getrennt je Adresse.
 
 **Am Handy und Tablet:** quer und hochkant, mit Knöpfen statt Tasten. Am Handy quer blendet der Pfeil nach unten die Leiste aus, dann füllt das Video den Schirm. Auf Android in Chrome mit Trainer und Pulsgurt. Auf iPhone und iPad kann kein üblicher Browser Bluetooth, dort braucht es einen eigenen wie [Bluefy](https://apps.apple.com/de/app/id1492822055) (nicht ausprobiert). Startet das Video nicht von selbst, einmal darauf tippen. Während der Fahrt in der Seite bleiben: im Hintergrund hält das Handy sie an.
 
-1. Adresse einer YouTube-Playlist einfügen. Gesehene Videos werden übersprungen, angefangene laufen an ihrer Stelle weiter (gemerkt im Browser, nicht im YouTube-Konto).
+1. Adresse einer YouTube-Playlist einfügen. Sie geht bei dem Video weiter, das zuletzt lief, an der gemerkten Stelle. Gesehene Videos werden übersprungen (gemerkt in Rollenkino, nicht im YouTube-Konto). Andere angefangene Playlists stehen darunter zum Antippen.
 2. Training wählen: 58 Stück, 30 min bis 2 h, fünf Stufen, filterbar nach Art (Grundlage, Tempo, Sweet Spot, Schwelle, VO2max, Sprint, Gemischt) und Länge.
 3. Trainer und Pulsgurt verbinden. Ohne Trainer läuft ein Simulator.
 4. FTP und Pulsgrenze eintragen, Start.
@@ -36,6 +37,21 @@ Einstellungen und die Liste der gesehenen Videos bleiben im Browser, getrennt je
 Unten links in der Leiste: **Pause**, **Ändern** und **Beenden**. „Beenden“ geht jederzeit, zum Beispiel mitten im Ausfahren, und speichert alles bis dahin. „Ändern“ (Taste E) hält die Fahrt an und führt zurück zur Startseite. Dort lassen sich Pulsgrenze, FTP, Video, Musik oder das Training ändern, auch Trainer und Pulsgurt neu verbinden. „Weiterfahren“ macht an derselben Stelle weiter. Ein anderes Training beginnt von vorn, die Aufzeichnung bleibt eine einzige Fahrt.
 
 Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 % (auch über die Knöpfe in der Leiste), Pfeil rechts Abschnitt überspringen, N Video als gesehen abhaken und weiter, H Leiste aus und ein, F Vollbild, Esc beenden. Im Simulator setzt P den Puls über die Grenze, um den Hinweis anzusehen.
+
+## Konto
+
+Server ohne fremde Pakete in `konto/server.js` (Node, SQLite), auf Fly.io. Er liefert dieselbe Seite aus wie GitHub Pages und dazu die Anmeldung. Was gespeichert wird, steht in [datenschutz.html](datenschutz.html).
+
+- **Anmeldung:** Google, nur die Kennnummer (`openid`), kein Name, keine Mail.
+- **Abgleich:** beim Öffnen, jede Minute der Fahrt, am Ende und bei Änderungen. Die Regeln stehen in `js/abgleich.js` und gelten im Browser und auf dem Server: gesehen bleibt gesehen, sonst gewinnt die weitere Stelle im Video, bei der Playlist das zuletzt gelaufene Video.
+- **Nur im Browser:** FTP, Gewicht, Pulsgrenze, Intensität.
+- **Freunde:** über einen Einladungslink, sieben Tage gültig. Sichtbar sind Training, Dauer, Intensität und Sterne, dazu Watt und Puls, wenn der Fahrer es im Konto erlaubt.
+- **Strava:** Upload der FIT-Datei nach echten Fahrten ab 5 min. Simulatorfahrten zählen nicht.
+- **Spotify:** der eingebettete Player kann nicht bei einem bestimmten Lied einer Playlist anfangen, deshalb beginnt die Musik je Fahrt vorn.
+
+Veröffentlichen: `konto/deploy.sh` (prüft zuerst mit `npm test`). GitHub Pages folgt `main` von selbst, Fly nicht.
+
+Geheimnisse bei Fly: `GOOGLE_ID`, `GOOGLE_SECRET`, `STRAVA_ID`, `STRAVA_SECRET`, `SCHLUESSEL` (verschlüsselt die Strava-Zugänge). Fehlt Google, gibt es keine Anmeldung, fehlt Strava, keinen Upload; alles andere läuft. Rücksprungadresse bei Google: `https://rollenkino.fly.dev/anmelden/zurueck`, Callback-Domain bei Strava: `rollenkino.fly.dev`.
 
 ## Trainings
 

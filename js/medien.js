@@ -1,7 +1,9 @@
 // Video (YouTube-Playlist oder einzelnes Video), Musik aus dem Ordner musik/ und Signaltöne.
 
 // Läuft die Seite vom eigenen Server (server.py)? Nur dann gibt es den Musikordner und das Speichern der Fahrten.
-export const LOKAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+export const LOKAL = ['localhost', '127.0.0.1'].includes(location.hostname) && location.port === '8925';
+// Läuft sie vom Server mit Konto (konto/server.js)?
+export const KONTO = !LOKAL && !location.hostname.endsWith('github.io');
 
 // ---------- Video ----------
 let yt = null, selbstAngehalten = false, schluessel = null, ziel = null;
@@ -14,16 +16,26 @@ function zerlegen(text) {
 }
 export const quelleGueltig = text => { const q = zerlegen(text); return !!(q.liste || q.film); };
 
-// Was schon gesehen ist, je Video: 'x' = zu Ende gesehen, Zahl = bis zu dieser Sekunde. Bleibt im Browser.
-const stand = (() => { try { return JSON.parse(localStorage.getItem('rk-videos')) || {}; } catch { return {}; } })();
-const standSichern = () => localStorage.setItem('rk-videos', JSON.stringify(stand));
+// Was schon gesehen ist, je Video: 'x' = zu Ende gesehen, Zahl = bis zu dieser Sekunde.
+// stellen: je Playlist oder Einzelvideo, wo es zuletzt stand { id, zeit, titel, am }. Bleibt im Browser, mit Konto zusätzlich auf dem Server.
+const lesen = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+const stand = lesen('rk-videos'), stellen = lesen('rk-stellen');
+const alt = lesen('rk-merker'); if (alt.quelle) stellen[alt.quelle] ||= { id: '', zeit: alt.zeit, titel: alt.titel || '', am: 0 };   // so hieß es bis Dezember 2026
+let vergessen = +localStorage.getItem('rk-vergessen') || 0;
+const standSichern = () => { localStorage.setItem('rk-videos', JSON.stringify(stand)); localStorage.setItem('rk-stellen', JSON.stringify(stellen)); localStorage.setItem('rk-vergessen', vergessen); localStorage.removeItem('rk-merker'); };
 export const gesehenAnzahl = () => Object.values(stand).filter(v => v === 'x').length;
-export function gesehenVergessen() { for (const k in stand) delete stand[k]; standSichern(); localStorage.removeItem('rk-merker'); }
+export function gesehenVergessen() { videoStandSetzen({ videos: {}, stellen: {}, vergessen: Date.now() }); }
+export const videoStand = () => ({ videos: { ...stand }, stellen: { ...stellen }, vergessen });
+export function videoStandSetzen(neu) {
+  for (const [hier, dort] of [[stand, neu.videos], [stellen, neu.stellen]]) { for (const k in hier) delete hier[k]; Object.assign(hier, dort); }
+  vergessen = neu.vergessen; standSichern();
+}
 
-// Das zuletzt gelaufene Video dieser Quelle (für die Startseite)
-export function gemerkt(text) {
-  const q = zerlegen(text);
-  try { const m = JSON.parse(localStorage.getItem('rk-merker')); return m && m.quelle === (q.liste || q.film) ? m : null; } catch { return null; }
+// Wo diese Quelle zuletzt stand, und was sonst noch angefangen ist (für die Startseite)
+export function gemerkt(text) { const q = zerlegen(text); return stellen[q.liste || q.film] || null; }
+export function angefangen(ausser) {
+  const q = zerlegen(ausser);
+  return Object.entries(stellen).filter(([k, s]) => k !== (q.liste || q.film) && s.titel && stand[k] !== 'x').sort((a, b) => b[1].am - a[1].am).slice(0, 3).map(([quelle, s]) => ({ quelle, ...s }));
 }
 
 let istListe = false, gestartet = false, aktuell = '';
@@ -34,11 +46,16 @@ function offen(ab) {
   for (let i = ab; i < l.length; i++) if (stand[l[i]] !== 'x') return i;
   return -1;
 }
+// Eine Playlist geht bei dem Video weiter, das zuletzt lief, sonst beim nächsten offenen danach, sonst beim ersten offenen überhaupt
+function einstieg() {
+  const i = (yt.getPlaylist() || []).indexOf(stellen[schluessel]?.id), danach = i < 0 ? -1 : offen(i);
+  return Math.max(0, danach >= 0 ? danach : offen(0));
+}
 const weiterspringen = () => { const i = offen(yt.getPlaylistIndex() + 1); if (i >= 0) yt.playVideoAt(i); return i >= 0; };
 
 function zustand(e) {
   const id = kennung();
-  if (istListe && e.data === 5 && !gestartet) { gestartet = true; yt.playVideoAt(Math.max(0, offen(0))); }   // Liste liegt bereit: beim ersten offenen Video anfangen
+  if (istListe && e.data === 5 && !gestartet) { gestartet = true; yt.playVideoAt(einstieg()); }   // Liste liegt bereit
   else if (e.data === 0 && id) { stand[id] = 'x'; standSichern(); if (istListe) weiterspringen(); }              // zu Ende gesehen
   else if (e.data === 1 && id && id !== aktuell) {                                                                // ein anderes Video läuft an
     aktuell = id;
@@ -47,7 +64,7 @@ function zustand(e) {
   }
 }
 
-// Lädt den Player. Eine Playlist beginnt beim ersten Video, das noch nicht zu Ende gesehen ist. Ohne gültige Adresse passiert nichts.
+// Lädt den Player. Ohne gültige Adresse passiert nichts.
 export function videoLaden(text) {
   const q = ziel = zerlegen(text);
   schluessel = q.liste || q.film;
@@ -67,7 +84,12 @@ export function videoLaden(text) {
 }
 
 const bereit = () => yt && yt.getPlayerState;
-const anspielen = () => { if (ziel.liste) yt.cuePlaylist({ listType: 'playlist', list: ziel.liste }); else if (ziel.film) yt.loadVideoById(ziel.film); else yt.stopVideo(); };
+function anspielen(versuch = 0) {
+  if (ziel.liste) {
+    const q = ziel; yt.cuePlaylist({ listType: 'playlist', list: q.liste });
+    if (versuch < 5) setTimeout(() => { if (ziel === q && !gestartet) anspielen(versuch + 1); }, 12000);   // manchmal liefert YouTube die Liste nicht: noch einmal
+  } else if (ziel.film) yt.loadVideoById(ziel.film); else yt.stopVideo();
+}
 
 // Während der Fahrt eine andere Adresse eingetragen
 export function videoWechseln(text) {
@@ -97,8 +119,8 @@ export const video = {
     const id = kennung(), t = yt.getCurrentTime(), d = yt.getDuration();
     if (!id || !t) return;
     if (stand[id] !== 'x') stand[id] = d && d - t < 20 ? 'x' : Math.floor(t);
+    stellen[schluessel] = { id, zeit: Math.floor(t), titel: yt.getVideoData().title || '', am: Date.now() };
     standSichern();
-    localStorage.setItem('rk-merker', JSON.stringify({ quelle: schluessel, zeit: t, titel: yt.getVideoData().title }));
   },
 };
 

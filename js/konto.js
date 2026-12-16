@@ -1,0 +1,193 @@
+// Konto, freiwillig: Anmeldung mit Google, Abgleich zwischen Geräten, Strava-Upload, Fahrten von Freunden. Gegenstück: konto/server.js.
+// Auf GitHub Pages und lokal gibt es keinen Server dafür, dort führt der Knopf nur zur Fassung mit Konto.
+import { KONTO } from './medien.js';
+import { zusammen } from './abgleich.js';
+import { TRAININGS, profil } from './trainings.js';
+
+const FLY = 'https://rollenkino.fly.dev', ANDERE = ['https://fkaule.github.io', 'http://localhost:8925', 'http://127.0.0.1:8925'];
+const OFFEN = false;                         // erst auf true, wenn die Anmeldung auf Fly eingerichtet ist: zeigt den Weg dorthin auf Pages und lokal
+const $ = id => document.getElementById(id);
+const sicher = t => String(t).replace(/[&<>"']/g, z => `&#${z.charCodeAt(0)};`);   // Namen stammen von anderen Nutzern
+let ich = null, app = null;                  // app: { stand(), setzen(stand), leeren(), waehlen(training) }
+
+async function ruf(weg, daten = {}, mehr = {}) {
+  const r = await fetch('/api/' + weg, { method: 'POST', body: daten instanceof Blob ? daten : JSON.stringify(daten), signal: AbortSignal.timeout(60000), ...mehr });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { if (r.status === 401) { ich = null; zeigen(); } throw Object.assign(new Error(d.fehler || 'Der Server antwortet nicht'), { code: r.status }); }
+  return d;
+}
+
+// ---------- Abgleich ----------
+let unterwegs = false, nochmal = false, uhr = 0;
+export async function abgleichen() {
+  if (!ich?.name) return;
+  if (unterwegs) { nochmal = true; return; }
+  unterwegs = true;
+  try {
+    const eigen = app.stand(), text = JSON.stringify(eigen);
+    const r = await ruf('stand', eigen, { keepalive: text.length < 6e4 });   // geht auch noch raus, wenn die Seite gerade geschlossen wird
+    app.setzen(zusammen(r, app.stand()));      // inzwischen kann sich hier etwas geändert haben
+  } catch {} finally { unterwegs = false; }
+  if (nochmal) { nochmal = false; abgleichen(); }
+}
+export const baldAbgleichen = () => { clearTimeout(uhr); uhr = setTimeout(abgleichen, 1500); };
+
+// ---------- Fahrten: erst in eine Liste im Browser, dann zum Server, damit ohne Netz keine verloren geht ----------
+const warteliste = () => { try { return JSON.parse(localStorage.getItem('rk-fahrten')) || []; } catch { return []; } };
+const wartelisteSetzen = l => localStorage.setItem('rk-fahrten', JSON.stringify(l));
+async function senden() {
+  for (const f of warteliste().filter(f => f.nutzer === ich?.id)) {
+    try { await ruf('fahrt', f); } catch (e) { if (e.code !== 400) return; }
+    wartelisteSetzen(warteliste().filter(x => JSON.stringify(x) !== JSON.stringify(f)));
+  }
+}
+let letzte = null;
+function ablegen() { wartelisteSetzen([...warteliste().filter(f => f.zeit !== letzte.zeit), letzte]); return senden(); }
+export function bewertet(sterne) { if (letzte) { letzte.sterne = sterne; ablegen(); } }
+
+// Nach der Fahrt. echt: kein Simulator und mindestens fünf Minuten, sonst erscheint sie nicht bei Freunden und geht nicht von selbst zu Strava.
+export async function fahrtFertig(f, werte, echt, name, datei) {
+  if (!ich?.name) return;
+  abgleichen();
+  if (echt) { letzte = { ...f, ...(ich.werte && werte), nutzer: ich.id }; await ablegen(); }
+  if (!ich?.strava.verbunden) return;
+  const feld = $('e-strava'), knopf = $('e-strava-los');
+  $('e-strava-hand').hidden = true;
+  const hoch = async () => {
+    knopf.hidden = true; feld.hidden = false; feld.textContent = 'Wird zu Strava hochgeladen …';
+    try {
+      const { id } = await ruf(`strava/hochladen?zeit=${f.zeit}&name=${encodeURIComponent(name)}`, datei);
+      $('e-datei').hidden = true;
+      if (id) feld.innerHTML = `In Strava gespeichert. <a href="https://www.strava.com/activities/${sicher(id)}" target="_blank" rel="noopener">In Strava ansehen</a>`;
+      else feld.textContent = 'Strava hat die Datei und verarbeitet sie noch.';
+    } catch (e) { feld.textContent = `${e.message}.`; knopf.textContent = 'Noch einmal zu Strava'; knopf.hidden = false; $('e-strava-hand').hidden = false; }
+  };
+  knopf.onclick = hoch;
+  if (echt && ich.strava.hochladen) hoch(); else { knopf.textContent = 'Zu Strava hochladen'; knopf.hidden = false; }
+}
+
+// ---------- Anzeige ----------
+const minuten = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h`; };
+function wann(zeit) {
+  const d = new Date(zeit * 1000), tag = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), n = Math.round((tag(new Date()) - tag(d)) / 864e5);
+  return n === 0 ? 'heute' : n === 1 ? 'gestern' : n < 7 ? d.toLocaleDateString('de', { weekday: 'long' }) : d.toLocaleDateString('de', { day: 'numeric', month: 'long' });
+}
+function zeigen() {
+  $('b-konto').hidden = KONTO ? !ich && !zeigen.google : !OFFEN;
+  $('b-konto').textContent = ich ? ich.name || 'Konto' : KONTO ? 'Anmelden' : 'Mit Konto nutzen';
+  $('b-konto').classList.toggle('haupt', !ich);
+  $('k-rein').hidden = !!ich; $('k-form').hidden = !ich; $('k-mehr').hidden = !ich?.name; $('k-fertig').hidden = !!ich?.name;
+  $('freunde').hidden = !ich?.name;
+  if (!ich) return;
+  $('k-titel').textContent = ich.name ? 'Dein Konto' : 'Willkommen';
+  if (document.activeElement !== $('k-form').wer) $('k-form').wer.value = ich.name || $('k-form').wer.value;
+  if (ich.name) $('k-form').werte.checked = ich.werte;
+  const s = ich.strava;
+  $('k-strava').hidden = !s.da; $('k-strava-an').hidden = s.verbunden; $('k-strava-aus').hidden = $('k-hochladen').hidden = !s.verbunden;
+  $('k-form').hochladen.checked = s.hochladen;
+  $('k-freunde').innerHTML = ich.freunde.map(f => `<li><b>${sicher(f.name)}</b><button type="button" class="klein" data-weg="${sicher(f.id)}" data-name="${sicher(f.name)}">Entfernen</button></li>`).join('') || '<li class="hinweis">Noch niemand. Schick den Link zum Beispiel per Nachricht.</li>';
+
+  // Fahrten: die eigenen und die der Freunde, neueste zuerst
+  const montag = new Date(); montag.setHours(0, 0, 0, 0); montag.setDate(montag.getDate() - (montag.getDay() + 6) % 7);
+  const woche = new Map();
+  for (const f of ich.fahrten) if (f.zeit * 1000 >= montag) { const w = woche.get(f.nutzer) || { name: f.nutzer === ich.id ? 'Du' : f.name, n: 0, s: 0 }; w.n++; w.s += f.dauer; woche.set(f.nutzer, w); }
+  $('f-woche').textContent = woche.size ? 'Diese Woche: ' + [...woche.values()].sort((a, b) => b.s - a.s).map(w => `${w.name} ${w.n} ${w.n === 1 ? 'Fahrt' : 'Fahrten'}, ${minuten(w.s)}`).join(' · ') : 'Diese Woche noch keine Fahrt.';
+  $('f-liste').innerHTML = ich.fahrten.slice(0, 20).map(f => {
+    const ws = f.trainings.map(id => TRAININGS.find(w => w.id === id)).filter(Boolean), w = ws[0], eigen = f.nutzer === ich.id;
+    if (!w) return '';
+    return `<div class="gefahren"><button type="button" data-training="${w.id}" title="Dieses Training wählen">
+      <svg viewBox="0 -15 ${w.D} 175" preserveAspectRatio="none">${profil(w)}</svg>
+      <small>${eigen ? 'Du' : sicher(f.name)}, ${wann(f.zeit)}</small><b>${ws.map(x => x.name).join(' + ')}</b>
+      <span>${minuten(f.dauer)} bei ${f.intensitaet} %${f.sterne ? ` · <span class="note">★ ${f.sterne}</span>` : ''}</span>
+      ${f.watt !== null || f.hf !== null ? `<span>${[f.watt !== null && `${f.watt} W`, f.np !== null && `NP ${f.np} W`, f.hf !== null && `Puls ${f.hf}`].filter(Boolean).join(' · ')}</span>` : ''}</button>
+      ${eigen ? `<button type="button" class="zu" data-fahrt="${f.zeit}" aria-label="Fahrt aus der Liste nehmen" title="Aus der Liste nehmen">×</button>` : ''}</div>`;
+  }).join('') || '<p class="hinweis">Hier stehen deine Fahrten und die deiner Freunde, ab der nächsten Fahrt.</p>';
+}
+async function laden() {
+  try { const r = await (await fetch('/api/konto')).json(); ich = r.ich; zeigen.google = r.google; } catch {}
+  zeigen();
+}
+
+// ---------- Einrichten ----------
+const MELDUNG = {
+  'anmeldung-abgebrochen': 'Die Anmeldung wurde abgebrochen.', 'anmeldung-fehler': 'Das hat nicht geklappt, versuch es gleich noch einmal.', 'strava-abgebrochen': 'Strava wurde nicht verbunden.',
+  'strava-ohne-recht': 'Ohne das Recht zum Hochladen geht es nicht. Lass den Haken bei Strava bitte gesetzt.', 'strava-verbunden': 'Strava ist verbunden. Deine nächste Fahrt landet von selbst dort.',
+};
+const sagen = text => { $('k-stand').textContent = text; };
+const tun = (fkt, danach) => async (...a) => { sagen(''); try { await fkt(...a); await laden(); if (danach) sagen(danach); } catch (e) { sagen(e.message + '.'); } };
+
+export async function kontoEinrichten(schnitt) {
+  app = schnitt;
+  const fenster = $('konto'), form = $('k-form');
+  fenster.querySelector('.zu').addEventListener('click', () => fenster.close());
+
+  if (!KONTO) {                              // Pages oder lokal: in die Fassung mit Konto wechseln und den Stand dorthin mitgeben
+    zeigen();
+    $('k-google').removeAttribute('href'); $('k-google').textContent = 'Fassung mit Konto öffnen';
+    $('k-google').addEventListener('click', () => open(FLY));
+    $('b-konto').addEventListener('click', () => { sagen(''); fenster.showModal(); });
+    addEventListener('message', e => {
+      if (e.origin === FLY && e.data === 'rk-umzug') e.source.postMessage({ rk: Object.fromEntries(['rk-einstellungen', 'rk-videos', 'rk-merker', 'rk-stellen', 'rk-bewertungen'].map(k => [k, localStorage.getItem(k)])) }, FLY);
+    });
+    return;
+  }
+  if (window.opener && !localStorage.getItem('rk-umzug') && !localStorage.getItem('rk-einstellungen')) {   // von dort gekommen und hier noch nichts eingestellt
+    addEventListener('message', e => {
+      if (!ANDERE.includes(e.origin) || e.source !== window.opener || !e.data?.rk) return;
+      for (const [k, w] of Object.entries(e.data.rk)) if (k.startsWith('rk-') && typeof w === 'string') localStorage.setItem(k, w);
+      localStorage.setItem('rk-umzug', '1'); location.reload();
+    });
+    for (const o of ANDERE) window.opener.postMessage('rk-umzug', o);
+  }
+
+  const marke = location.hash.slice(1); if (marke) history.replaceState(null, '', location.pathname);
+  if (marke.startsWith('freund=')) sessionStorage.setItem('rk-freund', marke.slice(7));
+  await laden();
+  if (ich && localStorage.getItem('rk-nutzer') !== ich.id) {           // ein anderes Konto als zuletzt in diesem Browser: nichts vermischen
+    if (localStorage.getItem('rk-nutzer')) app.leeren();
+    localStorage.setItem('rk-nutzer', ich.id);
+  }
+
+  $('b-konto').addEventListener('click', () => { sagen(''); fenster.showModal(); });
+  form.addEventListener('submit', e => { e.preventDefault(); tun(async () => { await ruf('ich', { name: form.wer.value, werte: form.werte.checked }); await laden(); await abgleichen(); einladung(); if (!sessionStorage.getItem('rk-freund')) fenster.close(); })(); });
+  form.addEventListener('change', e => {
+    if (!ich?.name) return;                  // beim ersten Mal erst mit dem Knopf
+    if (e.target === form.werte && !form.werte.checked && !confirm('Deine Watt- und Pulswerte aller Fahrten werden vom Server gelöscht. Freunde sehen sie dann nicht mehr.')) { form.werte.checked = true; return; }
+    tun(() => ruf('ich', { name: form.wer.value, werte: form.werte.checked, hochladen: form.hochladen.checked }), e.target.type === 'text' ? 'Name gespeichert.' : '')();
+  });
+  $('k-strava-aus').addEventListener('click', tun(() => ruf('strava/trennen'), 'Strava ist getrennt.'));
+  $('k-raus').addEventListener('click', tun(async () => { await abgleichen(); await ruf('abmelden'); fenster.close(); }));
+  $('k-loeschen').addEventListener('click', tun(async () => {
+    if (!confirm('Konto löschen? Gespeicherte Stellen, Fahrten und Freunde verschwinden vom Server, das lässt sich nicht rückgängig machen. Was in Strava liegt, bleibt dort.')) return;
+    await ruf('konto/loeschen'); localStorage.removeItem('rk-nutzer'); localStorage.removeItem('rk-fahrten'); fenster.close();
+  }));
+  $('k-freunde').addEventListener('click', e => { const b = e.target.closest('[data-weg]'); if (b && confirm(`${b.dataset.name} entfernen? Ihr seht dann gegenseitig keine Fahrten mehr.`)) tun(() => ruf('freund/weg', { id: b.dataset.weg }))(); });
+  for (const b of document.querySelectorAll('.b-einladen')) b.addEventListener('click', tun(async () => {
+    const { link } = await ruf('einladung');
+    if (!fenster.open) fenster.showModal();
+    $('k-link').hidden = false; $('k-link').value = link; $('k-link').select();
+    if (matchMedia('(pointer: coarse)').matches && navigator.share) await navigator.share({ title: 'Rollenkino', text: 'Fahr mit mir in Rollenkino:', url: link }).catch(() => {});
+    else await navigator.clipboard.writeText(link).then(() => setTimeout(() => sagen('Link kopiert, er gilt sieben Tage.')), () => {});
+  }));
+  $('f-liste').addEventListener('click', e => {
+    const t = e.target.closest('[data-training]'), w = e.target.closest('[data-fahrt]');
+    if (t) app.waehlen(t.dataset.training);
+    if (w && confirm('Diese Fahrt aus der Liste nehmen? In Strava bleibt sie.')) tun(() => ruf('fahrt/weg', { zeit: +w.dataset.fahrt }))();
+  });
+
+  // Jemand kam über einen Einladungslink
+  async function einladung() {
+    const code = sessionStorage.getItem('rk-freund'); if (!code || !ich?.name) return;
+    sessionStorage.removeItem('rk-freund');
+    try {
+      const { name } = await ruf('einladung/zeigen', { code });
+      if (confirm(`${name} möchte Fahrten mit dir teilen. Ihr seht dann gegenseitig, was ihr gefahren seid. Einverstanden?`)) { await ruf('einladung/annehmen', { code }); await laden(); }
+      if (fenster.open) fenster.close();
+    } catch (e) { if (!fenster.open) fenster.showModal(); sagen(e.message + '.'); }
+  }
+  if (MELDUNG[marke]) { sagen(MELDUNG[marke]); fenster.showModal(); }
+  else if (ich && !ich.name) fenster.showModal();
+  else if (!ich && sessionStorage.getItem('rk-freund') && zeigen.google) { $('k-titel').textContent = 'Du bist eingeladen'; sagen('Melde dich an, dann seht ihr gegenseitig eure Fahrten.'); fenster.showModal(); }
+  await abgleichen(); await senden(); await einladung();
+  if (warteliste().length === 0 && ich) laden();
+}

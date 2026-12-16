@@ -1,0 +1,114 @@
+// Prüft Konto, Abgleich, Freunde und Strava gegen ein nachgestelltes Google und Strava
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { starten, strava } from './nachgestellt.mjs';
+import { zusammen, saeubern } from '../js/abgleich.js';
+
+// ---------- Regeln des Abgleichs ----------
+const V = 'aaaaaaaaaaa', X = 'bbbbbbbbbbb';
+let z = zusammen({ videos: { [V]: 100, [X]: 'x' } }, { videos: { [V]: 50, [X]: 10 } });
+assert.deepEqual(z.videos, { [V]: 100, [X]: 'x' }, 'weiter gesehen gewinnt, gesehen bleibt gesehen');
+z = zusammen({ vergessen: 5, videos: {} }, { vergessen: 0, videos: { [V]: 'x' }, stellen: { [V]: { am: 1 } } });
+assert.deepEqual([z.videos, z.stellen], [{}, {}], 'Vergessen gilt auch für das andere Gerät');
+assert.equal(zusammen({ stellen: { liste: { id: V, am: 2 } } }, { stellen: { liste: { id: X, am: 1 } } }).stellen.liste.id, V, 'die jüngste Stelle gewinnt');
+z = zusammen({ bewertungen: { a: [{ datum: '2026-12-01', sterne: 3, am: 1796083200000 }, { datum: '2026-11-01', sterne: 2 }] } }, { bewertungen: { a: [{ datum: '2026-12-01', sterne: 5, am: 1796083200000 }] } });
+assert.deepEqual(z.bewertungen.a.map(b => b.sterne), [2, 5], 'geänderte Bewertung ersetzt die alte');
+assert.equal(zusammen({ app: { am: 3, erg: true } }, { app: { am: 0, erg: false } }).app.erg, true, 'ein frisches Gerät überschreibt keine Einstellungen');
+const s = saeubern(JSON.parse(`{"videos":{"__proto__":{"x":1},"${V}":"<b>","${X}":12},"app":{"am":1,"quelle":"q","ftp":250,"gewicht":70,"grenze":170},"stellen":[1],"bewertungen":{"a":[{"datum":"x","sterne":9}]}}`));
+assert.deepEqual([s.videos, s.bewertungen, 'ftp' in s.app, 'gewicht' in s.app, 'grenze' in s.app], [{ [X]: 12 }, { a: [] }, false, false, false], 'nur Bekanntes, keine Körperdaten');
+assert.equal(({}).x, undefined);
+for (const unsinn of [null, 5, 'x', [], { videos: null, app: 5 }]) zusammen(saeubern(unsinn), saeubern(unsinn));
+
+// ---------- Server ----------
+const { adresse, datei, ende } = await starten(8940);
+try {
+  const neu = () => {                        // ein Browser mit eigenen Cookies
+    const k = {}, b = {
+      async geh(url, o = {}) {
+        const r = await fetch(new URL(url, adresse), { redirect: 'manual', ...o, headers: { ...(url.startsWith('http') && !url.startsWith(adresse) ? {} : { cookie: Object.entries(k).map(x => x.join('=')).join('; ') }), ...o.headers } });
+        for (const c of r.headers.getSetCookie()) { const [n, w] = c.split(';')[0].split(/=(.*)/); if (w) k[n] = w; else delete k[n]; }
+        return r;
+      },
+      async kette(url) { let r = await b.geh(url); while (r.status === 302) { const ziel = r.headers.get('location'); if (ziel.startsWith('/#')) return ziel; r = await b.geh(ziel); } return r.status; },
+      async ruf(weg, d = {}, herkunft = adresse) { const r = await b.geh('/api/' + weg, { method: 'POST', headers: { origin: herkunft }, body: d instanceof Uint8Array ? d : JSON.stringify(d) }); return { code: r.status, ...(await r.json()) }; },
+      konto: async () => (await (await b.geh('/api/konto')).json()), k,
+    };
+    return b;
+  };
+  const felix = neu(), klaus = neu(), dritter = neu();
+  assert.equal((await felix.konto()).ich, null);
+  assert.equal((await felix.ruf('stand')).code, 401, 'ohne Anmeldung geht nichts');
+  starten.sub = '111'; assert.equal(await felix.kette('/anmelden'), '/#angemeldet');
+  starten.sub = '222'; assert.equal(await klaus.kette('/anmelden'), '/#angemeldet');
+  starten.sub = '333'; assert.equal(await dritter.kette('/anmelden'), '/#angemeldet');
+  assert.equal(await neu().kette('/anmelden/zurueck?code=x&state=y'), '/#anmeldung-abgebrochen', 'fremde Antwort wird nicht angenommen');
+  const a = neu(); await a.geh('/anmelden'); assert.equal(await a.kette('/anmelden/zurueck?code=x&state=falsch'), '/#anmeldung-abgebrochen');
+  const ersteId = (await felix.konto()).ich.id;
+
+  for (const h of ['https://boese.example', 'null', '']) assert.equal((await felix.ruf('ich', { name: 'X' }, h)).code, 403, 'fremde Herkunft');
+  assert.equal((await felix.ruf('ich', { name: '  ' })).code, 400);
+  assert.equal((await felix.ruf('ich', { name: 'Felix', werte: true })).code, 200);
+  await klaus.ruf('ich', { name: '<b>Klaus</b>' });
+
+  // Abgleich über zwei Geräte
+  await felix.ruf('stand', { videos: { [V]: 300 }, stellen: { PLabcdefghijkl: { id: V, zeit: 300, titel: 'Film', am: 5 } }, app: { am: 5, quelle: 'PLabcdefghijkl', ftp: 250 } });
+  const handy = neu(); starten.sub = '111'; await handy.kette('/anmelden');
+  assert.equal((await handy.konto()).ich.id, ersteId, 'dasselbe Konto');
+  const st = await handy.ruf('stand', { app: { am: 0, quelle: '' } });
+  assert.deepEqual([st.videos[V], st.stellen.PLabcdefghijkl.zeit, st.app.quelle, st.app.ftp], [300, 300, 'PLabcdefghijkl', undefined]);
+
+  // Fahrten und Freunde
+  const zeit = Math.round(Date.now() / 1000) - 3600, fahrt = { zeit, trainings: ['sweetspot37'], dauer: 2700, intensitaet: 100, watt: 180, np: 190, hf: 140, hfmax: 165 };
+  assert.equal((await felix.ruf('fahrt', fahrt)).code, 200);
+  assert.equal((await klaus.ruf('fahrt', { ...fahrt, zeit: zeit + 60 })).code, 200);
+  assert.equal((await felix.ruf('fahrt', { ...fahrt, trainings: ['gibtsnicht'] })).code, 400);
+  await felix.ruf('fahrt', { ...fahrt, sterne: 4 });
+  assert.equal((await klaus.konto()).ich.fahrten.length, 1, 'ohne Freundschaft sieht niemand etwas');
+  const code = (await felix.ruf('einladung')).link.split('freund=')[1];
+  assert.equal((await klaus.ruf('einladung/zeigen', { code })).name, 'Felix');
+  assert.equal((await felix.ruf('einladung/annehmen', { code })).code, 400, 'nicht mit sich selbst');
+  assert.equal((await klaus.ruf('einladung/annehmen', { code: 'falsch' })).code, 404);
+  assert.equal((await klaus.ruf('einladung/annehmen', { code })).code, 200);
+  let ich = (await klaus.konto()).ich;
+  const f = ich.fahrten.find(x => x.name === 'Felix');
+  assert.deepEqual([ich.freunde.length, f.watt, f.np, f.hf, f.hfmax, f.sterne, f.trainings], [1, 180, 190, 140, 165, 4, ['sweetspot37']], 'Freunde sehen Watt und Puls');
+  const k = (await felix.konto()).ich.fahrten.find(x => x.name !== 'Felix');
+  assert.deepEqual([k.watt, k.hf], [null, null], 'ohne Freigabe werden Watt und Puls nicht gespeichert');
+  assert.equal((await dritter.konto()).ich.fahrten.length, 0);
+  await felix.ruf('ich', { werte: false });
+  assert.deepEqual((await klaus.konto()).ich.fahrten.filter(x => x.name === 'Felix').map(x => [x.watt, x.hf]), [[null, null]], 'Freigabe zurückgenommen: Werte gelöscht');
+  await dritter.ruf('freund/weg', { id: ersteId }); await dritter.ruf('fahrt/weg', { zeit });
+  assert.equal((await klaus.konto()).ich.fahrten.length, 2, 'ein Dritter kann nichts davon entfernen');
+
+  // Strava
+  const fit = Buffer.concat([Buffer.alloc(8), Buffer.from('.FIT'), Buffer.alloc(50, 1)]), hoch = `strava/hochladen?zeit=${zeit}&name=${encodeURIComponent('Rollenkino - Test')}`;
+  assert.equal((await felix.ruf(hoch, fit)).code, 409, 'nicht verbunden');
+  strava.art = 'ohne'; assert.equal(await felix.kette('/strava/verbinden'), '/#strava-ohne-recht');
+  strava.art = 'kurz'; assert.equal(await felix.kette('/strava/verbinden'), '/#strava-verbunden');
+  strava.art = 'gut';
+  const h = await felix.ruf(hoch, fit); assert.deepEqual([h.code, h.id], [200, '123456789']);
+  assert.equal(strava.erneuert, 1, 'abgelaufener Zugang wird erneuert');
+  assert.ok(strava.uploads[0].includes('Rollenkino - Test') && strava.uploads[0].includes('.FIT'));
+  assert.equal((await felix.ruf(hoch, Buffer.from('<html>'))).code, 400);
+  strava.art = 'doppelt'; assert.equal((await felix.ruf(hoch, fit)).id, '987654321', 'schon da gilt als hochgeladen');
+  strava.art = 'kaputt'; assert.equal((await felix.ruf(hoch, fit)).code, 502);
+  assert.equal((await felix.konto()).ich.fahrten.find(x => x.name === 'Felix').strava, '987654321');
+  assert.equal((await klaus.konto()).ich.fahrten.find(x => x.name === 'Felix').strava, null, 'den Strava-Verweis sieht nur der Besitzer');
+  assert.ok(!['zugang', '"neu"'].some(t => readFileSync(datei, 'latin1').includes(t)), 'Strava-Zugang liegt verschlüsselt');
+
+  // Seite und Kopfzeilen
+  const r = await felix.geh('/'); assert.ok(r.headers.get('content-security-policy').includes("frame-ancestors 'none'"));
+  for (const weg of ['/konto/server.js', '/../konto/server.js', '/%2e%2e/package.json', '/fahrten/', '/js/../konto.sqlite', '/package.json']) assert.equal((await felix.geh(weg)).status, 404, weg);
+  const { connect } = await import('node:net');
+  await new Promise(ja => { const c = connect(8940, 'localhost', () => c.write('GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n')); c.on('data', () => {}); c.on('close', ja); });
+  assert.equal((await felix.geh('/')).status, 200, 'kaputte Adresse wirft den Server nicht um');
+  assert.equal((await felix.ruf('stand', Buffer.alloc(6e5, 32))).code, 413);
+
+  // Freund entfernen, abmelden, Konto löschen
+  await klaus.ruf('freund/weg', { id: ersteId }); assert.equal((await felix.konto()).ich.freunde.length, 0, 'gilt für beide');
+  await handy.ruf('abmelden'); assert.equal((await handy.konto()).ich, null); assert.ok((await felix.konto()).ich);
+  assert.equal((await felix.ruf('konto/loeschen')).code, 200); assert.equal(strava.getrennt, 1); assert.equal((await felix.konto()).ich, null);
+  const { DatabaseSync } = await import('node:sqlite'); const db = new DatabaseSync(datei, { readOnly: true });
+  for (const [t, sp] of [['nutzer', 'id'], ['fahrt', 'nutzer'], ['sitzung', 'nutzer'], ['freund', 'a']]) assert.equal(db.prepare(`SELECT count(*) AS n FROM ${t} WHERE ${sp} = ?`).get(ersteId).n, 0, t + ' ist leer');
+  console.log('Konto, Abgleich, Freunde und Strava: alles in Ordnung');
+} finally { ende(); }

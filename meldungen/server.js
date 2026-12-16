@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { appendFileSync, existsSync, statSync } from 'node:fs';
 
 const DATEI = process.env.DATEI || 'meldungen.jsonl';
-const ERLAUBT = new Set(['https://fkaule.github.io', 'http://localhost:8925', 'http://127.0.0.1:8925']);
+const ERLAUBT = new Set(['https://fkaule.github.io', 'https://rollenkino.fly.dev', 'http://localhost:8925', 'http://127.0.0.1:8925']);
 const JE_ADRESSE = 5, FENSTER = 10 * 60e3, HOECHSTENS = 5e6;   // Meldungen je Adresse in 10 min, Größe der Datei in Byte
 const zuletzt = new Map();
 
