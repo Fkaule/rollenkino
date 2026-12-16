@@ -16,7 +16,7 @@ Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, 
 
 **Am Handy und Tablet:** quer und hochkant, mit Knöpfen statt Tasten. Am Handy quer blendet der Pfeil nach unten die Leiste aus, dann füllt das Video den Schirm. Auf Android in Chrome mit Trainer und Pulsgurt. Auf iPhone und iPad kann kein üblicher Browser Bluetooth, dort braucht es einen eigenen wie [Bluefy](https://apps.apple.com/de/app/id1492822055) (nicht ausprobiert). Startet das Video nicht von selbst, einmal darauf tippen. Während der Fahrt in der Seite bleiben: im Hintergrund hält das Handy sie an.
 
-1. Adresse einer YouTube-Playlist einfügen. Sie geht bei dem Video weiter, das zuletzt lief, an der gemerkten Stelle. Gesehene Videos werden übersprungen (gemerkt in Rollenkino, nicht im YouTube-Konto). Andere angefangene Playlists stehen darunter zum Antippen.
+1. Adresse einer YouTube-Playlist einfügen. Sie geht bei dem Video weiter, das zuletzt lief, an der gemerkten Stelle. Gesehene Videos werden übersprungen (gemerkt in Rollenkino, nicht im YouTube-Konto). Über „Videos auswählen“ lassen sich aus den noch offenen Videos welche aussuchen, sie laufen in der Reihenfolge des Antippens, danach geht es mit den übrigen weiter (YouTube nennt höchstens die ersten 200 einer Playlist). Bei jedem Video steht, ob es in die Zeit passt, in der das gewählte Training Video zeigt. Andere angefangene Playlists stehen darunter zum Antippen.
 2. Training wählen: 58 Stück, 30 min bis 2 h, fünf Stufen, filterbar nach Art (Grundlage, Tempo, Sweet Spot, Schwelle, VO2max, Sprint, Gemischt) und Länge.
 3. Trainer und Pulsgurt verbinden. Ohne Trainer läuft ein Simulator.
 4. FTP und Pulsgrenze eintragen, Start.
@@ -47,7 +47,7 @@ Server ohne fremde Pakete in `konto/server.js` (Node, SQLite), auf Fly.io. Er li
 - **Nur im Browser:** FTP, Gewicht, Pulsgrenze, Intensität.
 - **Freunde:** über einen Einladungslink, sieben Tage gültig. Sichtbar sind Training, Dauer, Intensität und Sterne, dazu Watt und Puls, wenn der Fahrer es im Konto erlaubt.
 - **Strava:** Upload der FIT-Datei nach echten Fahrten ab 5 min. Simulatorfahrten zählen nicht.
-- **Spotify:** der eingebettete Player kann nicht bei einem bestimmten Lied einer Playlist anfangen, deshalb beginnt die Musik je Fahrt vorn.
+- **Spotify:** der eingebettete Player kann nicht bei einem bestimmten Lied einer Playlist anfangen. Die App merkt sich deshalb, das wievielte Lied zuletzt lief, und spult beim ersten Intervall bis zum nächsten vor (kurz hörbar, knapp 1 s je Lied, höchstens 12 Lieder je Musikstart, den Rest beim nächsten Intervall).
 
 Veröffentlichen: `konto/deploy.sh` (prüft zuerst mit `npm test`). GitHub Pages folgt `main` von selbst, Fly nicht.
 

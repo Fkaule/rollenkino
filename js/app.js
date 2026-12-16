@@ -1,8 +1,9 @@
 import { TRAININGS, STUFEN, KATEGORIEN, LAENGEN, segBei, profil, farbe } from './trainings.js';
 import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, zielSetzen, simStarten } from './geraete.js';
-import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, angefangen, videoStand, videoStandSetzen, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, LOKAL } from './medien.js';
+import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, angefangen, videoStand, videoStandSetzen, istPlaylist, auswahl, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, liedStelle, LOKAL } from './medien.js';
 import { fitDatei, kennzahlen } from './fit.js';
 import { meldenEinrichten, fehlerMerken } from './melden.js';
+import { auswahlEinrichten } from './auswahl.js';
 import { zusammen } from './abgleich.js';
 import { kontoEinrichten, abgleichen, baldAbgleichen, fahrtFertig, bewertet } from './konto.js';
 
@@ -93,12 +94,15 @@ function startZeigen() {
   const m = gemerkt(E.quelle);
   $('merker').textContent = !E.quelle.trim() ? 'Ohne Video läuft nur das Training.'
     : !quelleGueltig(E.quelle) ? 'Das ist keine YouTube-Adresse.'
-    : (m ? `Zuletzt: ${m.titel || 'Video'}, Minute ${Math.floor(m.zeit / 60)}. ` : '') + 'Gesehenes wird übersprungen, Angefangenes läuft weiter.';
+    : (m?.titel ? `Zuletzt: ${m.titel}, Minute ${Math.floor(m.zeit / 60)}. ` : '') + 'Gesehenes wird übersprungen, Angefangenes läuft weiter.';
+  const wahl = istPlaylist(E.quelle) ? auswahl(E.quelle).length : 0;
+  $('b-auswahl').hidden = !istPlaylist(E.quelle);
+  $('b-auswahl').textContent = wahl ? `${wahl} ${wahl === 1 ? 'Video' : 'Videos'} ausgewählt, ändern` : 'Videos auswählen';
   const auch = angefangen(E.quelle);
   $('weiter').hidden = !auch.length;
   $('weiter').replaceChildren('Auch angefangen: ', ...auch.map(a => Object.assign(document.createElement('button'), { type: 'button', className: 'klein', textContent: `${a.titel}, Minute ${Math.floor(a.zeit / 60)}`, onclick: () => { einstellen({ quelle: a.quelle, am: Date.now() }); baldAbgleichen(); startZeigen(); } })));
   $('s-hinweis').textContent = !E.spotify.trim() ? (LOKAL ? 'Sonst spielt der Ordner musik/ oder ein einfacher Takt.' : 'Sonst spielt ein einfacher Takt.')
-    : spotifyGueltig(E.spotify) ? 'Ganze Lieder nur, wenn du hier bei Spotify angemeldet bist.' : 'Das ist keine Spotify-Adresse.';
+    : spotifyGueltig(E.spotify) ? (liedStelle(E.spotify) ? `Geht mit Lied ${liedStelle(E.spotify) + 1} weiter. ` : '') + 'Ganze Lieder nur, wenn du hier bei Spotify angemeldet bist.' : 'Das ist keine Spotify-Adresse.';
   $('b-vergessen').hidden = !gesehenAnzahl();
   $('b-vergessen').textContent = `Gesehene vergessen (${gesehenAnzahl()})`;
   geraeteZeigen();
@@ -137,6 +141,7 @@ const geraet = (id, verbinden) => $(id).addEventListener('click', async () => {
 });
 geraet('b-trainer', trainerVerbinden); geraet('b-gurt', gurtVerbinden);
 meldenEinrichten(() => E.training);
+auswahlEinrichten(() => E.quelle, videoZeit, () => { startZeigen(); baldAbgleichen(); });
 kontoEinrichten({
   stand: () => ({ ...videoStand(), bewertungen, app: { am: E.am || 0, ...Object.fromEntries(APP.map(k => [k, E[k]])) } }),
   setzen(s) {
@@ -161,6 +166,12 @@ function phasen(W) {
     if (vor && t - vor.ende < E.pauseMin) vor.ende = Math.max(vor.ende, ende); else liste.push({ t, ende });
   }
   return liste;
+}
+
+// Wie lange das gewählte Training Video zeigt, unterwegs nur der Rest
+function videoZeit() {
+  const w = TRAININGS.find(w => w.id === E.training), ab = w === S.W ? S.t : 0;
+  return { name: w.name, frei: w.D - ab - phasen(w).reduce((s, f) => s + Math.max(0, Math.min(f.ende, w.D) - Math.max(f.t, ab)), 0) };
 }
 
 // Training einsetzen: zum Start der Fahrt oder wenn unterwegs ein anderes gewählt wird

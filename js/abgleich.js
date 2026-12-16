@@ -1,5 +1,5 @@
 // Der gemerkte Stand eines Nutzers und wie zwei Stände zusammenkommen. Browser und Server (konto/server.js) benutzen dieselben Regeln.
-// { vergessen, videos: { id: 'x' | Sekunde }, stellen: { quelle: { id, zeit, titel, am } }, bewertungen: { training: [{ datum, sterne, am }] }, app: { …, am } }
+// { vergessen, videos: { id: 'x' | Sekunde }, stellen: { quelle: { id, zeit, titel, am, auswahl } }, bewertungen: { training: [{ datum, sterne, am }] }, app: { …, am } }
 
 const zahl = (w, von, bis) => Number.isFinite(w) && w >= von && w <= bis;
 const text = (w, laenge) => typeof w === 'string' ? w.slice(0, laenge) : '';
@@ -10,7 +10,7 @@ export function saeubern(s) {
   s = o(s);
   const videos = {}, stellen = {}, bewertungen = {}, a = o(s.app);
   for (const [id, w] of Object.entries(o(s.videos))) if (/^[\w-]{11}$/.test(id) && (w === 'x' || zahl(w, 0, 1e6))) videos[id] = w;
-  for (const [q, w] of Object.entries(o(s.stellen))) if (/^[\w-]{11,64}$/.test(q) && zahl(w?.zeit, 0, 1e6) && zahl(w.am, 0, 1e14)) stellen[q] = { id: /^[\w-]{11}$/.test(w.id) ? w.id : '', zeit: w.zeit, titel: text(w.titel, 200), am: w.am };
+  for (const [q, w] of Object.entries(o(s.stellen))) if (/^[\w-]{11,64}$/.test(q) && zahl(w?.zeit, 0, 1e6) && zahl(w.am, 0, 1e14)) stellen[q] = { id: /^[\w-]{11}$/.test(w.id) ? w.id : '', zeit: w.zeit, titel: text(w.titel, 200), am: w.am, ...(Array.isArray(w.auswahl) && { auswahl: w.auswahl.filter(v => /^[\w-]{11}$/.test(v)).slice(0, 200) }) };
   for (const [id, liste] of Object.entries(o(s.bewertungen))) if (/^[a-z0-9-]{1,40}$/i.test(id) && Array.isArray(liste)) {
     bewertungen[id] = liste.slice(-200).filter(b => /^\d{4}-\d\d-\d\d$/.test(b?.datum) && [1, 2, 3, 4, 5].includes(b.sterne)).map(b => ({ datum: b.datum, sterne: b.sterne, ...(zahl(b.am, 1, 1e14) && { am: b.am }) }));
   }

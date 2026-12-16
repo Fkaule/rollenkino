@@ -38,20 +38,40 @@ export function angefangen(ausser) {
   return Object.entries(stellen).filter(([k, s]) => k !== (q.liste || q.film) && s.titel && stand[k] !== 'x').sort((a, b) => b[1].am - a[1].am).slice(0, 3).map(([quelle, s]) => ({ quelle, ...s }));
 }
 
+// Ausgesuchte Videos einer Playlist, soweit noch nicht gesehen, in der gewünschten Reihenfolge. Stehen bei der Stelle der Playlist.
+const wahl = k => (stellen[k]?.auswahl || []).filter(id => stand[id] !== 'x');
+export const istPlaylist = text => !!zerlegen(text).liste;
+export const auswahl = text => wahl(zerlegen(text).liste);
+export function auswahlSetzen(text, ids) { const k = zerlegen(text).liste; stellen[k] = { id: '', zeit: 0, titel: '', ...stellen[k], auswahl: ids, am: Date.now() }; standSichern(); }
+export const videoStelle = id => stand[id];
+
 let istListe = false, gestartet = false, aktuell = '';
 const kennung = () => yt.getVideoData()?.video_id;
+const gesperrt = new Set();                  // in dieser Fahrt nicht abspielbar
+// Platz des nächsten ausgesuchten Videos (-1: keins ausgesucht oder alle gesehen)
+function ausgesucht(ausser) {
+  const l = yt.getPlaylist() || [];
+  return l.indexOf(wahl(schluessel).find(id => id !== ausser && !gesperrt.has(id) && l.includes(id)));
+}
 // Platz des ersten Videos ab `ab`, das noch nicht zu Ende gesehen ist (-1: keines mehr)
 function offen(ab) {
   const l = yt.getPlaylist() || [];
-  for (let i = ab; i < l.length; i++) if (stand[l[i]] !== 'x') return i;
+  for (let i = ab; i < l.length; i++) if (stand[l[i]] !== 'x' && !gesperrt.has(l[i])) return i;
   return -1;
 }
-// Eine Playlist geht bei dem Video weiter, das zuletzt lief, sonst beim nächsten offenen danach, sonst beim ersten offenen überhaupt
+// Erst das Ausgesuchte. Sonst geht eine Playlist bei dem Video weiter, das zuletzt lief, sonst beim nächsten offenen danach, sonst beim ersten offenen überhaupt
 function einstieg() {
+  const a = ausgesucht(); if (a >= 0) return a;
   const i = (yt.getPlaylist() || []).indexOf(stellen[schluessel]?.id), danach = i < 0 ? -1 : offen(i);
   return Math.max(0, danach >= 0 ? danach : offen(0));
 }
-const weiterspringen = () => { const i = offen(yt.getPlaylistIndex() + 1); if (i >= 0) yt.playVideoAt(i); return i >= 0; };
+const weiterspringen = () => {
+  let i = ausgesucht(kennung());
+  if (i < 0) i = offen(yt.getPlaylistIndex() + 1);
+  if (i < 0) i = offen(0);                   // am Ende der Liste: was davor noch offen ist
+  if (i >= 0) yt.playVideoAt(i);
+  return i >= 0;
+};
 
 function zustand(e) {
   const id = kennung();
@@ -75,7 +95,54 @@ function fehler(e) {
       return istListe ? yt.playVideoAt(yt.getPlaylistIndex()) : yt.loadVideoById(id);
     }
   }
-  if (istListe) yt.nextVideo();
+  if (id) gesperrt.add(id);
+  if (istListe && !weiterspringen()) yt.nextVideo();
+}
+
+let api = null, angelegt = false;
+const ytApi = () => api ||= new Promise((ja, nein) => {
+  window.onYouTubeIframeAPIReady = ja;
+  document.head.append(Object.assign(document.createElement('script'), { src: 'https://www.youtube.com/iframe_api', onerror: () => { api = null; nein(new Error('YouTube lädt nicht')); } }));
+});
+
+// Ein unsichtbarer Player zum Nachsehen, der danach wieder verschwindet
+async function nachsehen(tun) {
+  let player = null; const feld = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'unsichtbar' }));
+  try {
+    await ytApi();
+    await new Promise((ja, nein) => { setTimeout(() => nein(new Error('keine Antwort')), 20000); player = new YT.Player(feld.appendChild(document.createElement('div')), { width: 200, height: 200, events: { onReady: ja } }); });
+    return await tun(player);
+  } finally { try { player?.destroy(); } catch {} feld.remove(); }
+}
+const warten = ms => new Promise(r => setTimeout(r, ms));
+
+// Die Kennungen aller Videos einer Playlist (YouTube nennt höchstens 200)
+export async function listeHolen(text) {
+  const { liste } = zerlegen(text);
+  if (schluessel === liste && bereit() && yt.getPlaylist()?.length) return yt.getPlaylist();
+  return nachsehen(async player => {
+    for (let mal = 0; mal < 120; mal++) {
+      if (mal % 40 === 0) player.cuePlaylist({ listType: 'playlist', list: liste });   // manchmal kommt nichts: noch einmal
+      await warten(250);
+      const l = player.getPlaylist(); if (l?.length) return l;
+    }
+    throw new Error('keine Antwort');
+  });
+}
+
+// Die Länge der Videos in Sekunden. Der Player nennt sie, sobald ein Video bereitliegt, also eins nach dem anderen. Einmal geholte bleiben im Browser.
+const laengen = lesen('rk-laengen');
+export const videoLaenge = id => laengen[id];
+export async function laengenHolen(ids, weiter, melden) {
+  const fehlt = ids.filter(id => !laengen[id]); if (!fehlt.length) return;
+  await nachsehen(async player => {
+    for (const id of fehlt) {
+      if (!weiter()) break;
+      player.cueVideoById(id);
+      for (let i = 0; i < 40 && !laengen[id]; i++) { await warten(50); if (player.getVideoData()?.video_id === id) { const d = Math.round(player.getDuration()); if (d) laengen[id] = d; } }
+      melden();
+    }
+  }).finally(() => localStorage.setItem('rk-laengen', JSON.stringify(laengen)));
 }
 
 // Lädt den Player. Ohne gültige Adresse passiert nichts.
@@ -83,8 +150,8 @@ export function videoLaden(text) {
   const q = ziel = zerlegen(text);
   schluessel = q.liste || q.film;
   if (!schluessel) return;
-  istListe = !!q.liste;
-  window.onYouTubeIframeAPIReady = () => {     // fs: am Handy kein Vollbild von YouTube, es würde die Intervalle verdecken
+  istListe = !!q.liste; angelegt = true;
+  ytApi().then(() => {     // fs: am Handy kein Vollbild von YouTube, es würde die Intervalle verdecken
     yt = new YT.Player('video', {
       width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, fs: matchMedia('(pointer: coarse)').matches ? 0 : 1 }, ...(q.liste ? {} : { videoId: q.film }),
       events: {
@@ -93,8 +160,7 @@ export function videoLaden(text) {
         onError: fehler,
       },
     });
-  };
-  document.head.append(Object.assign(document.createElement('script'), { src: 'https://www.youtube.com/iframe_api' }));
+  }, () => { angelegt = false; });
 }
 
 const bereit = () => yt && yt.getPlayerState;
@@ -108,8 +174,12 @@ function anspielen(versuch = 0) {
 // Während der Fahrt eine andere Adresse eingetragen
 export function videoWechseln(text) {
   const q = zerlegen(text);
-  if ((q.liste || q.film) === schluessel) return;
-  if (!yt && !document.querySelector('script[src*="youtube.com/iframe_api"]')) return videoLaden(text);   // bisher lief die Fahrt ohne Video
+  if ((q.liste || q.film) === schluessel) {  // dieselbe Playlist, aber vielleicht anders ausgesucht
+    const i = istListe && gestartet && bereit() ? ausgesucht() : -1;
+    if (i >= 0 && yt.getPlaylist()[i] !== kennung()) { video.merken(); yt.playVideoAt(i); }
+    return;
+  }
+  if (!yt && !angelegt) return videoLaden(text);   // bisher lief die Fahrt ohne Video
   video.merken();
   ziel = q; schluessel = q.liste || q.film; istListe = !!q.liste; gestartet = selbstAngehalten = false; aktuell = '';
   if (bereit()) anspielen();                 // sonst übernimmt es onReady
@@ -133,7 +203,8 @@ export const video = {
     const id = kennung(), t = yt.getCurrentTime(), d = yt.getDuration();
     if (!id || !t) return;
     if (stand[id] !== 'x') stand[id] = d && d - t < 20 ? 'x' : Math.floor(t);
-    stellen[schluessel] = { id, zeit: Math.floor(t), titel: yt.getVideoData().title || '', am: Date.now() };
+    const a = wahl(schluessel);
+    stellen[schluessel] = { id, zeit: Math.floor(t), titel: yt.getVideoData().title || '', am: Date.now(), ...(a.length && { auswahl: a }) };
     standSichern();
   },
 };
@@ -215,14 +286,32 @@ function spotifyUri(text) {
   return m ? `spotify:${m[1]}:${m[2]}` : null;
 }
 export const spotifyGueltig = text => !!spotifyUri(text);
+// Der Player lässt sich nicht bei einem bestimmten Lied starten, aber wer ans Ende eines Liedes spult, landet beim nächsten.
+// So geht eine Playlist beim nächsten Training nach dem zuletzt gehörten Lied weiter. Je Musikstart höchstens 12 Lieder oder 10 s, den Rest beim nächsten Mal.
+const liedSchluessel = uri => uri.replaceAll(':', '-');
+export const liedStelle = text => { const uri = spotifyUri(text); return uri && stellen[liedSchluessel(uri)]?.zeit || 0; };
+const liedMerken = nr => { stellen[liedSchluessel(spotifyJetzt)] = { id: '', zeit: nr, titel: '', am: Date.now() }; standSichern(); };
+let lied = null;                             // nr: das wievielte Lied läuft (ab 0), ziel: bis dahin vorspulen
+function spotifyMeldung({ data: d }) {
+  if (laeuft !== 'spotify' || !d.duration) return;
+  if (d.playingURI !== lied.uri) { lied.uri = d.playingURI; lied.nr++; lied.neu = true; lied.gehoert = false; clearTimeout(lied.schluss); lied.schluss = 0; }
+  if (lied.nr < lied.ziel && lied.neu && lied.spruenge > 0 && Date.now() < lied.frist) { lied.neu = false; lied.spruenge--; spotify.seek(Math.floor(d.duration / 1000)); }
+  if (lied.nr >= lied.ziel && !lied.gehoert && d.position > Math.min(30000, d.duration / 2)) { lied.gehoert = true; liedMerken(lied.nr + 1); }
+  // Nach dem letzten Lied bleibt der Player am Ende stehen: wieder von vorn
+  if (d.position < d.duration - 300) { clearTimeout(lied.schluss); lied.schluss = 0; }
+  else lied.schluss ||= setTimeout(() => { if (laeuft !== 'spotify') return; Object.assign(lied, { uri: '', nr: -1, ziel: 0, schluss: 0 }); liedMerken(0); spotify.resume(); }, 4000);
+}
 let spotify = null, spotifyLief = false, spotifyJetzt = null, spotifyApi = null, laeuft = '';
 function spotifyLaden(uri) {
-  spotifyJetzt = uri; spotify = null; spotifyLief = false;
+  spotifyJetzt = uri; spotify = null; spotifyLief = false; clearTimeout(lied?.schluss);
   const feld = document.getElementById('spotify'); feld.textContent = '';
   if (!uri) return;
   const bauen = api => {
     spotifyApi = api;                        // Spotify ersetzt das innere Feld durch seinen Player
-    api.createController(feld.appendChild(document.createElement('div')), { uri, width: '100%', height: 80 }, c => c.addListener('ready', () => { if (spotifyJetzt === uri) spotify = c; }));
+    api.createController(feld.appendChild(document.createElement('div')), { uri, width: '100%', height: 80 }, c => {
+      c.addListener('ready', () => { if (spotifyJetzt === uri && spotify !== c) { spotify = c; lied = { uri: '', nr: -1, ziel: stellen[liedSchluessel(uri)]?.zeit || 0, schluss: 0 }; } });
+      c.addListener('playback_update', e => { if (spotify === c) spotifyMeldung(e); });
+    });
   };
   if (spotifyApi) return bauen(spotifyApi);
   window.onSpotifyIframeApiReady = bauen;
@@ -246,7 +335,7 @@ export const musik = {
   },
   an() {
     if (laeuft) return;
-    if (spotify) { laeuft = 'spotify'; spotifyLief ? spotify.resume() : spotify.play(); spotifyLief = true; }   // play() finge die Liste von vorn an
+    if (spotify) { laeuft = 'spotify'; Object.assign(lied, { neu: true, spruenge: 12, frist: Date.now() + 10000 }); spotifyLief ? spotify.resume() : spotify.play(); spotifyLief = true; }   // play() finge die Liste von vorn an
     else if (titel.length) { laeuft = 'datei'; audio.volume = 0; audio.play(); blenden(1); }
     else { laeuft = 'takt'; taktAn(); }
   },

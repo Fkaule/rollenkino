@@ -119,13 +119,14 @@ const tun = (fkt, danach) => async (...a) => { sagen(''); try { await fkt(...a);
 export async function kontoEinrichten(schnitt) {
   app = schnitt;
   const fenster = $('konto'), form = $('k-form');
+  const oeffnen = () => { fenster.showModal(); fenster.focus(); };   // sonst bekäme das Schließen-Kreuz den Rahmen
   fenster.querySelector('.zu').addEventListener('click', () => fenster.close());
 
   if (!KONTO) {                              // Pages oder lokal: in die Fassung mit Konto wechseln und den Stand dorthin mitgeben
     zeigen();
     $('k-google').removeAttribute('href'); $('k-google').textContent = 'Fassung mit Konto öffnen';
     $('k-google').addEventListener('click', () => open(FLY));
-    $('b-konto').addEventListener('click', () => { sagen(''); fenster.showModal(); });
+    $('b-konto').addEventListener('click', () => { sagen(''); oeffnen(); });
     addEventListener('message', e => {
       if (e.origin === FLY && e.data === 'rk-umzug') e.source.postMessage({ rk: Object.fromEntries(['rk-einstellungen', 'rk-videos', 'rk-merker', 'rk-stellen', 'rk-vergessen', 'rk-bewertungen'].map(k => [k, localStorage.getItem(k)])) }, FLY);
     });
@@ -152,7 +153,7 @@ export async function kontoEinrichten(schnitt) {
     localStorage.setItem('rk-nutzer', ich.id);
   }
 
-  $('b-konto').addEventListener('click', () => { sagen(''); fenster.showModal(); });
+  $('b-konto').addEventListener('click', () => { sagen(''); oeffnen(); });
   form.addEventListener('submit', e => { e.preventDefault(); tun(async () => { await ruf('ich', { name: form.wer.value, werte: form.werte.checked }); await laden(); await abgleichen(); einladung(); if (!sessionStorage.getItem('rk-freund')) fenster.close(); })(); });
   form.addEventListener('change', e => {
     if (!ich?.name) return;                  // beim ersten Mal erst mit dem Knopf
@@ -168,7 +169,7 @@ export async function kontoEinrichten(schnitt) {
   $('k-freunde').addEventListener('click', e => { const b = e.target.closest('[data-weg]'); if (b && confirm(`${b.dataset.name} entfernen? Ihr seht dann gegenseitig keine Fahrten mehr.`)) tun(() => ruf('freund/weg', { id: b.dataset.weg }))(); });
   for (const b of document.querySelectorAll('.b-einladen')) b.addEventListener('click', tun(async () => {
     const { link } = await ruf('einladung');
-    if (!fenster.open) fenster.showModal();
+    if (!fenster.open) oeffnen();
     $('k-link').hidden = false; $('k-link').value = link; $('k-link').select();
     if (matchMedia('(pointer: coarse)').matches && navigator.share) await navigator.share({ title: 'Rollenkino', text: 'Fahr mit mir in Rollenkino:', url: link }).catch(() => {});
     else await navigator.clipboard.writeText(link).then(() => setTimeout(() => sagen('Link kopiert, er gilt sieben Tage.')), () => {});
@@ -187,11 +188,11 @@ export async function kontoEinrichten(schnitt) {
       const { name } = await ruf('einladung/zeigen', { code });
       if (confirm(`${name} möchte Fahrten mit dir teilen. Ihr seht dann gegenseitig, was ihr gefahren seid. Einverstanden?`)) { await ruf('einladung/annehmen', { code }); await laden(); }
       if (fenster.open) fenster.close();
-    } catch (e) { if (!fenster.open) fenster.showModal(); sagen(e.message + '.'); }
+    } catch (e) { if (!fenster.open) oeffnen(); sagen(e.message + '.'); }
   }
-  if (MELDUNG[marke]) { sagen(MELDUNG[marke]); fenster.showModal(); }
-  else if (ich && !ich.name) fenster.showModal();
-  else if (!ich && sessionStorage.getItem('rk-freund') && zeigen.google) { $('k-titel').textContent = 'Du bist eingeladen'; sagen('Melde dich an, dann seht ihr gegenseitig eure Fahrten.'); fenster.showModal(); }
+  if (MELDUNG[marke]) { sagen(MELDUNG[marke]); oeffnen(); }
+  else if (ich && !ich.name) oeffnen();
+  else if (!ich && sessionStorage.getItem('rk-freund') && zeigen.google) { $('k-titel').textContent = 'Du bist eingeladen'; sagen('Melde dich an, dann seht ihr gegenseitig eure Fahrten.'); oeffnen(); }
   await abgleichen(); await senden(); await einladung();
   if (warteliste().length === 0 && ich) laden();
 }

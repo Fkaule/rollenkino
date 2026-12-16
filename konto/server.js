@@ -53,7 +53,7 @@ for (const pfad of ['index.html', 'datenschutz.html', 'manifest.webmanifest', ..
 }
 const KOPF = {                               // Skripte nur von hier, YouTube und Spotify, nichts Eingeschleustes; Spotifys Player braucht eval
   'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-eval' https://www.youtube.com https://s.ytimg.com https://open.spotify.com https://embed-cdn.spotifycdn.com; "
-    + "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; connect-src 'self' https://rollenkino-meldungen.fly.dev; "
+    + "style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; font-src 'self'; manifest-src 'self'; connect-src 'self' https://rollenkino-meldungen.fly.dev https://www.youtube.com; "
     + "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',      // YouTube verlangt die Herkunft, sonst startet kein Video

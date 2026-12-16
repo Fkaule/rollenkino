@@ -16,6 +16,7 @@ assert.deepEqual(z.bewertungen.a.map(b => b.sterne), [2, 5], 'geänderte Bewertu
 assert.equal(zusammen({ app: { am: 3, erg: true } }, { app: { am: 0, erg: false } }).app.erg, true, 'ein frisches Gerät überschreibt keine Einstellungen');
 const s = saeubern(JSON.parse(`{"videos":{"__proto__":{"x":1},"${V}":"<b>","${X}":12},"app":{"am":1,"quelle":"q","ftp":250,"gewicht":70,"grenze":170},"stellen":[1],"bewertungen":{"a":[{"datum":"x","sterne":9}]}}`));
 assert.deepEqual([s.videos, s.bewertungen, 'ftp' in s.app, 'gewicht' in s.app, 'grenze' in s.app], [{ [X]: 12 }, { a: [] }, false, false, false], 'nur Bekanntes, keine Körperdaten');
+assert.deepEqual(saeubern({ stellen: { PLabcdefghijkl: { id: V, zeit: 1, am: 1, auswahl: [X, '<b>', V] } } }).stellen.PLabcdefghijkl.auswahl, [X, V], 'ausgesuchte Videos bleiben in ihrer Reihenfolge');
 assert.equal(({}).x, undefined);
 for (const unsinn of [null, 5, 'x', [], { videos: null, app: 5 }]) zusammen(saeubern(unsinn), saeubern(unsinn));
 

@@ -37,6 +37,7 @@
     <label><span class="kopf"><img src="bilder/video.svg" alt=""><span><b>Video</b>
       <small>Läuft beim Einfahren, in den Pausen und in leichten Intervallen. Wird es hart oder der Puls zu hoch, geht es aus.</small></span></span>
       <input id="quelle" data-e="quelle" type="text" placeholder="YouTube-Playlist oder Video" spellcheck="false">
+      <button type="button" id="b-auswahl" hidden></button>
       <span class="hinweis"><span id="merker"></span> <button id="b-vergessen" class="klein" hidden></button></span>
       <span class="hinweis" id="weiter" hidden></span>
     </label>
@@ -179,7 +180,15 @@
   </div>
 </dialog>
 
-<dialog id="konto" class="fenster" autofocus>
+<dialog id="auswahl" class="fenster" tabindex="-1" autofocus>
+  <button type="button" class="zu" aria-label="Schließen">×</button>
+  <h2>Videos auswählen</h2>
+  <p class="hinweis" id="a-text" role="status"></p>
+  <div id="a-liste"></div>
+  <div id="a-fuss" hidden><div id="a-balken" aria-hidden="true"></div><span id="a-stand"></span><button type="button" class="klein" id="a-leeren">Auswahl leeren</button><button type="button" class="haupt" id="a-fertig">Fertig</button></div>
+</dialog>
+
+<dialog id="konto" class="fenster" tabindex="-1" autofocus>
   <button type="button" class="zu" aria-label="Schließen">×</button>
   <h2 id="k-titel">Mit Konto fahren</h2>
   <p id="k-stand" role="status"></p>
