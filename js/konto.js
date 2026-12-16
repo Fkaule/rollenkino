@@ -1,11 +1,11 @@
 // Konto, freiwillig: Anmeldung mit Google, Abgleich zwischen Geräten, Strava-Upload, Fahrten von Freunden. Gegenstück: konto/server.js.
 // Auf GitHub Pages und lokal gibt es keinen Server dafür, dort führt der Knopf nur zur Fassung mit Konto.
 import { KONTO } from './medien.js';
-import { zusammen } from './abgleich.js';
+import { saeubern, zusammen } from './abgleich.js';
 import { TRAININGS, profil } from './trainings.js';
 
 const FLY = 'https://rollenkino.fly.dev', ANDERE = ['https://fkaule.github.io', 'http://localhost:8925', 'http://127.0.0.1:8925'];
-const OFFEN = false;                         // erst auf true, wenn die Anmeldung auf Fly eingerichtet ist: zeigt den Weg dorthin auf Pages und lokal
+const OFFEN = true;                          // zeigt auf Pages und lokal den Weg zur Fassung mit Konto
 const $ = id => document.getElementById(id);
 const sicher = t => String(t).replace(/[&<>"']/g, z => `&#${z.charCodeAt(0)};`);   // Namen stammen von anderen Nutzern
 let ich = null, app = null;                  // app: { stand(), setzen(stand), leeren(), waehlen(training) }
@@ -127,16 +127,20 @@ export async function kontoEinrichten(schnitt) {
     $('k-google').addEventListener('click', () => open(FLY));
     $('b-konto').addEventListener('click', () => { sagen(''); fenster.showModal(); });
     addEventListener('message', e => {
-      if (e.origin === FLY && e.data === 'rk-umzug') e.source.postMessage({ rk: Object.fromEntries(['rk-einstellungen', 'rk-videos', 'rk-merker', 'rk-stellen', 'rk-bewertungen'].map(k => [k, localStorage.getItem(k)])) }, FLY);
+      if (e.origin === FLY && e.data === 'rk-umzug') e.source.postMessage({ rk: Object.fromEntries(['rk-einstellungen', 'rk-videos', 'rk-merker', 'rk-stellen', 'rk-vergessen', 'rk-bewertungen'].map(k => [k, localStorage.getItem(k)])) }, FLY);
     });
     return;
   }
-  if (window.opener && !localStorage.getItem('rk-umzug') && !localStorage.getItem('rk-einstellungen')) {   // von dort gekommen und hier noch nichts eingestellt
+  if (window.opener && !sessionStorage.getItem('rk-umzug')) {         // von dort gekommen: gesehene Videos und Sterne dazunehmen, Einstellungen nur, wenn es hier noch keine gibt
     addEventListener('message', e => {
       if (!ANDERE.includes(e.origin) || e.source !== window.opener || !e.data?.rk) return;
-      for (const [k, w] of Object.entries(e.data.rk)) if (k.startsWith('rk-') && typeof w === 'string') localStorage.setItem(k, w);
-      localStorage.setItem('rk-umzug', '1'); location.reload();
+      const d = k => { try { return JSON.parse(e.data.rk['rk-' + k]) || {}; } catch { return {}; } }, m = d('merker');
+      const stellen = { ...(m.quelle && { [m.quelle]: { id: '', zeit: m.zeit, titel: m.titel, am: 0 } }), ...d('stellen') };
+      sessionStorage.setItem('rk-umzug', '1');
+      app.setzen(zusammen(saeubern({ videos: d('videos'), stellen, vergessen: +e.data.rk['rk-vergessen'] || 0, bewertungen: d('bewertungen') }), app.stand()));
+      if (neu && typeof e.data.rk['rk-einstellungen'] === 'string') { localStorage.setItem('rk-einstellungen', e.data.rk['rk-einstellungen']); location.reload(); } else abgleichen();
     });
+    const neu = !localStorage.getItem('rk-einstellungen');
     for (const o of ANDERE) window.opener.postMessage('rk-umzug', o);
   }
 
