@@ -11,7 +11,8 @@ button.klein { font-size: 13px; padding: 2px 9px; margin-left: 6px; color: var(-
 
 /* Startseite */
 #start { max-width: 1040px; margin: 0 auto; padding: 28px 24px 48px; }
-#start h1 { margin: 0; font-size: 30px; }
+#start h1 { margin: 0; line-height: 0; }
+#start h1 img { width: min(420px, 100%); margin-left: -8px; }
 #start header p { margin: 2px 0 0; color: var(--leise); }
 #start h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--leise); margin: 28px 0 10px; font-weight: 600; }
 input[type=text], input[type=number] { font: inherit; color: var(--text); background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; padding: 9px 12px; }
