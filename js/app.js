@@ -1,6 +1,6 @@
 import { TRAININGS, STUFEN, KATEGORIEN, LAENGEN, segBei, profil, farbe } from './trainings.js';
 import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, zielSetzen, simStarten } from './geraete.js';
-import { videoLaden, video, musik, spektrum, piep, gemerkt, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, LOKAL } from './medien.js';
+import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, LOKAL } from './medien.js';
 import { fitDatei, kennzahlen } from './fit.js';
 import { meldenEinrichten, fehlerMerken } from './melden.js';
 
@@ -25,6 +25,15 @@ for (const el of document.querySelectorAll('[data-e]')) {
 // ---------- Bewertungen (bleiben im Browser): je Training eine Liste { datum, sterne } ----------
 const bewertungen = (() => { try { return JSON.parse(localStorage.getItem('rk-bewertungen')) || {}; } catch { return {}; } })();
 const note = id => { const b = bewertungen[id] || []; return b.length ? b.reduce((s, x) => s + x.sterne, 0) / b.length : 0; };
+
+// ---------- Stand der Fahrt ----------
+const S = {
+  W: null, t: 0, zeit: 0, zuletzt: 0, uhr: 0, sek: -1, segK: 0, s: null,
+  bias: 1, ziel: 0, v: 0, dist: 0, punkte: [], grenzen: [],
+  still: 0, pauseHand: false, pause: false, phasen: [], phase: null,
+  hoch: 0, alarmBis: -1, alarmSperre: 0, alarm: false,
+  laut: false, halt: false, auf: 0, p: 0, laeuft: false, name: '', namen: [],
+};
 
 // ---------- Startseite ----------
 const FILTER = ['Alle', ...KATEGORIEN, 'Bewertet'];
@@ -62,6 +71,10 @@ function trainingsZeigen() {
   $('w-name').textContent = w.name; $('w-text').textContent = `${Math.round(w.D / 60)} min · ${STUFEN[w.stufe]} · ${w.text}`;
   $('w-quelle').hidden = !w.quelle;
   if (w.quelle) { $('w-quelle').textContent = 'nach ' + w.quelle[0]; $('w-quelle').href = w.quelle[1]; }
+  if (S.W) {                                 // die Fahrt ist nur angehalten
+    $('los').textContent = w === S.W ? 'Weiterfahren' : 'Wechseln';
+    $('w-lauf').textContent = w === S.W ? `Angehalten, noch ${uhr(S.W.D - S.t)}` : `Beginnt von vorn, die ${uhr(S.zeit)} bisher bleiben in der Aufzeichnung`;
+  }
 }
 
 function startZeigen() {
@@ -112,13 +125,6 @@ geraet('b-trainer', trainerVerbinden); geraet('b-gurt', gurtVerbinden);
 meldenEinrichten(() => E.training);
 
 // ---------- Fahrt ----------
-const S = {
-  W: null, t: 0, zeit: 0, zuletzt: 0, uhr: 0, sek: -1, segK: 0, s: null,
-  bias: 1, ziel: 0, v: 0, dist: 0, punkte: [], grenzen: [],
-  still: 0, pauseHand: false, pause: false, phasen: [], phase: null,
-  hoch: 0, alarmBis: -1, alarmSperre: 0, alarm: false,
-  laut: false, halt: false, auf: 0, p: 0, laeuft: false, name: '',
-};
 window.rk = { S, E, werte };                 // zum Nachsehen in der Konsole
 
 // Phasen ohne Video: ab 10 s vor jedem Intervall. Ein starkes Intervall (ab "Video aus ab") bleibt bis zu seinem Ende ohne Video,
@@ -132,20 +138,28 @@ function phasen(W) {
   return liste;
 }
 
-$('los').addEventListener('click', () => {
+// Training einsetzen: zum Start der Fahrt oder wenn unterwegs ein anderes gewählt wird
+function trainingSetzen() {
   S.W = TRAININGS.find(w => w.id === E.training);
+  S.t = 0; S.sek = -1; S.s = S.phase = null; S.hoch = 0; S.alarmBis = -1; S.alarmSperre = 0; S.alarm = false;
+  S.hoehe = Math.max(...S.W.seg.map(s => Math.max(s.a, s.b))) + 8;   // die Kurve nutzt ihre ganze Höhe bis zur stärksten Vorgabe
+  S.von = S.vonZiel = 0; S.bis = S.bisZiel = S.W.D;
+  if (S.punkte.length < 30) S.namen = [];    // gleich zu Beginn umentschieden: das erste zählt nicht
+  S.namen.push(S.W.name);
+}
+const dateiname = () => 'Rollenkino - ' + S.namen.join(' + ').replace(/ *\/ */g, '-');   // aus 30 / 15 wird 30-15
+
+$('los').addEventListener('click', () => {
+  if (S.W) return weiterfahren();
+  trainingSetzen();
   S.phasen = phasen(S.W);
   S.bias = E.intensitaet / 100;
   const d = new Date(), zwei = n => String(n).padStart(2, '0');
   // Der Download heißt wie das Training. Im Ordner fahrten/ kommt der Zeitpunkt dazu, sonst überschriebe dieselbe Fahrt die vom letzten Mal.
-  const name = 'Rollenkino - ' + S.W.name.replace(/ *\/ */g, '-');   // aus 30 / 15 wird 30-15
-  S.export = name + '.fit';
-  S.name = `${name} ${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())} ${zwei(d.getHours())}${zwei(d.getMinutes())}.fit`;
+  S.name = `${dateiname()} ${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())} ${zwei(d.getHours())}${zwei(d.getMinutes())}.fit`;
   if (!werte.trainer) simStarten(() => S.pause ? 0 : S.ziel, E.ftp);
   $('start').hidden = true; $('fahrt').hidden = false;
   if (TOUCH) document.documentElement.requestFullscreen?.().catch(() => {});   // am Handy zählt jeder Pixel; das iPhone kann das nicht
-  S.hoehe = Math.max(...S.W.seg.map(s => Math.max(s.a, s.b))) + 8;   // die Kurve nutzt ihre ganze Höhe bis zur stärksten Vorgabe
-  S.von = S.vonZiel = 0; S.bis = S.bisZiel = S.W.D;
   groessen();
   piep(1, 0.01);                             // weckt den Ton, solange der Klick noch gilt
   musik.laden(E.spotify);
@@ -154,6 +168,26 @@ $('los').addEventListener('click', () => {
   S.zuletzt = performance.now();
   S.uhr = setInterval(takt, 250);
 });
+
+// Unterwegs zurück zur Startseite: die Fahrt hält an, Trainer, Pulsgurt und Aufzeichnung bleiben
+function einstellungen() {
+  S.pauseHand = true; takt();
+  $('fahrt').hidden = true; $('start').hidden = false;
+  document.querySelector('[data-e=intensitaet]').value = Math.round(S.bias * 100);   // so wie gerade gefahren
+  document.body.classList.add('angehalten'); startZeigen();
+  $('einstellungen').scrollIntoView();
+}
+function weiterfahren() {
+  if (E.training !== S.W.id) { trainingSetzen(); S.segK = 0; S.grenzen.push(S.punkte.length); }
+  S.phasen = phasen(S.W);                    // „Video aus ab“ und „Video erst ab“ können sich geändert haben
+  S.bias = document.querySelector('[data-e=intensitaet]').value / 100 || S.bias;
+  if (!E.erg) zielSetzen(null);
+  $('start').hidden = true; $('fahrt').hidden = false;
+  groessen(); zahlenWege();
+  musik.wechseln(E.spotify); videoWechseln(E.quelle);
+  S.pauseHand = false; S.zuletzt = performance.now();
+  anstossen();
+}
 
 // Bildschirm bleibt an. Nach einem Wechsel in eine andere App ist das vergessen, also neu anfordern.
 function wach() { navigator.wakeLock?.request('screen').catch(() => {}); }
@@ -175,10 +209,9 @@ function takt() {
   if (halt !== S.halt) {                     // das Video läuft weiter, bis es verdeckt ist; zurück startet es sofort
     S.halt = halt; clearTimeout(S.auf);
     if (!halt) video.weiter(); else if (S.pause) video.halt(); else S.auf = setTimeout(() => video.halt(), UEBERGANG * 1000);
-    zahlenWege();
-    if (!S.laeuft) { S.laeuft = true; davor = performance.now(); requestAnimationFrame(bild); }
-  }
-  zeichnen();
+    zahlenWege(); anstossen();
+  } else if (halt && S.p === 1) video.halt();   // ein Video, das erst jetzt fertig geladen hat, bleibt auch stehen
+  if (!$('fahrt').hidden) zeichnen();
 }
 
 function fahren(dt) {
@@ -297,8 +330,9 @@ function zahlenWege() {
   });
 }
 
+function anstossen() { if (!S.laeuft) { S.laeuft = true; davor = performance.now(); requestAnimationFrame(bild); } }
 function bild(jetzt) {
-  if (!S.W) return;
+  if (!S.W || $('fahrt').hidden) { S.laeuft = false; return; }
   const dt = Math.min(0.034, Math.max(0, (jetzt - davor) / 1000)); davor = jetzt;   // nach einem Aussetzer weiter statt springen
   const p = S.p; S.p = Math.max(0, Math.min(1, S.p + (S.halt ? dt : -dt) / UEBERGANG));
   const e = weich(S.p), f = p ? Math.min(1, dt * 5) : 1;
@@ -388,7 +422,7 @@ function melden(html, ms) {
   $('meldung').innerHTML = html; $('meldung').classList.add('da');
   clearTimeout(S.meldung); S.meldung = setTimeout(() => $('meldung').classList.remove('da'), ms);
 }
-$('regler').addEventListener('mousedown', e => e.preventDefault());   // kein Fokus, sonst löst die Leertaste den Knopf aus
+for (const id of ['regler', 'knoepfe']) $(id).addEventListener('mousedown', e => e.preventDefault());   // kein Fokus, sonst löst die Leertaste den Knopf aus
 $('regler').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) staerker(+b.dataset.s); });
 
 // ---------- Tasten, am Handy dieselben Dinge als Knöpfe ----------
@@ -399,6 +433,7 @@ const TUN = {
   ArrowRight: () => { if (S.s) S.t = S.s.seg.t0 + S.s.seg.d; },
   n: () => video.naechstes(),
   p: () => { if (werte.sim) werte.hf = E.grenze + 25; },   // nur im Simulator: Puls über die Grenze, zum Ansehen des Hinweises
+  e: einstellungen,
   h: () => { $('leiste').classList.toggle('aus'); zahlenWege(); },
   f: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
   Escape: () => { if (confirm('Fahrt beenden und speichern?')) beenden(); },
@@ -427,7 +462,7 @@ async function beenden() {
   musik.aus(); video.merken(); video.halt();
   if (document.fullscreenElement) document.exitFullscreen();
   $('fahrt').hidden = true; $('ende').hidden = false;
-  $('e-titel').textContent = `${W.name} · ${Math.round(S.bias * 100)} %`;
+  $('e-titel').textContent = `${S.namen.join(' + ')} · ${Math.round(S.bias * 100)} %`;
   if (S.punkte.length < 30) { $('e-zahlen').textContent = 'Zu kurz zum Speichern (unter 30 Sekunden).'; $('e-zeigen').hidden = $('e-laden').hidden = true; return; }
   const k = kennzahlen(S.punkte, E.ftp), zahl = (wert, name) => `<div><b>${wert}</b><span>${name}</span></div>`;
   $('e-zahlen').innerHTML = zahl(uhr(k.sekunden), 'Fahrzeit') + zahl(Math.round(k.watt) + ' W', 'Leistung im Mittel') + zahl(Math.round(k.np) + ' W', 'Normalized Power')
@@ -435,9 +470,9 @@ async function beenden() {
   const pfad = await speichern();
   $('e-datei').textContent = pfad ? 'Gespeichert: ' + pfad : LOKAL ? 'Der Server hat die Datei nicht gespeichert, bitte herunterladen.' : 'Hier wird nichts von selbst gespeichert: bitte die Datei herunterladen.';
   $('e-zeigen').hidden = !pfad;
-  const fit = new File([datei()], S.export, { type: 'application/octet-stream' });
+  const fit = new File([datei()], dateiname() + '.fit', { type: 'application/octet-stream' });
   $('e-laden').href = URL.createObjectURL(fit);
-  $('e-laden').download = S.export;
+  $('e-laden').download = dateiname() + '.fit';
   if (TOUCH && navigator.canShare?.({ files: [fit] })) {   // iPhone: in Dateien sichern oder an eine andere App geben
     $('e-teilen').hidden = false; $('e-teilen').onclick = () => navigator.share({ files: [fit] }).catch(() => {});
   }

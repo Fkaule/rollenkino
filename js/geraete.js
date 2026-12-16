@@ -92,10 +92,11 @@ setInterval(() => { if (!werte.sim && werte.watt !== null && performance.now() -
 // Simulator: tritt die Vorgabe mit etwas Streuung, der Puls folgt träge
 export function simStarten(ziel, ftp) {
   werte.sim = true; werte.hf = 95; werte.watt = 0;
-  setInterval(() => {
+  const lauf = setInterval(() => {
+    if (werte.trainer) { werte.sim = false; if (!werte.gurt) werte.hf = null; return clearInterval(lauf); }   // unterwegs doch noch verbunden
     const z = ziel();
     werte.watt = Math.max(0, Math.round(werte.watt + (z - werte.watt) * 0.5 + (Math.random() - 0.5) * 8));
     werte.kad = 85 + Math.round((Math.random() - 0.5) * 6);
-    werte.hf = Math.round((werte.hf + (95 + 78 * werte.watt / ftp - werte.hf) / 30) * 10) / 10;
+    if (!werte.gurt) werte.hf = Math.round((werte.hf + (95 + 78 * werte.watt / ftp - werte.hf) / 30) * 10) / 10;
   }, 1000);
 }

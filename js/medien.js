@@ -4,7 +4,7 @@
 export const LOKAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 
 // ---------- Video ----------
-let yt = null, selbstAngehalten = false, schluessel = '';
+let yt = null, selbstAngehalten = false, schluessel = null, ziel = null;
 
 function zerlegen(text) {
   const t = text.trim();
@@ -49,7 +49,7 @@ function zustand(e) {
 
 // Lädt den Player. Eine Playlist beginnt beim ersten Video, das noch nicht zu Ende gesehen ist. Ohne gültige Adresse passiert nichts.
 export function videoLaden(text) {
-  const q = zerlegen(text);
+  const q = ziel = zerlegen(text);
   schluessel = q.liste || q.film;
   if (!schluessel) return;
   istListe = !!q.liste;
@@ -57,9 +57,9 @@ export function videoLaden(text) {
     yt = new YT.Player('video', {
       width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, fs: matchMedia('(pointer: coarse)').matches ? 0 : 1 }, ...(q.liste ? {} : { videoId: q.film }),
       events: {
-        onReady: () => { if (q.liste) yt.cuePlaylist({ listType: 'playlist', list: q.liste }); else yt.playVideo(); },
+        onReady: () => { if (ziel === q && q.film && !q.liste) yt.playVideo(); else anspielen(); },
         onStateChange: zustand,
-        onError: () => { if (q.liste) yt.nextVideo(); },   // gesperrte oder gelöschte Videos überspringen
+        onError: () => { if (istListe) yt.nextVideo(); },   // gesperrte oder gelöschte Videos überspringen
       },
     });
   };
@@ -67,6 +67,17 @@ export function videoLaden(text) {
 }
 
 const bereit = () => yt && yt.getPlayerState;
+const anspielen = () => { if (ziel.liste) yt.cuePlaylist({ listType: 'playlist', list: ziel.liste }); else if (ziel.film) yt.loadVideoById(ziel.film); else yt.stopVideo(); };
+
+// Während der Fahrt eine andere Adresse eingetragen
+export function videoWechseln(text) {
+  const q = zerlegen(text);
+  if ((q.liste || q.film) === schluessel) return;
+  if (!yt && !document.querySelector('script[src*="youtube.com/iframe_api"]')) return videoLaden(text);   // bisher lief die Fahrt ohne Video
+  video.merken();
+  ziel = q; schluessel = q.liste || q.film; istListe = !!q.liste; gestartet = selbstAngehalten = false; aktuell = '';
+  if (bereit()) anspielen();                 // sonst übernimmt es onReady
+}
 export const video = {
   // hält nur an, was gerade läuft, und setzt nur fort, was es selbst angehalten hat
   halt() { if (bereit() && [1, 3].includes(yt.getPlayerState())) { yt.pauseVideo(); selbstAngehalten = true; } },
@@ -168,24 +179,34 @@ function spotifyUri(text) {
   return m ? `spotify:${m[1]}:${m[2]}` : null;
 }
 export const spotifyGueltig = text => !!spotifyUri(text);
-let spotify = null, spotifyLief = false, laeuft = '';
+let spotify = null, spotifyLief = false, spotifyJetzt = null, spotifyApi = null, laeuft = '';
+function spotifyLaden(uri) {
+  spotifyJetzt = uri; spotify = null; spotifyLief = false;
+  const feld = document.getElementById('spotify'); feld.textContent = '';
+  if (!uri) return;
+  const bauen = api => {
+    spotifyApi = api;                        // Spotify ersetzt das innere Feld durch seinen Player
+    api.createController(feld.appendChild(document.createElement('div')), { uri, width: '100%', height: 80 }, c => c.addListener('ready', () => { if (spotifyJetzt === uri) spotify = c; }));
+  };
+  if (spotifyApi) return bauen(spotifyApi);
+  window.onSpotifyIframeApiReady = bauen;
+  document.head.append(Object.assign(document.createElement('script'), { src: 'https://open.spotify.com/embed/iframe-api/v1' }));
+}
 
 export const musik = {
   // Reihenfolge: Spotify, wenn eine Adresse eingetragen ist und der Player lädt, sonst der Ordner musik/, sonst der Takt
   async laden(spotifyText) {
-    const uri = spotifyUri(spotifyText || '');
-    if (uri) {
-      const platz = document.getElementById('spotify').appendChild(document.createElement('div'));   // Spotify ersetzt dieses Feld durch seinen Player
-      window.onSpotifyIframeApiReady = api => api.createController(platz, { uri, width: '100%', height: 80 },
-        c => c.addListener('ready', () => { spotify = c; }));
-      document.head.append(Object.assign(document.createElement('script'), { src: 'https://open.spotify.com/embed/iframe-api/v1' }));
-    }
+    spotifyLaden(spotifyUri(spotifyText || ''));
     if (!LOKAL) return;
     try { titel = (await (await fetch('/api/musik')).json()).sort(() => Math.random() - 0.5); } catch { titel = []; }
     if (!titel.length) return;
     setzen();
     klang().createMediaElementSource(audio).connect(analysator());
     audio.addEventListener('ended', () => { nr++; setzen(); audio.play(); });
+  },
+  wechseln(spotifyText) {
+    const uri = spotifyUri(spotifyText || '');
+    if (uri !== spotifyJetzt) spotifyLaden(uri);
   },
   an() {
     if (laeuft) return;

@@ -31,7 +31,9 @@ Einstellungen und die Liste der gesehenen Videos bleiben im Browser, getrennt je
 - Am Ende Sterne für das Training vergeben; die Karten zeigen den Schnitt, der Filter „Bewertet“ die besten zuerst (bleibt im Browser).
 - Aufzeichnung als FIT-Datei in `fahrten/`, jede Minute zwischengespeichert, eine Runde je Abschnitt. Der Download heißt `Rollenkino - Name des Trainings.fit`, in `fahrten/` kommen Datum und Uhrzeit dazu.
 
-## Tasten während der Fahrt
+## Knöpfe und Tasten während der Fahrt
+
+Unten links in der Leiste: **Pause** und **Ändern**. „Ändern“ (Taste E) hält die Fahrt an und führt zurück zur Startseite. Dort lassen sich Pulsgrenze, FTP, Video, Musik oder das Training ändern, auch Trainer und Pulsgurt neu verbinden. „Weiterfahren“ macht an derselben Stelle weiter. Ein anderes Training beginnt von vorn, die Aufzeichnung bleibt eine einzige Fahrt.
 
 Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 % (auch über die Knöpfe in der Leiste), Pfeil rechts Abschnitt überspringen, N Video als gesehen abhaken und weiter, H Leiste aus und ein, F Vollbild, Esc beenden. Im Simulator setzt P den Puls über die Grenze, um den Hinweis anzusehen.
 

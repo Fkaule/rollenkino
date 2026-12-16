@@ -66,12 +66,12 @@
   <div id="laengen" class="filter"></div>
   <div id="trainings"></div>
 
-  <p class="hinweis tasten"><span><kbd>Leertaste</kbd>Pause</span><span><kbd>↑</kbd><kbd>↓</kbd>Intensität</span><span><kbd>→</kbd>Abschnitt überspringen</span><span><kbd>N</kbd>Video gesehen, weiter</span><span><kbd>H</kbd>Leiste aus und ein</span><span><kbd>F</kbd>Vollbild</span><span><kbd>Esc</kbd>beenden</span><span><kbd>P</kbd>Puls zu hoch (nur Simulator)</span></p>
+  <p class="hinweis tasten"><span><kbd>Leertaste</kbd>Pause</span><span><kbd>↑</kbd><kbd>↓</kbd>Intensität</span><span><kbd>→</kbd>Abschnitt überspringen</span><span><kbd>N</kbd>Video gesehen, weiter</span><span><kbd>E</kbd>Einstellungen und Training ändern</span><span><kbd>H</kbd>Leiste aus und ein</span><span><kbd>F</kbd>Vollbild</span><span><kbd>Esc</kbd>beenden</span><span><kbd>P</kbd>Puls zu hoch (nur Simulator)</span></p>
 
   <div id="wahl">
     <div>
       <svg id="w-kurve" preserveAspectRatio="none"></svg>
-      <p><b id="w-name"></b><span><span id="w-text"></span> <a id="w-quelle" target="_blank" rel="noopener" title="Woher der Aufbau stammt"></a></span></p>
+      <p><b id="w-name"></b><span><span id="w-text"></span> <a id="w-quelle" target="_blank" rel="noopener" title="Woher der Aufbau stammt"></a></span><span id="w-lauf"></span></p>
       <button id="los" class="haupt">Start</button>
     </div>
   </div>
@@ -116,9 +116,10 @@
         <span id="z-gesamt"></span>
       </span>
       <span id="knoepfe">
-        <button data-t=" " aria-label="Pause"><svg viewBox="0 0 24 24"><path class="halten" d="M8 5v14M16 5v14"/><path class="weiter" d="M8 5l11 7-11 7Z"/></svg><small id="k-pause">Pause</small></button>
-        <button data-t="ArrowRight" aria-label="Abschnitt überspringen"><svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7ZM19 5v14"/></svg><small>Überspringen</small></button>
-        <button data-t="n" aria-label="Nächstes Video"><svg viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="3"/><path d="M8 9l4 3-4 3ZM15.500 9v6"/></svg><small>Video weiter</small></button>
+        <button data-t=" " title="Pause, Leertaste" aria-label="Pause"><svg viewBox="0 0 24 24"><path class="halten" d="M8 5v14M16 5v14"/><path class="weiter" d="M8 5l11 7-11 7Z"/></svg><small id="k-pause">Pause</small></button>
+        <button data-t="ArrowRight" aria-label="Abschnitt überspringen"><svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7ZM19 5v14"/></svg><small>Abschnitt</small></button>
+        <button data-t="n" aria-label="Nächstes Video"><svg viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="3"/><path d="M8 9l4 3-4 3ZM15.500 9v6"/></svg><small>Video</small></button>
+        <button data-t="e" title="Einstellungen und Training ändern, Taste E" aria-label="Einstellungen und Training ändern"><svg viewBox="0 0 24 24"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg><small>Ändern</small></button>
         <button data-t="h" aria-label="Leiste ausblenden, nur Video"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
         <button data-t="Escape" aria-label="Beenden"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><small>Beenden</small></button>
       </span>
