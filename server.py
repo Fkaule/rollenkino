@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse
 ORT = Path(__file__).resolve().parent
 PORT = 8925
 MUSIK = {".mp3", ".m4a", ".aac", ".ogg", ".wav", ".flac"}
-NAME = re.compile(r"^[\w.-]+\.fit$")
+NAME = re.compile(r"^\w[\w ,.()+-]*\.fit$")
 EIGENE = {None, f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
 
 

@@ -8,6 +8,7 @@ const $ = id => document.getElementById(id);
 const uhr = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const NAMEN = { w: 'Einfahren', p: 'Erholung', c: 'Ausfahren' };
 const VORLAUF = 10, NACHLAUF = 20;           // Video aus: Sekunden vor dem Start eines Intervalls und, bei leichten Intervallen, danach
+const TOUCH = matchMedia('(pointer: coarse)').matches;   // Handy und Tablet: Knöpfe statt Tasten
 const PULS_ZEIT = 10, PULS_DAUER = 20, PULS_RUHE = 120;   // Puls so lange zu hoch, so lange Hinweis, so lange Ruhe danach
 
 // ---------- Einstellungen (bleiben im Browser) ----------
@@ -94,7 +95,10 @@ startZeigen();
 
 $('g-hinweis').textContent = 'Ohne Trainer startet ein Simulator zum Ausprobieren.';
 if (!navigator.bluetooth) {                  // z. B. DuckDuckGo, Safari, Firefox und alle Browser auf iPhone und iPad
-  $('g-hinweis').innerHTML = '<b>Dieser Browser kann Trainer und Pulsgurt nicht verbinden.</b> Öffne die Seite am Rechner in Chrome oder Edge. Hier geht nur der Simulator.';
+  $('g-hinweis').innerHTML = '<b>Dieser Browser kann Trainer und Pulsgurt nicht verbinden.</b> '
+    + (/iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && TOUCH)   // das iPad gibt sich als Mac aus
+      ? 'Auf iPhone und iPad geht das nur in einem Browser mit Bluetooth, zum Beispiel <a href="https://apps.apple.com/de/app/id1492822055" target="_blank" rel="noopener">Bluefy</a>. Sonst nimm Chrome am Rechner oder auf einem Android-Handy.'
+      : 'Öffne die Seite in Chrome oder Edge, am Rechner oder auf einem Android-Handy.') + ' Hier geht nur der Simulator.';
   $('g-hinweis').classList.add('wichtig');
   $('b-trainer').disabled = $('b-gurt').disabled = true;
 }
@@ -133,19 +137,27 @@ $('los').addEventListener('click', () => {
   S.phasen = phasen(S.W);
   S.bias = E.intensitaet / 100;
   const d = new Date(), zwei = n => String(n).padStart(2, '0');
-  S.name = `rollenkino_${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}_${zwei(d.getHours())}${zwei(d.getMinutes())}_${S.W.id}.fit`;
+  // Der Download heißt wie das Training. Im Ordner fahrten/ kommt der Zeitpunkt dazu, sonst überschriebe dieselbe Fahrt die vom letzten Mal.
+  const name = 'Rollenkino - ' + S.W.name.replace(/ *\/ */g, '-');   // aus 30 / 15 wird 30-15
+  S.export = name + '.fit';
+  S.name = `${name} ${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())} ${zwei(d.getHours())}${zwei(d.getMinutes())}.fit`;
   if (!werte.trainer) simStarten(() => S.pause ? 0 : S.ziel, E.ftp);
   $('start').hidden = true; $('fahrt').hidden = false;
+  if (TOUCH) document.documentElement.requestFullscreen?.().catch(() => {});   // am Handy zählt jeder Pixel; das iPhone kann das nicht
   S.hoehe = Math.max(...S.W.seg.map(s => Math.max(s.a, s.b))) + 8;   // die Kurve nutzt ihre ganze Höhe bis zur stärksten Vorgabe
   S.von = S.vonZiel = 0; S.bis = S.bisZiel = S.W.D;
   groessen();
   piep(1, 0.01);                             // weckt den Ton, solange der Klick noch gilt
   musik.laden(E.spotify);
   videoLaden(E.quelle);                      // die Fahrt wartet nicht auf das Video
-  navigator.wakeLock?.request('screen').catch(() => {});   // Bildschirm bleibt an
+  wach();
   S.zuletzt = performance.now();
   S.uhr = setInterval(takt, 250);
 });
+
+// Bildschirm bleibt an. Nach einem Wechsel in eine andere App ist das vergessen, also neu anfordern.
+function wach() { navigator.wakeLock?.request('screen').catch(() => {}); }
+document.addEventListener('visibilitychange', () => { if (S.W && !document.hidden) wach(); });
 
 function takt() {
   const jetzt = performance.now(), dt = Math.min(5, (jetzt - S.zuletzt) / 1000);
@@ -200,6 +212,9 @@ function fahren(dt) {
     }
   }
 
+  // Manche Handys starten das Video erst nach einem Tipp darauf, danach läuft es von selbst
+  if (TOUCH && !S.tipp && !S.halt && S.zeit > 6 && video.wartet()) { S.tipp = true; melden('Tippe einmal auf das Video', 8000); }
+
   S.phase = S.phasen.find(f => S.t >= f.t && S.t < f.ende) || null;
 
   // Puls zu hoch
@@ -223,6 +238,7 @@ function zeichnen() {
   $('z-kad').textContent = werte.kad ?? '·';
   $('z-watt').classList.toggle('warn', s.seg.art === 'i' && werte.watt !== null && Math.abs(werte.watt - S.ziel) > 0.15 * S.ziel);
   $('z-status').textContent = werte.sim ? 'Simulator' : !werte.trainer ? 'Trainer getrennt' : '';
+  $('knoepfe').classList.toggle('pause', S.pauseHand); $('k-pause').textContent = S.pauseHand ? 'Weiter' : 'Pause';
   $('z-gesamt').textContent = 'noch ' + uhr(W.D - S.t);
   if (!S.laeuft) kurve(0);
 
@@ -233,7 +249,7 @@ function zeichnen() {
   let kopf, gross, unten, ton, anteil; S.vonZiel = 0; S.bisZiel = W.D;
   if (S.pause) {
     kopf = 'Pause'; gross = uhr(W.D - S.t); ton = '#8a98b3'; anteil = S.t / W.D;
-    unten = S.pauseHand ? 'weiter mit der Leertaste' : werte.trainer ? 'lostreten, dann geht es weiter' : 'Trainer nicht verbunden';
+    unten = S.pauseHand ? TOUCH ? 'weiter mit dem Knopf' : 'weiter mit der Leertaste' : werte.trainer ? 'lostreten, dann geht es weiter' : 'Trainer nicht verbunden';
   } else if (!f) {
     kopf = 'Puls zu hoch'; gross = Math.round(werte.hf); unten = `Grenze ${E.grenze}, ruhig weitertreten`; ton = '#ff4747'; anteil = (S.alarmBis - S.t) / PULS_DAUER;
   } else {
@@ -365,30 +381,34 @@ function wellen(jetzt, dt) {
 function staerker(schritt) {                 // in Prozentpunkten, wirkt auf alle Vorgaben ab jetzt
   S.bias = Math.max(50, Math.min(150, Math.round(S.bias * 100) + schritt)) / 100;
   S.ziel = Math.round(E.ftp * segBei(S.W, S.t).pct / 100 * S.bias);
-  $('meldung').innerHTML = `Intensität <b>${Math.round(S.bias * 100)} %</b> <span id="m-ziel"></span>`;
+  melden(`Intensität <b>${Math.round(S.bias * 100)} %</b> <span id="m-ziel"></span>`, 1800);
   zeichnen();
-  $('meldung').classList.add('da');
-  clearTimeout(S.meldung); S.meldung = setTimeout(() => $('meldung').classList.remove('da'), 1800);
+}
+function melden(html, ms) {
+  $('meldung').innerHTML = html; $('meldung').classList.add('da');
+  clearTimeout(S.meldung); S.meldung = setTimeout(() => $('meldung').classList.remove('da'), ms);
 }
 $('regler').addEventListener('mousedown', e => e.preventDefault());   // kein Fokus, sonst löst die Leertaste den Knopf aus
 $('regler').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) staerker(+b.dataset.s); });
 
-// ---------- Tasten ----------
+// ---------- Tasten, am Handy dieselben Dinge als Knöpfe ----------
+const TUN = {
+  ' ': () => { S.pauseHand = !S.pauseHand; },
+  ArrowUp: () => staerker(5),
+  ArrowDown: () => staerker(-5),
+  ArrowRight: () => { if (S.s) S.t = S.s.seg.t0 + S.s.seg.d; },
+  n: () => video.naechstes(),
+  p: () => { if (werte.sim) werte.hf = E.grenze + 25; },   // nur im Simulator: Puls über die Grenze, zum Ansehen des Hinweises
+  h: () => { $('leiste').classList.toggle('aus'); zahlenWege(); },
+  f: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
+  Escape: () => { if (confirm('Fahrt beenden und speichern?')) beenden(); },
+};
 addEventListener('keydown', e => {
   if (!S.W || $('fahrt').hidden) return;
-  const tun = {
-    ' ': () => { S.pauseHand = !S.pauseHand; },
-    ArrowUp: () => staerker(5),
-    ArrowDown: () => staerker(-5),
-    ArrowRight: () => { if (S.s) S.t = S.s.seg.t0 + S.s.seg.d; },
-    n: () => video.naechstes(),
-    p: () => { if (werte.sim) werte.hf = E.grenze + 25; },   // nur im Simulator: Puls über die Grenze, zum Ansehen des Hinweises
-    h: () => { $('leiste').classList.toggle('aus'); zahlenWege(); },
-    f: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
-    Escape: () => { if (confirm('Fahrt beenden und speichern?')) beenden(); },
-  }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  const tun = TUN[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (tun) { e.preventDefault(); tun(); }
 });
+$('knoepfe').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) TUN[b.dataset.t](); });
 // Nach einem Klick ins Video landen die Tasten bei YouTube: den Fokus zurückholen
 addEventListener('blur', () => setTimeout(() => { if (S.W && document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 1500));
 
@@ -396,7 +416,7 @@ addEventListener('blur', () => setTimeout(() => { if (S.W && document.activeElem
 const datei = () => fitDatei(S.punkte, S.grenzen, E.ftp);
 async function speichern() {
   if (!LOKAL || S.punkte.length < 30) return null;   // ohne eigenen Server geht die Fahrt nirgendwohin, nur in den Download am Ende
-  try { return (await (await fetch('/api/fahrt?name=' + S.name, { method: 'POST', body: datei() })).json()).pfad; } catch { return null; }
+  try { return (await (await fetch('/api/fahrt?name=' + encodeURIComponent(S.name), { method: 'POST', body: datei() })).json()).pfad; } catch { return null; }
 }
 
 async function beenden() {
@@ -414,8 +434,12 @@ async function beenden() {
   const pfad = await speichern();
   $('e-datei').textContent = pfad ? 'Gespeichert: ' + pfad : LOKAL ? 'Der Server hat die Datei nicht gespeichert, bitte herunterladen.' : 'Hier wird nichts von selbst gespeichert: bitte die Datei herunterladen.';
   $('e-zeigen').hidden = !pfad;
-  $('e-laden').href = URL.createObjectURL(new Blob([datei()], { type: 'application/octet-stream' }));
-  $('e-laden').download = S.name;
+  const fit = new File([datei()], S.export, { type: 'application/octet-stream' });
+  $('e-laden').href = URL.createObjectURL(fit);
+  $('e-laden').download = S.export;
+  if (TOUCH && navigator.canShare?.({ files: [fit] })) {   // iPhone: in Dateien sichern oder an eine andere App geben
+    $('e-teilen').hidden = false; $('e-teilen').onclick = () => navigator.share({ files: [fit] }).catch(() => {});
+  }
 }
 // Sterne: ein Klick bewertet diese Fahrt, ein weiterer ändert die Bewertung
 $('e-sterne').addEventListener('click', e => {
@@ -426,5 +450,5 @@ $('e-sterne').addEventListener('click', e => {
   localStorage.setItem('rk-bewertungen', JSON.stringify(bewertungen));
   for (const x of $('e-sterne').children) x.classList.toggle('an', +x.dataset.n <= +b.dataset.n);
 });
-$('e-zeigen').addEventListener('click', () => fetch('/api/zeigen?name=' + S.name, { method: 'POST' }));
+$('e-zeigen').addEventListener('click', () => fetch('/api/zeigen?name=' + encodeURIComponent(S.name), { method: 'POST' }));
 $('e-neu').addEventListener('click', () => location.reload());

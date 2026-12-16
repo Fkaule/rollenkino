@@ -71,6 +71,8 @@ export const video = {
   // hält nur an, was gerade läuft, und setzt nur fort, was es selbst angehalten hat
   halt() { if (bereit() && [1, 3].includes(yt.getPlayerState())) { yt.pauseVideo(); selbstAngehalten = true; } },
   weiter() { if (bereit() && selbstAngehalten) yt.playVideo(); selbstAngehalten = false; },
+  // geladen, aber noch nie gelaufen: der Browser verlangt einen Tipp auf das Video
+  wartet: () => !!bereit() && !aktuell && ![1, 3].includes(yt.getPlayerState()),
   // hakt das laufende Video als gesehen ab und geht zum nächsten offenen
   naechstes() {
     if (!bereit()) return;
@@ -91,7 +93,7 @@ export const video = {
 
 // ---------- Töne ----------
 let ctx = null;
-const klang = () => ctx || (ctx = new AudioContext());
+const klang = () => { ctx ||= new AudioContext(); if (ctx.state !== 'running') ctx.resume(); return ctx; };   // nach einem Anruf oder App-Wechsel steht er sonst
 
 export function piep(hz, dauer) {
   const c = klang(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
@@ -173,7 +175,8 @@ export const musik = {
   async laden(spotifyText) {
     const uri = spotifyUri(spotifyText || '');
     if (uri) {
-      window.onSpotifyIframeApiReady = api => api.createController(document.getElementById('spotify'), { uri, width: '100%', height: 80 },
+      const platz = document.getElementById('spotify').appendChild(document.createElement('div'));   // Spotify ersetzt dieses Feld durch seinen Player
+      window.onSpotifyIframeApiReady = api => api.createController(platz, { uri, width: '100%', height: 80 },
         c => c.addListener('ready', () => { spotify = c; }));
       document.head.append(Object.assign(document.createElement('script'), { src: 'https://open.spotify.com/embed/iframe-api/v1' }));
     }

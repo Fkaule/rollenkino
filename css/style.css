@@ -186,6 +186,16 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #m-stand:empty { display: none; }
 #m-danke p { margin: 0 0 22px; color: var(--leise); }
 
+/* Knöpfe statt Tasten, nur auf Geräten mit Fingerbedienung */
+#knoepfe { display: none; }
+#knoepfe button { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--text); border-radius: 14px; padding: 8px 4px 6px; }
+#knoepfe svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#knoepfe small { font-size: 12px; line-height: 1.2; color: var(--leise); }
+#knoepfe .weiter, #knoepfe.pause .halten { display: none; }
+#knoepfe.pause .weiter { display: inline; }
+#knoepfe.pause button:first-child { background: var(--verlauf); color: #1d0b09; }
+#knoepfe.pause button:first-child small { color: inherit; }
+
 /* schmales Fenster: die Leiste etwas kleiner, damit nichts abgeschnitten wird */
 @media (max-width: 1250px) {
   #zahlen { font-size: 17px; gap: 0 14px; padding: 6px 14px 8px; }
@@ -206,4 +216,147 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 @media (max-width: 720px) {
   #quellen, #geraete, #einstellungen, #m-wer { grid-template-columns: 1fr; }
   #w-kurve { display: none; }
+  #start { padding: 20px max(16px, env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  #start header { margin-bottom: 22px; gap: 14px; }
+  #start h1 { font-size: 28px; gap: 12px; }
+  #start h1 img { height: 42px; }
+  #geraete { gap: 10px; }
+  .geraet { padding: 16px 18px; gap: 14px; border-radius: 16px; }
+  .geraet svg { width: 34px; height: 34px; }
+  .geraet b, #quellen b, .block h2 { font-size: 19px; }
+  .geraet em { padding: 10px 18px; }
+  #g-hinweis { margin-bottom: 26px; }
+  #quellen .kopf { gap: 14px; align-items: flex-start; }
+  #quellen .kopf img { width: 38px; height: 38px; }
+  #einstellungen { gap: 10px; margin: 28px 0 32px; }
+  .block { padding: 18px 18px 6px; border-radius: 16px; }
+  .block input[type=number] { width: 80px; }
+  .block i { width: 58px; }
+  .block input[type=checkbox] { margin-right: 70px; }
+  #trainings { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .training { padding: 13px; }
+  #wahl > div { gap: 14px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  #wahl b { font-size: 16px; }
+  #wahl span { font-size: 13px; line-height: 1.35; }
+  #w-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #los { padding: 13px 28px; }
+  #melden { padding: 22px 18px; }
+  #ende { padding: 24px 16px; }
+  #ende h1 { font-size: 32px; }
+  #e-zahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  #e-bewertung { flex-direction: column; align-items: flex-start; gap: 6px; }
+  #e-sterne button { font-size: 42px; }
+  #ende .reihe { flex-direction: column; }
+  #ende .reihe > * { text-align: center; padding: 13px 18px; }
+}
+
+/* Fingerbedienung: größere Ziele, keine Tastenhinweise, kein Neuladen durch Ziehen während der Fahrt */
+html:has(#fahrt:not([hidden])) { overflow: hidden; overscroll-behavior: none; }
+button { touch-action: manipulation; }
+@media (pointer: coarse) {
+  .tasten { display: none; }
+  .filter { gap: 0 22px; }
+  .chip, .chip:hover { padding: 11px 0 9px; }
+  #fahrt { user-select: none; -webkit-user-select: none; }
+  #fahrt { height: 100dvh; }
+  #knoepfe { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+}
+
+/* Handy und Tablet hochkant: die Leiste wird ein Bedienfeld, in der Intervall-Ansicht stehen Watt und Puls unter dem Ring */
+@media (max-width: 900px) and (orientation: portrait) {
+  #profil { height: 44px; }
+  #zahlen { grid-template-columns: 1fr auto; gap: 12px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); }
+  #zahlen .links b { font-size: 28px; }
+  #z-status { font-size: 14px; }
+  #zahlen .rechts { display: contents; }
+  #z-gesamt { grid-area: 1 / 2; font-size: 18px; }
+  #zahlen .mitte, #regler { grid-column: 1 / -1; }
+  #knoepfe { margin: 0; }
+  #knoepfe small { font-size: 11px; }
+  #zahlen .mitte { justify-content: space-between; gap: 8px; }
+  #zahlen .mitte b { font-size: min(38px, 9.2vw); }
+  #zahlen .mitte i { font-size: 14px; margin-left: 3px; }
+  #z-ziel { font-size: 16px; color: var(--leise); }
+  #regler { justify-content: space-between; background: var(--flaeche); border-radius: 99px; padding: 4px; }
+  #regler button { width: 84px; height: 46px; font-size: 22px; background: var(--linie); }
+  #regler > span { flex-direction: row; align-items: baseline; gap: 10px; }
+  #regler small { font-size: 16px; }
+  #regler b { font-size: 24px; }
+  #kurve { height: 24vh; }
+  #schau { inset: 0 0 calc(24vh - 44px); gap: 2vh; }
+  #schau:has(iframe) { padding-top: 98px; }
+  #schau:has(iframe) #s-ring { width: 19vh; }
+  #schau:has(iframe) #s-gross { font-size: 5.4vh; }
+  #schau:has(iframe) #s-unten { font-size: 12px; }
+  #schau iframe { width: calc(100vw - 24px); }
+  #spotify { top: 12px; right: 12px; }
+  #s-kopf { font-size: 22px; }
+  #s-mitte { display: grid; grid-template-columns: 1fr 1fr; gap: 2vh 0; }
+  #s-ring { order: -1; grid-column: 1 / -1; justify-self: center; width: min(26vh, 60vw); }
+  .wert { width: 44vw; }
+  .wert b { font-size: min(7vh, 15vw); }
+  .wert span, .wert small { font-size: 16px; }
+  #s-gross { font-size: min(7vh, 15vw); }
+  #s-unten { font-size: 15px; }
+  #meldung { font-size: 18px; padding: 10px 22px; width: max-content; max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
+  #meldung b { font-size: 26px; margin: 0 8px 0 6px; }
+}
+
+/* niedrig und hochkant, zum Beispiel iPhone mit Adresszeile */
+@media (max-height: 740px) and (max-width: 900px) and (orientation: portrait) {
+  #profil { height: 34px; }
+  #zahlen { gap: 8px; padding-top: 6px; }
+  #regler button { height: 42px; }
+  #kurve { height: 15vh; }
+  #schau { inset: 0 0 calc(15vh - 34px); gap: 1.5vh; }
+  #s-kopf { font-size: 18px; }
+  #s-mitte { gap: 1vh 0; }
+  #s-ring { width: 24vh; }
+  #schau:has(iframe) #s-ring { width: 17vh; }
+  .wert span, .wert small { font-size: 14px; margin-top: 0; }
+  #s-gross { font-size: 6.4vh; }
+  #s-unten { font-size: 12.5px; }
+}
+
+/* Handy quer: alles in einer flachen Zeile, das Video bekommt die Höhe */
+@media (max-height: 500px) and (orientation: landscape) {
+  #profil { height: 26px; }
+  #zahlen { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 4px max(12px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom) / 2) max(12px, env(safe-area-inset-left)); }
+  #zahlen .links { flex-direction: column; gap: 0; line-height: 1.15; }
+  #zahlen .links b { font-size: 22px; }
+  #z-status:empty, #zahlen .rechts #z-gesamt { display: none; }
+  #z-status { font-size: 11px; }
+  #zahlen .mitte { gap: 16px; align-items: center; }
+  #zahlen .mitte b { font-size: 28px; }
+  #zahlen .mitte i { font-size: 12px; margin-left: 3px; }
+  #z-ziel { font-size: 15px; }
+  #regler button { width: 44px; height: 40px; }
+  #regler > span { min-width: 54px; }
+  #regler small { font-size: 11px; }
+  #regler b { font-size: 17px; }
+  #knoepfe { gap: 4px; margin: 0; }
+  #knoepfe button { width: 44px; height: 40px; padding: 9px; }
+  #knoepfe small { display: none; }
+  #kurve { height: 24vh; }
+  #schau { inset: 0 0 calc(24vh - 26px); gap: 1.5vh; }
+  #s-kopf { font-size: 16px; }
+  #s-ring { width: 42vh; }
+  .wert b { font-size: 15vh; }
+  .wert span, .wert small { font-size: 13px; }
+  #s-gross { font-size: 11.5vh; }
+  #s-unten { font-size: 11.5px; }
+  #spotify { top: 8px; right: max(8px, env(safe-area-inset-right)); transform: scale(.6); transform-origin: top right; }
+  #meldung { font-size: 16px; padding: 8px 20px; bottom: 12px; }
+  #meldung b { font-size: 22px; }
+  #start { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); padding-top: 20px; }
+  #wahl > div { padding: 8px max(20px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+}
+@media (max-height: 500px) and (max-width: 740px) and (orientation: landscape) {
+  #zahlen { gap: 8px; }
+  #zahlen .mitte { gap: 9px; }
+  #zahlen .mitte b { font-size: 23px; }
+  #z-ziel { font-size: 13px; }
+  #regler { gap: 2px; }
+  #regler button { width: 38px; }
+  #knoepfe button { width: 37px; padding: 9px 7px; }
 }

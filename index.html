@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rollenkino</title>
 <meta name="description" content="Intervalle fahren, Video schauen: Training auf dem Smart-Trainer mit YouTube.">
 <meta name="theme-color" content="#0b1120">
@@ -114,6 +114,12 @@
         </span>
         <span id="z-gesamt"></span>
       </span>
+      <span id="knoepfe">
+        <button data-t=" " aria-label="Pause"><svg viewBox="0 0 24 24"><path class="halten" d="M8 5v14M16 5v14"/><path class="weiter" d="M8 5l11 7-11 7Z"/></svg><small id="k-pause">Pause</small></button>
+        <button data-t="ArrowRight" aria-label="Abschnitt überspringen"><svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7ZM19 5v14"/></svg><small>Überspringen</small></button>
+        <button data-t="n" aria-label="Nächstes Video"><svg viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="3"/><path d="M8 9l4 3-4 3ZM15.500 9v6"/></svg><small>Video weiter</small></button>
+        <button data-t="Escape" aria-label="Beenden"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><small>Beenden</small></button>
+      </span>
     </div>
   </div>
 </div>
@@ -128,6 +134,7 @@
     <div id="e-bewertung"><span>Wie hat dir das Training gefallen?</span><span id="e-sterne"><button data-n="1">★</button><button data-n="2">★</button><button data-n="3">★</button><button data-n="4">★</button><button data-n="5">★</button></span></div>
     <div class="reihe">
       <button id="e-zeigen">Datei im Finder zeigen</button>
+      <button id="e-teilen" hidden>Datei teilen oder sichern</button>
       <a class="knopf" id="e-laden">Datei herunterladen</a>
       <a class="knopf" href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava-Upload öffnen</a>
       <button class="b-melden">Fehler oder Wunsch melden</button>

@@ -6,12 +6,14 @@ Intervalltraining auf dem Smart-Trainer, bei dem das YouTube-Video die Hauptsach
 
 ## Starten
 
-Zwei Wege, Bluetooth geht jeweils nur in Chrome oder Edge, nicht in Safari, Firefox oder DuckDuckGo (die Startseite sagt es dann):
+Zwei Wege, Bluetooth geht jeweils nur in Chrome oder Edge (Rechner oder Android), nicht in Safari, Firefox oder DuckDuckGo (die Startseite sagt es dann):
 
 - **Online:** https://fkaule.github.io/rollenkino/ öffnen. Die Fahrt wird dort nicht von selbst gespeichert, am Ende die FIT-Datei herunterladen. Musik ist der eingebaute Takt.
 - **Lokal:** Repo laden, Doppelklick auf `start.command` (oder `python3 server.py` und http://localhost:8925/ öffnen). Dann gibt es zusätzlich den Musikordner und das Speichern der Fahrten in `fahrten/`.
 
 Einstellungen und die Liste der gesehenen Videos bleiben im Browser, getrennt je Adresse.
+
+**Am Handy:** hochkant und quer, mit Knöpfen statt Tasten. Auf Android in Chrome mit Trainer und Pulsgurt. Auf iPhone und iPad kann kein üblicher Browser Bluetooth, dort braucht es einen eigenen wie [Bluefy](https://apps.apple.com/de/app/id1492822055) (nicht ausprobiert). Startet das Video nicht von selbst, einmal darauf tippen. Während der Fahrt in der Seite bleiben: im Hintergrund hält das Handy sie an.
 
 1. Adresse einer YouTube-Playlist einfügen. Gesehene Videos werden übersprungen, angefangene laufen an ihrer Stelle weiter (gemerkt im Browser, nicht im YouTube-Konto).
 2. Training wählen: 58 Stück, 30 min bis 2 h, fünf Stufen, filterbar nach Art (Grundlage, Tempo, Sweet Spot, Schwelle, VO2max, Sprint, Gemischt) und Länge.
@@ -27,7 +29,7 @@ Einstellungen und die Liste der gesehenen Videos bleiben im Browser, getrennt je
 - Puls 10 s über der Grenze: das Video geht für 20 s aus, Hinweis und Musik, danach 2 min Ruhe vor dem nächsten Hinweis. Die Vorgabe bleibt, wie sie ist.
 - Musik: eine Spotify-Playlist (Adresse auf der Startseite; ganze Lieder nur, wenn man im selben Browser bei Spotify angemeldet ist, sonst kurze Ausschnitte), sonst Dateien im Ordner `musik/` (mp3, m4a, ogg, wav, flac), sonst ein einfacher Takt aus dem Rechner.
 - Am Ende Sterne für das Training vergeben; die Karten zeigen den Schnitt, der Filter „Bewertet“ die besten zuerst (bleibt im Browser).
-- Aufzeichnung als FIT-Datei in `fahrten/`, jede Minute zwischengespeichert, eine Runde je Abschnitt.
+- Aufzeichnung als FIT-Datei in `fahrten/`, jede Minute zwischengespeichert, eine Runde je Abschnitt. Der Download heißt `Rollenkino - Name des Trainings.fit`, in `fahrten/` kommen Datum und Uhrzeit dazu.
 
 ## Tasten während der Fahrt
 
