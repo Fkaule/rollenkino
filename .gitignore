@@ -5,3 +5,4 @@ musik/*
 .DS_Store
 __pycache__/
 meldungen/daten/
+konto/geheim.env

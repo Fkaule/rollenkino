@@ -64,6 +64,20 @@ function zustand(e) {
   }
 }
 
+// Bricht der Player mittendrin ab (Fehler 5), dasselbe Video an der Stelle neu laden, höchstens dreimal je Video. Gesperrte oder gelöschte überspringen.
+let neuGeladen = { id: '', mal: 0 };
+function fehler(e) {
+  const id = kennung();
+  if (e.data === 5 && id && id === aktuell) {
+    if (neuGeladen.id !== id) neuGeladen = { id, mal: 0 };
+    if (neuGeladen.mal++ < 3) {
+      video.merken(); aktuell = '';          // beim Anlaufen springt zustand() an die gemerkte Stelle
+      return istListe ? yt.playVideoAt(yt.getPlaylistIndex()) : yt.loadVideoById(id);
+    }
+  }
+  if (istListe) yt.nextVideo();
+}
+
 // Lädt den Player. Ohne gültige Adresse passiert nichts.
 export function videoLaden(text) {
   const q = ziel = zerlegen(text);
@@ -76,7 +90,7 @@ export function videoLaden(text) {
       events: {
         onReady: () => { if (ziel === q && q.film && !q.liste) yt.playVideo(); else anspielen(); },
         onStateChange: zustand,
-        onError: () => { if (istListe) yt.nextVideo(); },   // gesperrte oder gelöschte Videos überspringen
+        onError: fehler,
       },
     });
   };
