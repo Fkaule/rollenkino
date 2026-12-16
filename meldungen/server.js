@@ -32,7 +32,7 @@ createServer((req, res) => {
     let m; try { m = JSON.parse(Buffer.concat(teile).toString()); } catch { return antwort(400, { fehler: 'unlesbar' }); }
     if (m?.webseite) return antwort(200, { ok: true });         // unsichtbares Feld: füllt nur ein Automat aus
     const eintrag = {
-      zeit: new Date().toISOString(), art: m?.art === 'wunsch' ? 'wunsch' : 'fehler', text: text(m?.text, 3000), kontakt: text(m?.kontakt, 120),
+      zeit: new Date().toISOString(), art: m?.art === 'wunsch' ? 'wunsch' : 'fehler', text: text(m?.text, 3000), name: text(m?.name, 60), kontakt: text(m?.kontakt, 120),
       training: text(m?.training, 40), bluetooth: m?.bluetooth === true, fehler: text(m?.fehler, 500), browser: text(req.headers['user-agent'], 300),
     };
     if (eintrag.text.length < 3) return antwort(400, { fehler: 'leer' });

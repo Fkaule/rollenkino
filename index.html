@@ -143,7 +143,10 @@
       <label><input type="radio" name="art" value="wunsch"><span>Wunsch</span></label>
     </div>
     <textarea name="text" rows="6" minlength="3" maxlength="3000" required aria-label="Beschreibung"></textarea>
-    <input name="kontakt" type="text" maxlength="120" placeholder="Name oder Mail für Rückfragen, freiwillig" aria-label="Name oder Mail, freiwillig">
+    <div id="m-wer">
+      <label>Name, freiwillig<input name="wer" type="text" maxlength="60" autocomplete="name"></label>
+      <label>Mail für Rückfragen, freiwillig<input name="kontakt" type="text" maxlength="120" autocomplete="email"></label>
+    </div>
     <input name="webseite" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" hidden>
     <p class="hinweis">Ohne Anmeldung. Mitgeschickt werden Browser, gewähltes Training, ob Bluetooth geht und die letzte Fehlermeldung, keine Puls- oder Leistungsdaten.</p>
     <p id="m-stand" role="status"></p>
@@ -151,7 +154,7 @@
   </form>
   <div id="m-danke" hidden>
     <h2>Danke, ist angekommen</h2>
-    <p>Wenn du einen Kontakt angegeben hast, melde ich mich bei Rückfragen.</p>
+    <p>Wenn du eine Mail angegeben hast, melde ich mich bei Rückfragen.</p>
     <button type="button" class="zu haupt">Schließen</button>
   </div>
 </dialog>

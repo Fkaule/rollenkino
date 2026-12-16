@@ -27,7 +27,7 @@ export function meldenEinrichten(training) {
       // als einfacher Text geschickt: dann braucht der Browser keine Vorabfrage beim Empfänger
       const r = await fetch(EMPFAENGER, {
         method: 'POST', signal: AbortSignal.timeout(20000),
-        body: JSON.stringify({ art: form.art.value, text: form.text.value, kontakt: form.kontakt.value, webseite: form.webseite.value, training: training(), bluetooth: !!navigator.bluetooth, fehler }),
+        body: JSON.stringify({ art: form.art.value, text: form.text.value, name: form.wer.value, kontakt: form.kontakt.value, webseite: form.webseite.value, training: training(), bluetooth: !!navigator.bluetooth, fehler }),
       });
       if (r.status === 429) { stand.textContent = 'Das waren viele Meldungen kurz hintereinander. Bitte in zehn Minuten noch einmal.'; return; }
       if (!r.ok) throw new Error(r.status);
