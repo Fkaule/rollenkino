@@ -31,7 +31,7 @@ Einstellungen und die Liste der gesehenen Videos bleiben im Browser, getrennt je
 
 ## Tasten während der Fahrt
 
-Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 %, Pfeil rechts Abschnitt überspringen, N Video als gesehen abhaken und weiter, H Leiste aus und ein, F Vollbild, Esc beenden. Im Simulator setzt P den Puls über die Grenze, um den Hinweis anzusehen.
+Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 % (auch über die Knöpfe in der Leiste), Pfeil rechts Abschnitt überspringen, N Video als gesehen abhaken und weiter, H Leiste aus und ein, F Vollbild, Esc beenden. Im Simulator setzt P den Puls über die Grenze, um den Hinweis anzusehen.
 
 ## Trainings
 

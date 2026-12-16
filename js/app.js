@@ -199,7 +199,9 @@ function zeichnen() {
   $('z-seg').textContent = s.seg.art === 'i' ? `Intervall ${s.seg.nr}/${W.laeufe.length}` : NAMEN[s.seg.art];
   $('z-rest').textContent = uhr(s.rest);
   $('z-watt').textContent = werte.watt ?? '·';
-  $('z-ziel').textContent = `Ziel ${S.ziel} W` + (Math.abs(S.bias - 1) > 0.001 ? ` (${Math.round(S.bias * 100)} %)` : '');
+  $('z-ziel').textContent = `Ziel ${S.ziel} W`;
+  if ($('m-ziel')) $('m-ziel').textContent = `Ziel ${S.ziel} W`;
+  $('z-intens').textContent = `${Math.round(S.bias * 100)} %`; $('z-intens').classList.toggle('anders', Math.round(S.bias * 100) !== 100);
   $('z-hf').textContent = werte.hf ? Math.round(werte.hf) : '·';
   $('z-hf').classList.toggle('warn', werte.hf >= E.grenze);
   $('z-kad').textContent = werte.kad ?? '·';
@@ -343,13 +345,25 @@ function wellen(jetzt, dt) {
   c.fillStyle = g; c.beginPath(); c.arc(m, m, R * 1.9, 0, 6.283); c.fill();
 }
 
+// ---------- Intensität ----------
+function staerker(schritt) {                 // in Prozentpunkten, wirkt auf alle Vorgaben ab jetzt
+  S.bias = Math.max(50, Math.min(150, Math.round(S.bias * 100) + schritt)) / 100;
+  S.ziel = Math.round(E.ftp * segBei(S.W, S.t).pct / 100 * S.bias);
+  $('meldung').innerHTML = `Intensität <b>${Math.round(S.bias * 100)} %</b> <span id="m-ziel"></span>`;
+  zeichnen();
+  $('meldung').classList.add('da');
+  clearTimeout(S.meldung); S.meldung = setTimeout(() => $('meldung').classList.remove('da'), 1800);
+}
+$('regler').addEventListener('mousedown', e => e.preventDefault());   // kein Fokus, sonst löst die Leertaste den Knopf aus
+$('regler').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) staerker(+b.dataset.s); });
+
 // ---------- Tasten ----------
 addEventListener('keydown', e => {
   if (!S.W || $('fahrt').hidden) return;
   const tun = {
     ' ': () => { S.pauseHand = !S.pauseHand; },
-    ArrowUp: () => { S.bias = Math.min(1.5, S.bias + 0.05); },
-    ArrowDown: () => { S.bias = Math.max(0.5, S.bias - 0.05); },
+    ArrowUp: () => staerker(5),
+    ArrowDown: () => staerker(-5),
     ArrowRight: () => { if (S.s) S.t = S.s.seg.t0 + S.s.seg.d; },
     n: () => video.naechstes(),
     p: () => { if (werte.sim) werte.hf = E.grenze + 25; },   // nur im Simulator: Puls über die Grenze, zum Ansehen des Hinweises

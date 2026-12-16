@@ -54,7 +54,7 @@
     </div>
     <div class="block">
       <h2>App</h2>
-      <label><span><b>Intensität</b><small>Macht das ganze Training leichter oder härter</small></span><input data-e="intensitaet" type="number" min="50" max="130" step="5"><i>%</i></label>
+      <label><span><b>Intensität</b><small>Macht das ganze Training leichter oder härter, auch während der Fahrt mit ↑ und ↓</small></span><input data-e="intensitaet" type="number" min="50" max="130" step="5"><i>%</i></label>
       <label><span><b>Video aus ab</b><small>So harte Intervalle fährst du ganz ohne Video, bei leichteren kommt es nach 20 s zurück</small></span><input data-e="videoAus" type="number" min="50" max="200"><i>% FTP</i></label>
       <label><span><b>Video erst ab</b><small>Ist die Pause kürzer, bleibt das Video bis zum nächsten Intervall aus</small></span><input data-e="pauseMin" type="number" min="0" max="600" step="10"><i>s Pause</i></label>
       <label><span><b>ERG-Modus</b><small>Der Trainer stellt die Zielleistung selbst ein</small></span><input data-e="erg" type="checkbox"></label>
@@ -92,18 +92,26 @@
       </div>
       <div id="spotify"></div>
     </div>
+    <div id="meldung"></div>
   </div>
   <div id="leiste">
     <div id="profil"><canvas id="kurve"></canvas></div>
     <div id="zahlen">
-      <span class="links"><span id="z-seg"></span><b id="z-rest"></b></span>
+      <span class="links"><span id="z-seg"></span><b id="z-rest"></b><span id="z-status"></span></span>
       <span class="mitte">
         <span><b id="z-watt"></b><i>W</i></span>
         <span id="z-ziel"></span>
         <span><b id="z-hf"></b><i>Puls</i></span>
         <span><b id="z-kad"></b><i>U/min</i></span>
       </span>
-      <span class="rechts"><span id="z-status"></span><span id="z-gesamt"></span></span>
+      <span class="rechts">
+        <span id="regler">
+          <button data-s="-5" tabindex="-1" title="leichter, Taste Pfeil runter">↓</button>
+          <span><small>Intensität</small><b id="z-intens"></b></span>
+          <button data-s="5" tabindex="-1" title="härter, Taste Pfeil hoch">↑</button>
+        </span>
+        <span id="z-gesamt"></span>
+      </span>
     </div>
   </div>
 </div>
