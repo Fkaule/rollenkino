@@ -408,6 +408,7 @@ addEventListener('keydown', e => {
   const tun = TUN[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (tun) { e.preventDefault(); tun(); }
 });
+$('b-leiste').addEventListener('click', () => TUN.h());
 $('knoepfe').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) TUN[b.dataset.t](); });
 // Nach einem Klick ins Video landen die Tasten bei YouTube: den Fokus zurückholen
 addEventListener('blur', () => setTimeout(() => { if (S.W && document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 1500));

@@ -53,9 +53,9 @@ export function videoLaden(text) {
   schluessel = q.liste || q.film;
   if (!schluessel) return;
   istListe = !!q.liste;
-  window.onYouTubeIframeAPIReady = () => {
+  window.onYouTubeIframeAPIReady = () => {     // fs: am Handy kein Vollbild von YouTube, es würde die Intervalle verdecken
     yt = new YT.Player('video', {
-      width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0 }, ...(q.liste ? {} : { videoId: q.film }),
+      width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, fs: matchMedia('(pointer: coarse)').matches ? 0 : 1 }, ...(q.liste ? {} : { videoId: q.film }),
       events: {
         onReady: () => { if (q.liste) yt.cuePlaylist({ listType: 'playlist', list: q.liste }); else yt.playVideo(); },
         onStateChange: zustand,

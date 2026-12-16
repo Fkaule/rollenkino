@@ -13,7 +13,7 @@ Zwei Wege, Bluetooth geht jeweils nur in Chrome oder Edge (Rechner oder Android)
 
 Einstellungen und die Liste der gesehenen Videos bleiben im Browser, getrennt je Adresse.
 
-**Am Handy:** hochkant und quer, mit Knöpfen statt Tasten. Auf Android in Chrome mit Trainer und Pulsgurt. Auf iPhone und iPad kann kein üblicher Browser Bluetooth, dort braucht es einen eigenen wie [Bluefy](https://apps.apple.com/de/app/id1492822055) (nicht ausprobiert). Startet das Video nicht von selbst, einmal darauf tippen. Während der Fahrt in der Seite bleiben: im Hintergrund hält das Handy sie an.
+**Am Handy und Tablet:** quer und hochkant, mit Knöpfen statt Tasten. Am Handy quer blendet der Pfeil nach unten die Leiste aus, dann füllt das Video den Schirm. Auf Android in Chrome mit Trainer und Pulsgurt. Auf iPhone und iPad kann kein üblicher Browser Bluetooth, dort braucht es einen eigenen wie [Bluefy](https://apps.apple.com/de/app/id1492822055) (nicht ausprobiert). Startet das Video nicht von selbst, einmal darauf tippen. Während der Fahrt in der Seite bleiben: im Hintergrund hält das Handy sie an.
 
 1. Adresse einer YouTube-Playlist einfügen. Gesehene Videos werden übersprungen, angefangene laufen an ihrer Stelle weiter (gemerkt im Browser, nicht im YouTube-Konto).
 2. Training wählen: 58 Stück, 30 min bis 2 h, fünf Stufen, filterbar nach Art (Grundlage, Tempo, Sweet Spot, Schwelle, VO2max, Sprint, Gemischt) und Länge.
