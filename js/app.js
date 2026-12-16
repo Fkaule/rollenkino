@@ -83,7 +83,7 @@ const S = {
   bias: 1, ziel: 0, v: 0, dist: 0, punkte: [], grenzen: [],
   still: 0, pauseHand: false, pause: false, phasen: [], phase: null,
   hoch: 0, alarmBis: -1, alarmSperre: 0, alarm: false,
-  laut: false, halt: false, auf: 0, name: '',
+  laut: false, halt: false, auf: 0, p: 0, laeuft: false, name: '',
 };
 window.rk = { S, E, werte };                 // zum Nachsehen in der Konsole
 
@@ -106,9 +106,9 @@ $('los').addEventListener('click', () => {
   S.name = `rollenkino_${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}_${zwei(d.getHours())}${zwei(d.getMinutes())}_${S.W.id}.fit`;
   if (!werte.trainer) simStarten(() => S.pause ? 0 : S.ziel, E.ftp);
   $('start').hidden = true; $('fahrt').hidden = false;
-  const svg = document.querySelector('#profil svg');
-  const hoch = Math.max(...S.W.seg.map(s => Math.max(s.a, s.b))) + 8;   // die Leiste nutzt ihre ganze Höhe bis zur stärksten Vorgabe
-  svg.setAttribute('viewBox', `0 ${160 - hoch} ${S.W.D} ${hoch}`); svg.innerHTML = profil(S.W); S.hoehe = hoch;
+  S.hoehe = Math.max(...S.W.seg.map(s => Math.max(s.a, s.b))) + 8;   // die Kurve nutzt ihre ganze Höhe bis zur stärksten Vorgabe
+  S.von = S.vonZiel = 0; S.bis = S.bisZiel = S.W.D;
+  groessen();
   piep(1, 0.01);                             // weckt den Ton, solange der Klick noch gilt
   musik.laden(E.spotify);
   videoLaden(E.quelle);                      // die Fahrt wartet nicht auf das Video
@@ -130,11 +130,11 @@ function takt() {
   // Video aus bei Pause, in den Phasen rund um die Intervalle und beim Pulshinweis; Musik läuft bei den letzten beiden
   const laut = !S.pause && !!(S.phase || S.alarm), halt = S.pause || laut;
   if (laut !== S.laut) { S.laut = laut; laut ? musik.an() : musik.aus(); }
-  if (halt !== S.halt) {                     // das Bild wird unscharf und läuft dabei kurz aus; zurück geht es sofort
+  if (halt !== S.halt) {                     // das Video läuft weiter, bis es verdeckt ist; zurück startet es sofort
     S.halt = halt; clearTimeout(S.auf);
-    $('buehne').classList.toggle('aus', halt);
-    if (!halt) video.weiter(); else if (S.pause) video.halt(); else S.auf = setTimeout(() => video.halt(), 600);
-    if (halt) requestAnimationFrame(wellen);
+    if (!halt) video.weiter(); else if (S.pause) video.halt(); else S.auf = setTimeout(() => video.halt(), UEBERGANG * 1000);
+    zahlenWege();
+    if (!S.laeuft) { S.laeuft = true; davor = performance.now(); requestAnimationFrame(bild); }
   }
   zeichnen();
 }
@@ -192,20 +192,20 @@ function zeichnen() {
   $('z-watt').classList.toggle('warn', s.seg.art === 'i' && werte.watt !== null && Math.abs(werte.watt - S.ziel) > 0.15 * S.ziel);
   $('z-status').textContent = werte.sim ? 'Simulator' : !werte.trainer ? 'Trainer getrennt' : '';
   $('z-gesamt').textContent = 'noch ' + uhr(W.D - S.t);
-  $('gefahren').style.width = (100 * S.t / W.D) + '%';
+  if (!S.laeuft) kurve(0);
 
   if (!S.halt) return;                       // beim Ausblenden bleibt der letzte Stand stehen
 
   // Ansicht ohne Video: Ring mit der Zeit, links Leistung, rechts Puls, darunter der Ausschnitt des Trainings
   const f = S.phase, watt = pct => Math.round(E.ftp * pct / 100 * S.bias);
-  let kopf, gross, unten, ton, anteil, von = 0, bis = W.D;
+  let kopf, gross, unten, ton, anteil; S.vonZiel = 0; S.bisZiel = W.D;
   if (S.pause) {
     kopf = 'Pause'; gross = uhr(W.D - S.t); ton = '#8b98a5'; anteil = S.t / W.D;
     unten = S.pauseHand ? 'weiter mit der Leertaste' : werte.trainer ? 'lostreten, dann geht es weiter' : 'Trainer nicht verbunden';
   } else if (!f) {
     kopf = 'Puls zu hoch'; gross = Math.round(werte.hf); unten = `Grenze ${E.grenze}, ruhig weitertreten`; ton = '#ff5d6c'; anteil = (S.alarmBis - S.t) / PULS_DAUER;
   } else {
-    von = Math.max(0, f.t - 20); bis = Math.min(W.D, f.ende + 40);
+    S.vonZiel = Math.max(0, f.t - 20); S.bisZiel = Math.min(W.D, f.ende + 40);
     const l = W.laeufe.find(l => S.t < l.ende && l.ende > f.t) || W.laeufe[W.laeufe.length - 1];   // das laufende oder das nächste Intervall
     kopf = `Intervall ${l.nr} von ${W.laeufe.length}`; ton = farbe(l.max);
     if (S.t < l.t) {                         // davor: herunterzählen, bei einer kurzen Erholung zwischen zwei Intervallen genauso
@@ -218,26 +218,87 @@ function zeichnen() {
   $('schau').style.setProperty('--ton', ton); S.ton = ton;
   $('s-kopf').textContent = kopf; $('s-gross').textContent = gross; $('s-unten').textContent = unten;
   $('s-bogen').style.strokeDashoffset = 578.05 * (1 - Math.max(0, Math.min(1, anteil)));
-  $('s-watt').textContent = werte.watt ?? '·'; $('s-ziel').textContent = `Ziel ${S.ziel} W`;
+  $('s-watt').textContent = werte.watt ?? '·'; $('s-watt').className = $('z-watt').className; $('s-ziel').textContent = `Ziel ${S.ziel} W`;
   $('s-hf').textContent = werte.hf ? Math.round(werte.hf) : '·'; $('s-hf').classList.toggle('warn', werte.hf >= E.grenze);
   $('s-herz').style.animationDuration = (60 / Math.max(40, werte.hf || 60)) + 's';
   $('s-kad').textContent = werte.kad ? `${werte.kad} U/min` : '';
-  const svg = $('s-profil'), ausschnitt = `${von} ${160 - S.hoehe} ${bis - von} ${S.hoehe}`;
-  if (svg.getAttribute('viewBox') !== ausschnitt) { svg.setAttribute('viewBox', ausschnitt); if (!svg.innerHTML) svg.innerHTML = profil(W); }
-  $('s-gefahren').style.width = (100 * Math.max(0, Math.min(1, (S.t - von) / (bis - von)))) + '%';
+}
+
+// ---------- Übergang zwischen Video und Intervall-Ansicht ----------
+// S.p läuft von 0 (Video) bis 1 (Intervall) und zurück, auch mitten im Übergang umkehrbar. Alles hängt an diesem einen Wert.
+const UEBERGANG = 1.3;                       // Sekunden
+const weich = x => { x = Math.max(0, Math.min(1, x)); return x < 0.5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2; };
+const misch = (a, b, e) => a + (b - a) * e;
+const WEGE = [['z-watt', 's-watt'], ['z-hf', 's-hf']];
+let wege = [], davor = 0;
+
+function groessen() {                        // Zeichenflächen vorab anlegen, sonst stockt das erste Bild
+  const k = $('kurve'), w = $('wellen'), d = Math.min(2, devicePixelRatio);
+  k.width = Math.round(k.clientWidth * d); k.height = Math.round(k.clientHeight * d);
+  w.width = w.height = Math.round(w.clientWidth * Math.min(1.5, d));
+}
+addEventListener('resize', () => { if (S.W) { groessen(); zahlenWege(); } });
+
+// Watt und Puls: Weg von der Stelle in der Leiste zur großen Zahl
+function zahlenWege() {
+  wege = WEGE.map(([klein, gross]) => {
+    const b = $(gross), vorher = b.style.transform; b.style.transform = 'none';
+    const a = $(klein).getBoundingClientRect(), z = b.getBoundingClientRect(); b.style.transform = vorher;
+    if (!a.width) return { b, dx: 0, dy: innerHeight - z.y, s: 0.4 };   // Leiste ausgeblendet: von unten
+    return { b, dx: a.x + a.width / 2 - z.x - z.width / 2, dy: a.y + a.height / 2 - z.y - z.height / 2, s: parseFloat(getComputedStyle($(klein)).fontSize) / parseFloat(getComputedStyle(b).fontSize) };
+  });
+}
+
+function bild(jetzt) {
+  if (!S.W) return;
+  const dt = Math.min(0.034, Math.max(0, (jetzt - davor) / 1000)); davor = jetzt;   // nach einem Aussetzer weiter statt springen
+  const p = S.p; S.p = Math.max(0, Math.min(1, S.p + (S.halt ? dt : -dt) / UEBERGANG));
+  const e = weich(S.p), f = p ? Math.min(1, dt * 5) : 1;
+  S.von = misch(S.von, S.vonZiel, f); S.bis = misch(S.bis, S.bisZiel, f);
+  if (p !== S.p) {
+    $('dunkel').style.opacity = 0.97 * e;
+    document.querySelector('#buehne > iframe, #video').style.transform = `scale(${1 + 0.08 * e})`;
+    $('schau').style.setProperty('--r', weich((S.p - 0.35) / 0.65));
+    $('schau').style.setProperty('--s', weich((S.p - 0.75) / 0.25));   // Beschriftung erst, wenn die Zahlen da sind
+    document.querySelector('#zahlen .mitte').style.opacity = 1 - weich(S.p * 2.5);
+    for (const [klein] of WEGE) $(klein).style.visibility = S.p ? 'hidden' : '';
+    for (const w of wege) { w.b.style.opacity = S.p ? 1 : 0; w.b.style.transform = `translate(${w.dx * (1 - e)}px, ${w.dy * (1 - e)}px) scale(${misch(w.s, 1, e)})`; }
+  }
+  if (S.p) wellen(jetzt, dt);
+  kurve(e);
+  if (S.p || S.halt) requestAnimationFrame(bild); else S.laeuft = false;
+}
+
+// Die Kurve: e = 0 als schmale Leiste mit dem ganzen Training, e = 1 groß und auf die Phase gezoomt
+function kurve(e) {
+  const cv = $('kurve'), c = cv.getContext('2d'), B = cv.width, H = cv.height, d = B / cv.clientWidth, D = S.W.D;
+  const h = misch($('profil').clientHeight * d, H - 8 * d, e), breite = D ** (1 - e) * (S.bis - S.von) ** e;
+  const marke = misch(S.t / D, (S.t - S.von) / (S.bis - S.von), e);               // der Strich gleitet, um ihn herum wird gezoomt
+  const von = Math.max(0, Math.min(D - breite, S.t - marke * breite)), x = t => (t - von) / breite * B, y = pct => H - pct / S.hoehe * h;
+  c.clearRect(0, 0, B, H);
+  for (const s of S.W.seg) {
+    const x0 = x(s.t0), x1 = x(s.t0 + s.d);
+    if (x1 < 0 || x0 > B) continue;
+    c.globalAlpha = 0.85 + 0.15 * e; c.fillStyle = farbe((s.a + s.b) / 2);
+    c.beginPath(); c.moveTo(x0, H); c.lineTo(x0, y(s.a)); c.lineTo(x1, y(s.b)); c.lineTo(x1, H); c.fill();
+    if (e && S.t >= s.t0 && S.t < s.t0 + s.d) { c.globalAlpha = 0.28 * bass * e; c.fillStyle = '#fff'; c.fill(); }   // der laufende Abschnitt leuchtet im Takt
+  }
+  c.globalCompositeOperation = 'source-atop';
+  c.globalAlpha = 0.72; c.fillStyle = '#0d1013'; c.fillRect(0, 0, x(S.t), H);      // gefahren
+  if (e) {                                                                         // groß: nach unten ins Dunkle auslaufend
+    const g = c.createLinearGradient(0, H - h, 0, H); g.addColorStop(0, 'rgba(13,16,19,0)'); g.addColorStop(1, 'rgba(13,16,19,.8)');
+    c.globalAlpha = e; c.fillStyle = g; c.fillRect(0, 0, B, H);
+  }
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#fff';
+  c.fillRect(x(S.t) - d, H - h, 2 * d, h);
 }
 
 // ---------- Animation um den Ring ----------
 // Strahlen im Takt der Musik (Dateien und eingebauter Takt). Spotify gibt keine Klangdaten heraus: dort schlagen sie im Takt der Trittfrequenz.
 const BALKEN = 120, stand = new Float32Array(BALKEN), ringe = [];
-let bass = 0, schlag = 0, tritt = 0, davor = 0;
-function wellen(jetzt) {
-  if (!S.halt || !S.W) return;
-  requestAnimationFrame(wellen);
-  const dt = Math.min(0.1, (jetzt - davor) / 1000 || 0); davor = jetzt;
-  const cv = $('wellen'), px = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio));
-  if (cv.width !== px) cv.width = cv.height = px;
-  const c = cv.getContext('2d'), m = px / 2, R = px / 2.6 * 0.46, sp = S.pause ? null : spektrum();
+let bass = 0, schlag = 0, tritt = 0;
+function wellen(jetzt, dt) {
+  const cv = $('wellen'), px = cv.width, c = cv.getContext('2d'), m = px / 2, R = px / 2.6 * 0.46, sp = S.pause ? null : spektrum();
   let tief = 0;
   if (sp) { for (let k = 1; k < 7; k++) tief += sp[k] / 6 / 255; }
   else {                                     // ohne Klangdaten: ein Schlag je Kurbelumdrehung, in der Pause ruhiges Atmen
@@ -278,7 +339,7 @@ addEventListener('keydown', e => {
     ArrowRight: () => { if (S.s) S.t = S.s.seg.t0 + S.s.seg.d; },
     n: () => video.naechstes(),
     p: () => { if (werte.sim) werte.hf = E.grenze + 25; },   // nur im Simulator: Puls über die Grenze, zum Ansehen des Hinweises
-    h: () => $('leiste').classList.toggle('aus'),
+    h: () => { $('leiste').classList.toggle('aus'); zahlenWege(); },
     f: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
     Escape: () => { if (confirm('Fahrt beenden und speichern?')) beenden(); },
   }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
