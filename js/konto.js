@@ -111,7 +111,6 @@ async function laden() {
 // ---------- Einrichten ----------
 const MELDUNG = {
   'anmeldung-abgebrochen': 'Die Anmeldung wurde abgebrochen.', 'anmeldung-fehler': 'Das hat nicht geklappt, versuch es gleich noch einmal.', 'strava-abgebrochen': 'Strava wurde nicht verbunden.',
-  'nur-eingeladen': 'Neue Konten gibt es nur über einen Einladungslink. Öffne den Link, den du bekommen hast, und melde dich dort an.',
   'strava-ohne-recht': 'Ohne das Recht zum Hochladen geht es nicht. Lass den Haken bei Strava bitte gesetzt.', 'strava-verbunden': 'Strava ist verbunden. Deine nächste Fahrt landet von selbst dort.',
 };
 const sagen = text => { $('k-stand').textContent = text; };
@@ -133,22 +132,24 @@ export async function kontoEinrichten(schnitt) {
     });
     return;
   }
-  if (window.opener && !sessionStorage.getItem('rk-umzug')) {         // von dort gekommen: gesehene Videos und Sterne dazunehmen, Einstellungen nur, wenn es hier noch keine gibt
-    addEventListener('message', e => {
-      if (!ANDERE.includes(e.origin) || e.source !== window.opener || !e.data?.rk) return;
-      const d = k => { try { return JSON.parse(e.data.rk['rk-' + k]) || {}; } catch { return {}; } }, m = d('merker');
-      const stellen = { ...(m.quelle && { [m.quelle]: { id: '', zeit: m.zeit, titel: m.titel, am: 0 } }), ...d('stellen') };
-      sessionStorage.setItem('rk-umzug', '1');
-      app.setzen(zusammen(saeubern({ videos: d('videos'), stellen, vergessen: +e.data.rk['rk-vergessen'] || 0, bewertungen: d('bewertungen') }), app.stand()));
-      if (neu && typeof e.data.rk['rk-einstellungen'] === 'string') { localStorage.setItem('rk-einstellungen', e.data.rk['rk-einstellungen']); location.reload(); } else abgleichen();
-    });
-    const neu = !localStorage.getItem('rk-einstellungen');
+  // Von der Fassung ohne Konto gekommen: gesehene Videos und Sterne dazunehmen, Einstellungen nur, wenn es hier noch keine gibt
+  const neu = !localStorage.getItem('rk-einstellungen');
+  const umziehen = rk => {
+    const d = k => { try { return JSON.parse(rk['rk-' + k]) || {}; } catch { return {}; } }, m = d('merker');
+    const stellen = { ...(m.quelle && { [m.quelle]: { id: '', zeit: m.zeit, titel: m.titel, am: 0 } }), ...d('stellen') };
+    sessionStorage.setItem('rk-umzug', '1'); sessionStorage.removeItem('rk-umzug-daten');
+    app.setzen(zusammen(saeubern({ videos: d('videos'), stellen, vergessen: +rk['rk-vergessen'] || 0, bewertungen: d('bewertungen') }), app.stand()));
+    if (neu && typeof rk['rk-einstellungen'] === 'string') { localStorage.setItem('rk-einstellungen', rk['rk-einstellungen']); location.reload(); } else abgleichen();
+  };
+  const daten = sessionStorage.getItem('rk-umzug-daten');             // vor der Anmeldung angekommen, siehe konto/tor.js
+  if (daten) umziehen(JSON.parse(daten));
+  else if (window.opener && !sessionStorage.getItem('rk-umzug')) {    // war schon angemeldet
+    addEventListener('message', e => { if (ANDERE.includes(e.origin) && e.source === window.opener && e.data?.rk) umziehen(e.data.rk); });
     for (const o of ANDERE) window.opener.postMessage('rk-umzug', o);
   }
 
   const marke = location.hash.slice(1); if (marke) history.replaceState(null, '', location.pathname);
   if (marke.startsWith('freund=')) sessionStorage.setItem('rk-freund', marke.slice(7));
-  if (sessionStorage.getItem('rk-freund')) $('k-google').href = '/anmelden?freund=' + encodeURIComponent(sessionStorage.getItem('rk-freund'));
   await laden();
   if (ich && localStorage.getItem('rk-nutzer') !== ich.id) {           // ein anderes Konto als zuletzt in diesem Browser: nichts vermischen
     if (localStorage.getItem('rk-nutzer')) app.leeren();
@@ -163,10 +164,10 @@ export async function kontoEinrichten(schnitt) {
     tun(() => ruf('ich', { name: form.wer.value, werte: form.werte.checked, hochladen: form.hochladen.checked }), e.target.type === 'text' ? 'Name gespeichert.' : '')();
   });
   $('k-strava-aus').addEventListener('click', tun(() => ruf('strava/trennen'), 'Strava ist getrennt.'));
-  $('k-raus').addEventListener('click', tun(async () => { await abgleichen(); await ruf('abmelden'); fenster.close(); }));
+  $('k-raus').addEventListener('click', tun(async () => { await abgleichen(); await ruf('abmelden'); location.reload(); }));
   $('k-loeschen').addEventListener('click', tun(async () => {
     if (!confirm('Konto löschen? Gespeicherte Stellen, Fahrten und Freunde verschwinden vom Server, das lässt sich nicht rückgängig machen. Was in Strava liegt, bleibt dort.')) return;
-    await ruf('konto/loeschen'); localStorage.removeItem('rk-nutzer'); localStorage.removeItem('rk-fahrten'); fenster.close();
+    await ruf('konto/loeschen'); localStorage.removeItem('rk-nutzer'); localStorage.removeItem('rk-fahrten'); location.reload();
   }));
   $('k-freunde').addEventListener('click', e => { const b = e.target.closest('[data-weg]'); if (b && confirm(`${b.dataset.name} entfernen? Ihr seht dann gegenseitig keine Fahrten mehr.`)) tun(() => ruf('freund/weg', { id: b.dataset.weg }))(); });
   for (const b of document.querySelectorAll('.b-einladen')) b.addEventListener('click', tun(async () => {
@@ -194,7 +195,6 @@ export async function kontoEinrichten(schnitt) {
   }
   if (MELDUNG[marke]) { sagen(MELDUNG[marke]); oeffnen(); }
   else if (ich && !ich.name) oeffnen();
-  else if (!ich && sessionStorage.getItem('rk-freund') && zeigen.google) { $('k-titel').textContent = 'Du bist eingeladen'; sagen('Melde dich an, dann seht ihr gegenseitig eure Fahrten.'); oeffnen(); }
   await abgleichen(); await senden(); await einladung();
   if (warteliste().length === 0 && ich) laden();
 }

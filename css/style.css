@@ -191,6 +191,19 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #m-stand:empty { display: none; }
 #m-danke p { margin: 0 0 22px; color: var(--leise); }
 
+/* Anmeldeseite (konto/tor.html) */
+#tor { max-width: 900px; min-height: 100%; margin: 0 auto; padding: 40px 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-content: center; }
+#tor h1, #tor > .hinweis { grid-column: 1 / -1; }
+#tor h1 { display: flex; align-items: center; gap: 16px; margin: 0 0 18px; font-size: 40px; font-weight: 800; letter-spacing: -.028em; }
+#tor h1 img { height: 64px; }
+#tor section { background: var(--flaeche); border-radius: 20px; padding: 28px 30px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+#tor h2 { font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin: 0; }
+#tor p { margin: 0; }
+#tor section > p:not(.hinweis, #k-stand) { color: var(--leise); }
+#tor .knopf { margin-top: auto; }
+#tor > .hinweis a { color: var(--leise); }
+@media (max-width: 720px) { #tor { grid-template-columns: 1fr; align-content: start; padding: 28px 18px; } #tor h1 { font-size: 30px; } #tor h1 img { height: 48px; } }
+
 /* Konto */
 .fenster { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 0; border-radius: 20px; padding: 28px 30px; background: var(--flaeche); color: var(--text); }
 .fenster:focus { outline: none; }
@@ -205,7 +218,7 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #k-stand { margin: 14px 0 0; color: #ff9a66; }
 #k-stand:empty { display: none; }
 #k-rein .hinweis { margin-top: 18px; }
-.fenster #k-google { display: inline-flex; align-items: center; gap: 12px; background: #fff; color: #1f1f1f; font-weight: 600; padding: 12px 24px 12px 18px; }
+.fenster #k-google, #tor #k-google { display: inline-flex; align-items: center; gap: 12px; background: #fff; color: #1f1f1f; font-weight: 600; padding: 12px 24px 12px 18px; }
 #k-google svg { width: 20px; height: 20px; }
 .feld { display: flex; flex-direction: column; gap: 6px; margin: 18px 0; color: var(--leise); font-size: 14px; }
 .fenster input[type=text] { background: var(--grund); font-size: 16px; }

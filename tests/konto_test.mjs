@@ -38,8 +38,13 @@ try {
   };
   const felix = neu(), klaus = neu(), dritter = neu();
   assert.equal((await felix.konto()).ich, null);
+  const inhalt = async (b, weg) => { const r = await b.geh(weg); return r.status === 200 ? (await r.text()).includes('id="tor"') ? 'Anmeldeseite' : 'Datei' : r.headers.get('location') || r.status; };
+  assert.equal(await inhalt(felix, '/'), 'Anmeldeseite');
+  for (const weg of ['/js/app.js', '/index.html', '/manifest.webmanifest', '/konto/tor.html', '/gibtsnicht', '/konto/server.js']) assert.equal(await inhalt(felix, weg), 'https://fkaule.github.io/rollenkino/', weg + ' nur mit Anmeldung');
+  for (const weg of ['/datenschutz.html', '/css/style.css', '/tor.js', '/bilder/symbol.svg']) assert.equal(await inhalt(felix, weg), 'Datei', weg);
   assert.equal((await felix.ruf('stand')).code, 401, 'ohne Anmeldung geht nichts');
   starten.sub = '111'; assert.equal(await felix.kette('/anmelden'), '/#angemeldet');
+  assert.deepEqual([await inhalt(felix, '/'), await inhalt(felix, '/js/app.js'), await inhalt(felix, '/konto/server.js')], ['Datei', 'Datei', 404]);
   const gast = (await felix.ruf('einladung')).link.split('freund=')[1];
   starten.sub = '222'; assert.equal(await klaus.kette('/anmelden'), '/#nur-eingeladen', 'ohne Einladung kein neues Konto');
   assert.equal((await klaus.konto()).ich, null);

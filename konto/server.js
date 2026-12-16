@@ -46,7 +46,9 @@ function auf(text) {
 // ---------- Seite: nur diese Dateien, beim Start gelesen ----------
 const ARTEN = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const ORT = new URL('../', import.meta.url), seite = new Map();
-for (const pfad of ['index.html', 'datenschutz.html', 'manifest.webmanifest', ...['css', 'js', 'bilder'].flatMap(o => readdirSync(new URL(o, ORT)).map(d => `${o}/${d}`))]) {
+const FREI = 'https://fkaule.github.io/rollenkino/';        // die Fassung ohne Konto, dorthin geht, wer nicht angemeldet ist
+const OFFEN = new Set(['/datenschutz.html', '/css/style.css', '/konto/tor.js', '/bilder/symbol.svg', '/bilder/favicon-32.png', '/bilder/favicon-48.png', '/bilder/icon-180.png']);   // was die Anmeldeseite braucht
+for (const pfad of ['index.html', 'konto/tor.html', 'konto/tor.js', 'datenschutz.html', 'manifest.webmanifest', ...['css', 'js', 'bilder'].flatMap(o => readdirSync(new URL(o, ORT)).map(d => `${o}/${d}`))]) {
   const art = ARTEN[extname(pfad)]; if (!art) continue;
   const roh = readFileSync(new URL(pfad, ORT)), klein = art.startsWith('image/png') ? null : gzipSync(roh);
   seite.set(pfad === 'index.html' ? '/' : '/' + pfad, { art, roh, klein, marke: `"${hash(roh).slice(0, 20)}"` });
@@ -270,8 +272,10 @@ createServer(async (req, res) => {
       const fertig = url.pathname.endsWith('/zurueck') ? [keks(START, '', 0)] : [];
       return raus(302, { Location: w.ziel, 'Cache-Control': 'no-store', 'Set-Cookie': [...fertig, ...(w.keks ? [w.keks] : [])] });
     }
-    const s = seite.get(url.pathname); if (!s) return raus(404, { 'Content-Type': 'text/plain; charset=utf-8' }, 'Nicht gefunden');
-    Object.assign(kopf, { 'Cache-Control': 'no-cache', ETag: s.marke, Vary: 'Accept-Encoding' });
+    const weg = { '/': wer(req) ? '/' : '/konto/tor.html', '/tor.js': '/konto/tor.js' }[url.pathname] || url.pathname;
+    if (url.pathname !== '/' && !OFFEN.has(weg) && !wer(req)) return raus(302, { Location: FREI, 'Cache-Control': 'no-store' });
+    const s = seite.get(weg); if (!s) return raus(404, { 'Content-Type': 'text/plain; charset=utf-8' }, 'Nicht gefunden');
+    Object.assign(kopf, { 'Cache-Control': 'no-cache', ETag: s.marke, Vary: 'Accept-Encoding, Cookie' });
     if (req.headers['if-none-match'] === s.marke) return raus(304, {});
     const klein = s.klein && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
     raus(200, { 'Content-Type': s.art, ...(klein && { 'Content-Encoding': 'gzip' }) }, klein ? s.klein : s.roh);

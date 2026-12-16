@@ -9,7 +9,7 @@ Intervalltraining auf dem Smart-Trainer, bei dem das YouTube-Video die Hauptsach
 Drei Wege, Bluetooth geht jeweils nur in Chrome oder Edge (Rechner oder Android), nicht in Safari, Firefox oder DuckDuckGo (die Startseite sagt es dann):
 
 - **Online:** https://fkaule.github.io/rollenkino/ öffnen. Die Fahrt wird dort nicht von selbst gespeichert, am Ende die FIT-Datei herunterladen. Musik ist der eingebaute Takt.
-- **Mit Konto:** https://rollenkino.fly.dev/ (Anmeldung mit Google, freiwillig). Videos und Playlists laufen auf jedem Gerät an der gemerkten Stelle weiter, Fahrten gehen auf Wunsch von selbst zu Strava, und Freunde sehen gegenseitig, was sie gefahren sind.
+- **Mit Konto:** https://rollenkino.fly.dev/ (nur mit Google-Anmeldung und Einladung; alle anderen nutzen die Fassung auf GitHub Pages). Videos und Playlists laufen auf jedem Gerät an der gemerkten Stelle weiter, Fahrten gehen auf Wunsch von selbst zu Strava, und Freunde sehen gegenseitig, was sie gefahren sind.
 - **Lokal:** Repo laden, Doppelklick auf `start.command` (oder `python3 server.py` und http://localhost:8925/ öffnen). Dann gibt es zusätzlich den Musikordner und das Speichern der Fahrten in `fahrten/`.
 
 Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, getrennt je Adresse.
@@ -41,7 +41,7 @@ Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 % (auch ü
 
 ## Konto
 
-Server ohne fremde Pakete in `konto/server.js` (Node, SQLite), auf Fly.io. Er liefert dieselbe Seite aus wie GitHub Pages und dazu die Anmeldung. Was gespeichert wird, steht in [datenschutz.html](datenschutz.html).
+Server ohne fremde Pakete in `konto/server.js` (Node, SQLite), auf Fly.io. Er liefert dieselbe Seite aus wie GitHub Pages, aber nur Angemeldeten; alle anderen bekommen eine kleine Anmeldeseite (`konto/tor.html`) mit dem Weg zur freien Fassung. Was gespeichert wird, steht in [datenschutz.html](datenschutz.html).
 
 - **Anmeldung:** Google, nur die Kennnummer (`openid`), kein Name, keine Mail.
 - **Abgleich:** beim Öffnen, jede Minute der Fahrt, am Ende und bei Änderungen. Die Regeln stehen in `js/abgleich.js` und gelten im Browser und auf dem Server: gesehen bleibt gesehen, sonst gewinnt die weitere Stelle im Video, bei der Playlist das zuletzt gelaufene Video.
@@ -52,7 +52,7 @@ Server ohne fremde Pakete in `konto/server.js` (Node, SQLite), auf Fly.io. Er li
 
 Veröffentlichen: `konto/deploy.sh` (prüft zuerst mit `npm test`). GitHub Pages folgt `main` von selbst, Fly nicht.
 
-Geheimnisse bei Fly: `GOOGLE_ID`, `GOOGLE_SECRET`, `STRAVA_ID`, `STRAVA_SECRET`, `SCHLUESSEL` (verschlüsselt die Strava-Zugänge). Fehlt Google, gibt es keine Anmeldung, fehlt Strava, keinen Upload; alles andere läuft. Rücksprungadresse bei Google: `https://rollenkino.fly.dev/anmelden/zurueck`, Callback-Domain bei Strava: `rollenkino.fly.dev`.
+Geheimnisse bei Fly: `GOOGLE_ID`, `GOOGLE_SECRET`, `STRAVA_ID`, `STRAVA_SECRET`, `SCHLUESSEL` (verschlüsselt die Strava-Zugänge). Fehlt Google, kommt niemand hinein, fehlt Strava, gibt es keinen Upload. Rücksprungadresse bei Google: `https://rollenkino.fly.dev/anmelden/zurueck`, Callback-Domain bei Strava: `rollenkino.fly.dev`.
 
 ## Trainings
 
