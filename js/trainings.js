@@ -123,7 +123,7 @@ export function segBei(w, t) {
   return { k, seg: s, rest: s.t0 + s.d - t, pct: s.a + (s.b - s.a) * x };
 }
 
-export const farbe = pct => pct < 60 ? '#5b6b78' : pct < 76 ? '#3d8fd1' : pct < 91 ? '#3fae6a' : pct < 106 ? '#e8853a' : '#e0483e';
+export const farbe = pct => pct < 60 ? '#33425f' : pct < 76 ? '#5f7bb0' : pct < 88 ? '#f2b596' : pct < 106 ? '#ff8547' : '#ff4747';   // von ruhig (Blau) bis hart (Korallrot), wie im Logo
 
 // Profil als SVG-Inhalt (viewBox 0 0 D 160, y nach unten)
 export const profil = w => w.seg.map(s =>

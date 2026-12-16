@@ -1,0 +1,22 @@
+{
+  "name": "Rollenkino",
+  "short_name": "Rollenkino",
+  "description": "Intervalle fahren, Video schauen.",
+  "lang": "de",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "bilder/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "bilder/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

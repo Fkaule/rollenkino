@@ -1,4 +1,6 @@
-<h1><img src="bilder/logo.svg" alt="Rollenkino" width="460"></h1>
+# Rollenkino
+
+![Rollenkino](bilder/banner.png)
 
 Intervalltraining auf dem Smart-Trainer, bei dem das YouTube-Video die Hauptsache ist. Vom Training ist nur eine schmale Leiste zu sehen. Kurz vor einem Intervall hält das Video an und Musik läuft, ebenso bei zu hohem Puls.
 

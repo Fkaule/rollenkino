@@ -45,11 +45,13 @@ function trainingsZeigen() {
   <button class="training${w.id === E.training ? ' gewaehlt' : ''}" data-id="${w.id}">
     <svg viewBox="0 -15 ${w.D} 175" preserveAspectRatio="none">${profil(w)}</svg>
     <b>${w.name}</b>
-    <span>${Math.round(w.D / 60)} min · ${STUFEN[w.stufe]}${E.kategorie === w.kat ? '' : ' · ' + w.kat}</span>
-    <span class="stufe">${'<i></i>'.repeat(w.stufe)}${'<i class="leer"></i>'.repeat(5 - w.stufe)}</span>
-    <small>${w.text}</small>
-    ${note(w.id) ? `<small class="note">★ ${note(w.id).toFixed(1).replace('.', ',')} · ${bewertungen[w.id].length} mal bewertet</small>` : ''}
+    <span>${Math.round(w.D / 60)} min${note(w.id) ? ` · <span class="note">★ ${note(w.id).toFixed(1).replace('.', ',')}</span>` : ''}</span>
+    <span class="stufe" title="${STUFEN[w.stufe]}">${[1, 2, 3, 4, 5].map(k => `<i style="--k:${k}"${k > w.stufe ? ' class="leer"' : ''}></i>`).join('')}</span>
   </button>`).join('') || '<p class="hinweis">Noch kein Training bewertet. Die Sterne gibt es am Ende jeder Fahrt.</p>';
+  const w = TRAININGS.find(w => w.id === E.training);      // unten: das gewählte Training
+  $('w-kurve').setAttribute('viewBox', `0 -15 ${w.D} 175`); $('w-kurve').innerHTML = profil(w);
+  $('w-name').textContent = w.name; $('w-text').textContent = `${Math.round(w.D / 60)} min · ${STUFEN[w.stufe]} · ${w.text}`;
+  $('e-kurz').textContent = `FTP ${E.ftp} W · Puls bis ${E.grenze} · Intensität ${E.intensitaet} %`;
 }
 
 function startZeigen() {
@@ -57,9 +59,9 @@ function startZeigen() {
   const m = gemerkt(E.quelle);
   $('merker').textContent = !E.quelle.trim() ? 'Ohne Video läuft nur das Training.'
     : !quelleGueltig(E.quelle) ? 'Das ist keine YouTube-Adresse.'
-    : (m ? `Zuletzt: ${m.titel || 'Video'}, Minute ${Math.floor(m.zeit / 60)}. ` : '') + 'Gesehene Videos werden übersprungen, angefangene laufen an ihrer Stelle weiter.';
-  $('s-hinweis').textContent = !E.spotify.trim() ? (LOKAL ? 'Ohne Spotify: Dateien aus dem Ordner musik/, sonst ein einfacher Takt.' : 'Ohne Spotify spielt ein einfacher Takt.')
-    : spotifyGueltig(E.spotify) ? 'Ganze Lieder gibt es nur, wenn du in diesem Browser bei Spotify angemeldet bist, sonst kurze Ausschnitte.' : 'Das ist keine Spotify-Adresse.';
+    : (m ? `Zuletzt: ${m.titel || 'Video'}, Minute ${Math.floor(m.zeit / 60)}. ` : '') + 'Gesehenes wird übersprungen, Angefangenes läuft weiter.';
+  $('s-hinweis').textContent = !E.spotify.trim() ? (LOKAL ? 'Sonst spielt der Ordner musik/ oder ein einfacher Takt.' : 'Sonst spielt ein einfacher Takt.')
+    : spotifyGueltig(E.spotify) ? 'Ganze Lieder nur, wenn du hier bei Spotify angemeldet bist.' : 'Das ist keine Spotify-Adresse.';
   $('b-vergessen').hidden = !gesehenAnzahl();
   $('b-vergessen').textContent = `Gesehene vergessen (${gesehenAnzahl()})`;
   $('b-trainer').textContent = werte.trainer ? `Trainer: ${werte.trainer}${werte.erg ? '' : ' (nur Leistung)'}` : 'Trainer verbinden';
@@ -71,7 +73,7 @@ $('b-vergessen').addEventListener('click', () => { if (confirm('Alle Videos wied
 startZeigen();
 
 const geraet = verbinden => async () => {
-  try { await verbinden(); $('g-hinweis').textContent = werte.trainer ? '' : 'Ohne Trainer startet ein Simulator zum Ausprobieren.'; }
+  try { await verbinden(); $('g-hinweis').textContent = werte.trainer ? '' : 'Ohne Trainer startet ein Simulator.'; }
   catch (err) { if (err.name !== 'NotFoundError') $('g-hinweis').textContent = 'Verbinden hat nicht geklappt: ' + err.message; }   // NotFoundError = Auswahl abgebrochen
 };
 $('b-trainer').addEventListener('click', geraet(trainerVerbinden));
@@ -200,10 +202,10 @@ function zeichnen() {
   const f = S.phase, watt = pct => Math.round(E.ftp * pct / 100 * S.bias);
   let kopf, gross, unten, ton, anteil; S.vonZiel = 0; S.bisZiel = W.D;
   if (S.pause) {
-    kopf = 'Pause'; gross = uhr(W.D - S.t); ton = '#8b98a5'; anteil = S.t / W.D;
+    kopf = 'Pause'; gross = uhr(W.D - S.t); ton = '#8a98b3'; anteil = S.t / W.D;
     unten = S.pauseHand ? 'weiter mit der Leertaste' : werte.trainer ? 'lostreten, dann geht es weiter' : 'Trainer nicht verbunden';
   } else if (!f) {
-    kopf = 'Puls zu hoch'; gross = Math.round(werte.hf); unten = `Grenze ${E.grenze}, ruhig weitertreten`; ton = '#ff5d6c'; anteil = (S.alarmBis - S.t) / PULS_DAUER;
+    kopf = 'Puls zu hoch'; gross = Math.round(werte.hf); unten = `Grenze ${E.grenze}, ruhig weitertreten`; ton = '#ff4747'; anteil = (S.alarmBis - S.t) / PULS_DAUER;
   } else {
     S.vonZiel = Math.max(0, f.t - 20); S.bisZiel = Math.min(W.D, f.ende + 40);
     const l = W.laeufe.find(l => S.t < l.ende && l.ende > f.t) || W.laeufe[W.laeufe.length - 1];   // das laufende oder das nächste Intervall
@@ -284,9 +286,9 @@ function kurve(e) {
     if (e && S.t >= s.t0 && S.t < s.t0 + s.d) { c.globalAlpha = 0.28 * bass * e; c.fillStyle = '#fff'; c.fill(); }   // der laufende Abschnitt leuchtet im Takt
   }
   c.globalCompositeOperation = 'source-atop';
-  c.globalAlpha = 0.72; c.fillStyle = '#0d1013'; c.fillRect(0, 0, x(S.t), H);      // gefahren
+  c.globalAlpha = 0.72; c.fillStyle = '#0b1120'; c.fillRect(0, 0, x(S.t), H);      // gefahren
   if (e) {                                                                         // groß: nach unten ins Dunkle auslaufend
-    const g = c.createLinearGradient(0, H - h, 0, H); g.addColorStop(0, 'rgba(13,16,19,0)'); g.addColorStop(1, 'rgba(13,16,19,.8)');
+    const g = c.createLinearGradient(0, H - h, 0, H); g.addColorStop(0, 'rgba(11,17,32,0)'); g.addColorStop(1, 'rgba(11,17,32,.8)');
     c.globalAlpha = e; c.fillStyle = g; c.fillRect(0, 0, B, H);
   }
   c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#fff';

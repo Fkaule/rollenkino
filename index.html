@@ -4,46 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rollenkino</title>
-<link rel="icon" href="bilder/zeichen.svg" type="image/svg+xml">
+<meta name="description" content="Intervalle fahren, Video schauen: Training auf dem Smart-Trainer mit YouTube.">
+<meta name="theme-color" content="#0b1120">
+<meta property="og:image" content="https://fkaule.github.io/rollenkino/bilder/banner.png">
+<link rel="icon" href="bilder/favicon-32.png" sizes="32x32">
+<link rel="icon" href="bilder/favicon-48.png" sizes="48x48">
+<link rel="apple-touch-icon" href="bilder/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
 <main id="start">
   <header>
-    <h1><img src="bilder/logo.svg" alt="Rollenkino"></h1>
-    <p>Intervalle fahren, Video schauen.</p>
-  </header>
-
-  <section>
-    <h2>Video</h2>
-    <input id="quelle" data-e="quelle" type="text" placeholder="Adresse einer YouTube-Playlist oder eines Videos einfügen" spellcheck="false">
-    <p class="hinweis"><span id="merker"></span> <button id="b-vergessen" class="klein" hidden></button></p>
-  </section>
-
-  <section>
-    <h2>Musik vor den Intervallen</h2>
-    <input id="spotify-adresse" data-e="spotify" type="text" placeholder="Adresse einer Spotify-Playlist einfügen (freiwillig)" spellcheck="false">
-    <p class="hinweis" id="s-hinweis"></p>
-  </section>
-
-  <section>
-    <h2>Training</h2>
-    <div id="kategorien" class="reihe"></div>
-    <div id="trainings"></div>
-  </section>
-
-  <section>
-    <h2>Geräte</h2>
-    <div class="reihe">
+    <h1><img src="bilder/symbol.svg" alt="">Rollenkino</h1>
+    <div id="geraete">
       <button id="b-trainer">Trainer verbinden</button>
       <button id="b-gurt">Pulsgurt verbinden</button>
+      <p class="hinweis" id="g-hinweis">Ohne Trainer startet ein Simulator.</p>
     </div>
-    <p class="hinweis" id="g-hinweis">Ohne Trainer startet ein Simulator zum Ausprobieren.</p>
-  </section>
+  </header>
 
-  <section>
-    <h2>Einstellungen</h2>
+  <div id="quellen">
+    <label>Video
+      <input id="quelle" data-e="quelle" type="text" placeholder="YouTube-Playlist oder Video" spellcheck="false">
+      <span class="hinweis"><span id="merker"></span> <button id="b-vergessen" class="klein" hidden></button></span>
+    </label>
+    <label>Musik in den Intervallen
+      <input id="spotify-adresse" data-e="spotify" type="text" placeholder="Spotify-Playlist, freiwillig" spellcheck="false">
+      <span class="hinweis" id="s-hinweis"></span>
+    </label>
+  </div>
+
+  <details id="einstellungen">
+    <summary>Einstellungen <span id="e-kurz"></span></summary>
     <div class="felder">
       <label>FTP <span><input data-e="ftp" type="number" min="80" max="500"> W</span></label>
       <label>Pulsgrenze <span><input data-e="grenze" type="number" min="100" max="220"> Schläge</span></label>
@@ -54,10 +48,19 @@
     </div>
     <label class="haken"><input data-e="erg" type="checkbox"> ERG-Modus: der Trainer stellt die Zielleistung selbst ein</label>
     <p class="hinweis">Das Video geht 10 s vor jedem Intervall aus. Ist das Intervall so stark wie „Video aus ab“, bleibt es bis zu dessen Ende aus, sonst kommt es nach 20 s zurück. Bleibt bis zum nächsten Intervall weniger Zeit als „Video erst ab“, bleibt es ebenfalls aus.</p>
-  </section>
+    <p class="hinweis tasten"><span><kbd>Leertaste</kbd>Pause</span><span><kbd>↑</kbd><kbd>↓</kbd>Intensität</span><span><kbd>→</kbd>Abschnitt überspringen</span><span><kbd>N</kbd>Video gesehen, weiter</span><span><kbd>H</kbd>Leiste aus und ein</span><span><kbd>F</kbd>Vollbild</span><span><kbd>Esc</kbd>beenden</span><span><kbd>P</kbd>Puls zu hoch (nur Simulator)</span></p>
+  </details>
 
-  <button id="los">Start</button>
-  <p class="hinweis tasten">Tasten während der Fahrt: Leertaste Pause · Pfeil hoch und runter Intensität · Pfeil rechts Abschnitt überspringen · N Video als gesehen abhaken und weiter · H Leiste aus und ein · F Vollbild · Esc beenden · im Simulator: P setzt den Puls über die Grenze</p>
+  <div id="kategorien"></div>
+  <div id="trainings"></div>
+
+  <div id="wahl">
+    <div>
+      <svg id="w-kurve" preserveAspectRatio="none"></svg>
+      <p><b id="w-name"></b><span id="w-text"></span></p>
+      <button id="los" class="haupt">Start</button>
+    </div>
+  </div>
 </main>
 
 <div id="fahrt" hidden>
@@ -95,6 +98,7 @@
 
 <div id="ende" hidden>
   <div class="karte">
+    <img src="bilder/symbol.svg" alt="">
     <h1>Geschafft</h1>
     <p id="e-titel"></p>
     <div id="e-zahlen"></div>
@@ -104,7 +108,7 @@
       <button id="e-zeigen">Datei im Finder zeigen</button>
       <a class="knopf" id="e-laden">Datei herunterladen</a>
       <a class="knopf" href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava-Upload öffnen</a>
-      <button id="e-neu">Neue Fahrt</button>
+      <button id="e-neu" class="haupt">Neue Fahrt</button>
     </div>
   </div>
 </div>
