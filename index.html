@@ -18,6 +18,7 @@
 <main id="start">
   <header>
     <h1><img src="bilder/symbol.svg" alt="">Rollenkino</h1>
+    <button class="b-melden">Fehler oder Wunsch melden</button>
   </header>
 
   <div id="geraete">
@@ -128,10 +129,32 @@
       <button id="e-zeigen">Datei im Finder zeigen</button>
       <a class="knopf" id="e-laden">Datei herunterladen</a>
       <a class="knopf" href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava-Upload öffnen</a>
+      <button class="b-melden">Fehler oder Wunsch melden</button>
       <button id="e-neu" class="haupt">Neue Fahrt</button>
     </div>
   </div>
 </div>
+
+<dialog id="melden">
+  <form id="m-form">
+    <h2>Fehler oder Wunsch melden</h2>
+    <div id="m-art">
+      <label><input type="radio" name="art" value="fehler" checked><span>Fehler</span></label>
+      <label><input type="radio" name="art" value="wunsch"><span>Wunsch</span></label>
+    </div>
+    <textarea name="text" rows="6" minlength="3" maxlength="3000" required aria-label="Beschreibung"></textarea>
+    <input name="kontakt" type="text" maxlength="120" placeholder="Name oder Mail für Rückfragen, freiwillig" aria-label="Name oder Mail, freiwillig">
+    <input name="webseite" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" hidden>
+    <p class="hinweis">Ohne Anmeldung. Mitgeschickt werden Browser, gewähltes Training, ob Bluetooth geht und die letzte Fehlermeldung, keine Puls- oder Leistungsdaten.</p>
+    <p id="m-stand" role="status"></p>
+    <div class="reihe"><button type="button" class="zu">Abbrechen</button><button id="m-senden" class="haupt">Senden</button></div>
+  </form>
+  <div id="m-danke" hidden>
+    <h2>Danke, ist angekommen</h2>
+    <p>Wenn du einen Kontakt angegeben hast, melde ich mich bei Rückfragen.</p>
+    <button type="button" class="zu haupt">Schließen</button>
+  </div>
+</dialog>
 
 <script type="module" src="js/app.js"></script>
 </body>

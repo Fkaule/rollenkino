@@ -4,3 +4,4 @@ musik/*
 !musik/.gitkeep
 .DS_Store
 __pycache__/
+meldungen/daten/

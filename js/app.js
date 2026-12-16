@@ -2,6 +2,7 @@ import { TRAININGS, STUFEN, KATEGORIEN, segBei, profil, farbe } from './training
 import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, zielSetzen, simStarten } from './geraete.js';
 import { videoLaden, video, musik, spektrum, piep, gemerkt, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, LOKAL } from './medien.js';
 import { fitDatei, kennzahlen } from './fit.js';
+import { meldenEinrichten, fehlerMerken } from './melden.js';
 
 const $ = id => document.getElementById(id);
 const uhr = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -91,10 +92,11 @@ if (!navigator.bluetooth) {                  // z. B. DuckDuckGo, Safari, Firefo
 const geraet = (id, verbinden) => $(id).addEventListener('click', async () => {
   $(id).querySelector('em').textContent = 'Suche …';
   try { await verbinden(); }
-  catch (err) { if (err.name !== 'NotFoundError') $('g-hinweis').textContent = 'Verbinden hat nicht geklappt: ' + err.message; }   // NotFoundError = Auswahl abgebrochen
+  catch (err) { if (err.name !== 'NotFoundError') { $('g-hinweis').textContent = 'Verbinden hat nicht geklappt: ' + err.message; fehlerMerken('Verbinden: ' + err.message); } }   // NotFoundError = Auswahl abgebrochen
   geraeteZeigen();
 });
 geraet('b-trainer', trainerVerbinden); geraet('b-gurt', gurtVerbinden);
+meldenEinrichten(() => E.training);
 
 // ---------- Fahrt ----------
 const S = {

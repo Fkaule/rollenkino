@@ -45,6 +45,8 @@ Selbst zusammengestellt aus den üblichen Bausteinen des Radtrainings, Vorgaben 
 - `js/geraete.js`: Bluetooth und Simulator
 - `js/medien.js`: YouTube, Musik, Signaltöne
 - `js/fit.js`: FIT-Export
+- `js/melden.js`: Fenster „Fehler oder Wunsch melden“, ohne Anmeldung
+- `meldungen/`: der Empfänger dazu (kleiner Dienst auf Fly.io, speichert nur die Meldung, keine IP-Adressen); `meldungen/holen.sh` holt und zeigt die Meldungen
 - `server.py`: lokaler Server (nur 127.0.0.1), listet die Musik, speichert die Fahrten
 - `tests/fit_test.mjs`: prüft den FIT-Export mit Garmins Leser (`npm install`, dann `npm test`)
 
