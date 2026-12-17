@@ -159,6 +159,7 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #e-zahlen b { font-size: 30px; font-weight: 600; }
 #e-zahlen span { color: var(--leise); font-size: 13px; }
 #e-datei { margin-bottom: 16px; word-break: break-all; }
+#e-datei:empty { display: none; }
 #e-bewertung { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; color: var(--leise); }
 #e-sterne button, #e-sterne button:hover { background: none; padding: 0 3px; font-size: 34px; line-height: 1; color: var(--linie); }
 #e-sterne button.an { color: var(--akzent); }
@@ -305,6 +306,17 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #weiter .klein { margin-right: 14px; text-align: left; color: var(--leise); }
 #weiter .klein:hover { color: var(--text); }
 #e-strava { margin: 0 0 18px; }
+#e-sichern { margin: 4px 0 22px; }
+#e-sichern h2 { font-size: 20px; font-weight: 700; margin: 0 0 12px; }
+.wege { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.wege > div { background: var(--flaeche); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.wege button, .wege .knopf { background: var(--linie); }
+.wege button:hover, .wege .knopf:hover { background: #2d3d5c; }
+.wege .haupt, .wege .haupt:hover { background: var(--verlauf); }
+.wege h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.wege small { color: var(--leise); font-size: 13px; }
+.wege small a { color: var(--text); text-underline-offset: 3px; }
+@media (max-width: 720px) { .wege { grid-template-columns: 1fr; } }
 
 /* Knöpfe in der Leiste: am Rechner Pause, Ändern und Beenden, auf Geräten mit Fingerbedienung alle */
 #knoepfe { display: flex; gap: 8px; grid-area: 1 / 1; justify-self: start; }

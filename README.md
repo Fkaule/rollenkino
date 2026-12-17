@@ -9,7 +9,7 @@ Intervalltraining auf dem Smart-Trainer, bei dem das YouTube-Video die Hauptsach
 Drei Wege, Bluetooth geht jeweils nur in Chrome oder Edge (Rechner oder Android), nicht in Safari, Firefox oder DuckDuckGo (die Startseite sagt es dann):
 
 - **Online:** https://fkaule.github.io/rollenkino/ öffnen. Die Fahrt wird dort nicht von selbst gespeichert, am Ende die FIT-Datei herunterladen. Musik ist der eingebaute Takt.
-- **Mit Konto:** https://rollenkino.fly.dev/ (nur mit Google-Anmeldung und Einladung; alle anderen nutzen die Fassung auf GitHub Pages). Videos und Playlists laufen auf jedem Gerät an der gemerkten Stelle weiter, Fahrten gehen auf Wunsch von selbst zu Strava, und Freunde sehen gegenseitig, was sie gefahren sind.
+- **Mit Konto:** https://rollenkino.fly.dev/ (nur mit Google-Anmeldung und Einladung; alle anderen nutzen die Fassung auf GitHub Pages). Videos und Playlists laufen auf jedem Gerät an der gemerkten Stelle weiter, Fahrten gehen am Ende auf Klick zu Strava, und Freunde sehen gegenseitig, was sie gefahren sind.
 - **Lokal:** Repo laden, Doppelklick auf `start.command` (oder `python3 server.py` und http://localhost:8925/ öffnen). Dann gibt es zusätzlich den Musikordner und das Speichern der Fahrten in `fahrten/`.
 
 Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, getrennt je Adresse.
@@ -47,7 +47,7 @@ Server ohne fremde Pakete in `konto/server.js` (Node, SQLite), auf Fly.io. Er li
 - **Abgleich:** beim Öffnen, jede Minute der Fahrt, am Ende und bei Änderungen. Die Regeln stehen in `js/abgleich.js` und gelten im Browser und auf dem Server: gesehen bleibt gesehen, sonst gewinnt die weitere Stelle im Video, bei der Playlist das zuletzt gelaufene Video.
 - **Nur im Browser:** FTP, Gewicht, Pulsgrenze, Intensität.
 - **Freunde:** über einen Einladungslink, sieben Tage gültig. Neue Konten gibt es nur über einen Link des Gastgebers, das ist, wer sich auf dem Server als Erster angemeldet hat; Links von anderen verbinden nur bestehende Konten. Sichtbar sind Training, Dauer, Intensität und Sterne, dazu Watt und Puls, wenn der Fahrer es im Konto erlaubt.
-- **Strava:** Upload der FIT-Datei nach echten Fahrten ab 5 min. Simulatorfahrten zählen nicht.
+- **Strava:** Upload der FIT-Datei, wenn man am Ende der Fahrt „Zu Strava hochladen“ antippt. Am Ende gibt es außerdem die FIT-Datei für Garmin und ein Bild der Fahrt (`js/bild.js`, ohne FTP), das man in Strava von Hand anhängt; Bilder nimmt Strava über die Schnittstelle nicht an.
 - **Spotify:** der eingebettete Player kann nicht bei einem bestimmten Lied einer Playlist anfangen. Die App merkt sich deshalb, das wievielte Lied zuletzt lief, und spult beim ersten Intervall bis zum nächsten vor (kurz hörbar, knapp 1 s je Lied, höchstens 12 Lieder je Musikstart, den Rest beim nächsten Intervall).
 
 Veröffentlichen: `konto/deploy.sh` (prüft zuerst mit `npm test`). GitHub Pages folgt `main` von selbst, Fly nicht.

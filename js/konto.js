@@ -52,7 +52,7 @@ export async function fahrtFertig(f, werte, echt, name, datei) {
   if (echt) { letzte = { ...f, ...(ich.werte && werte), nutzer: ich.id }; await ablegen(); }
   if (!ich?.strava.verbunden) return;
   const feld = $('e-strava'), knopf = $('e-strava-los');
-  $('e-strava-hand').hidden = true;
+  $('e-strava-hand').hidden = $('e-strava-tipp').hidden = true;
   const hoch = async () => {
     knopf.hidden = true; feld.hidden = false; feld.textContent = 'Wird zu Strava hochgeladen …';
     try {
@@ -60,10 +60,10 @@ export async function fahrtFertig(f, werte, echt, name, datei) {
       $('e-datei').hidden = true;
       if (id) feld.innerHTML = `In Strava gespeichert. <a href="https://www.strava.com/activities/${sicher(id)}" target="_blank" rel="noopener">In Strava ansehen</a>`;
       else feld.textContent = 'Strava hat die Datei und verarbeitet sie noch.';
-    } catch (e) { feld.textContent = `${e.message}.`; knopf.textContent = 'Noch einmal zu Strava'; knopf.hidden = false; $('e-strava-hand').hidden = false; }
+    } catch (e) { feld.textContent = `${e.message}.`; knopf.textContent = 'Noch einmal zu Strava'; knopf.hidden = false; $('e-strava-hand').hidden = $('e-strava-tipp').hidden = false; }
   };
   knopf.onclick = hoch;
-  if (echt && ich.strava.hochladen) hoch(); else { knopf.textContent = 'Zu Strava hochladen'; knopf.hidden = false; }
+  knopf.textContent = 'Zu Strava hochladen'; knopf.hidden = false;   // ob die Fahrt zu Strava geht, entscheidet man am Ende selbst
 }
 
 // ---------- Anzeige ----------
@@ -83,8 +83,7 @@ function zeigen() {
   if (document.activeElement !== $('k-form').wer) $('k-form').wer.value = ich.name || $('k-form').wer.value;
   if (ich.name) $('k-form').werte.checked = ich.werte;
   const s = ich.strava;
-  $('k-strava').hidden = !s.da; $('k-strava-an').hidden = s.verbunden; $('k-strava-aus').hidden = $('k-hochladen').hidden = !s.verbunden;
-  $('k-form').hochladen.checked = s.hochladen;
+  $('k-strava').hidden = !s.da; $('k-strava-an').hidden = s.verbunden; $('k-strava-aus').hidden = !s.verbunden;
   $('k-freunde').innerHTML = ich.freunde.map(f => `<li><b>${sicher(f.name)}</b><button type="button" class="klein" data-weg="${sicher(f.id)}" data-name="${sicher(f.name)}">Entfernen</button></li>`).join('') || '<li class="hinweis">Noch niemand. Schick den Link zum Beispiel per Nachricht.</li>';
 
   // Fahrten: die eigenen und die der Freunde, neueste zuerst
@@ -167,7 +166,7 @@ export async function kontoEinrichten(schnitt) {
   form.addEventListener('change', e => {
     if (!ich?.name) return;                  // beim ersten Mal erst mit dem Knopf
     if (e.target === form.werte && !form.werte.checked && !confirm('Deine Watt- und Pulswerte aller Fahrten werden vom Server gelöscht. Freunde sehen sie dann nicht mehr.')) { form.werte.checked = true; return; }
-    tun(() => ruf('ich', { name: form.wer.value, werte: form.werte.checked, hochladen: form.hochladen.checked }), e.target.type === 'text' ? 'Name gespeichert.' : '')();
+    tun(() => ruf('ich', { name: form.wer.value, werte: form.werte.checked }), e.target.type === 'text' ? 'Name gespeichert.' : '')();
   });
   $('k-strava-aus').addEventListener('click', tun(() => ruf('strava/trennen'), 'Strava ist getrennt.'));
   $('k-raus').addEventListener('click', tun(async () => { await abgleichen(); await ruf('abmelden'); location.reload(); }));

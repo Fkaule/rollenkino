@@ -153,12 +153,15 @@
     <p class="hinweis" id="e-datei"></p>
     <p id="e-strava" role="status" hidden></p>
     <div id="e-bewertung"><span>Wie hat dir das Training gefallen?</span><span id="e-sterne"><button data-n="1">★</button><button data-n="2">★</button><button data-n="3">★</button><button data-n="4">★</button><button data-n="5">★</button></span></div>
+    <div id="e-sichern">
+      <h2>Fahrt speichern</h2>
+      <div class="wege">
+        <div><h3>Strava</h3><button id="e-strava-los" class="haupt" hidden>Zu Strava hochladen</button><a class="knopf" id="e-strava-hand" href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava-Upload öffnen</a><small id="e-strava-tipp">Dort die Datei für Garmin und andere hochladen.</small></div>
+        <div><h3>Garmin und andere</h3><a class="knopf" id="e-laden">Datei herunterladen</a><button id="e-teilen" hidden>Datei teilen oder sichern</button><button id="e-zeigen" hidden>Datei im Finder zeigen</button><small>FIT-Datei. In Garmin Connect über <a href="https://connect.garmin.com/modern/import-data" target="_blank" rel="noopener">Daten importieren</a>.</small></div>
+        <div><h3>Bild</h3><button id="e-bild" hidden>Bild teilen</button><small>Mit Kurve und Kennzahlen, zum Anhängen in Strava oder zum Verschicken.</small></div>
+      </div>
+    </div>
     <div class="reihe">
-      <button id="e-zeigen">Datei im Finder zeigen</button>
-      <button id="e-teilen" hidden>Datei teilen oder sichern</button>
-      <a class="knopf" id="e-laden">Datei herunterladen</a>
-      <button id="e-strava-los" hidden></button>
-      <a class="knopf" id="e-strava-hand" href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava-Upload öffnen</a>
       <button class="b-melden">Fehler oder Wunsch melden</button>
       <button id="e-neu" class="haupt">Neue Fahrt</button>
     </div>
@@ -204,7 +207,7 @@
   <div id="k-rein">
     <ul>
       <li>Videos und Playlists laufen auf jedem Gerät an der gemerkten Stelle weiter</li>
-      <li>Fahrten landen von selbst in Strava</li>
+      <li>Fahrten mit einem Klick zu Strava</li>
       <li>Du siehst, was deine Freunde gefahren sind</li>
     </ul>
     <a class="knopf" id="k-google" href="/anmelden"><svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.500 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.600c0-1.600-.2-3.100-.4-4.600H24v9h12.900c-.6 3-2.200 5.500-4.800 7.200l7.700 6C44.400 38 47 31.800 47 24.600z"/><path fill="#FBBC05" d="M10.500 28.600a14.500 14.500 0 0 1 0-9.200l-8-6.200a24 24 0 0 0 0 21.600z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>Mit Google anmelden</a>
@@ -219,7 +222,6 @@
       <div id="k-strava">
         <h3>Strava</h3>
         <a class="knopf" id="k-strava-an" href="/strava/verbinden">Mit Strava verbinden</a>
-        <label class="haken" id="k-hochladen"><input name="hochladen" type="checkbox"><span><b>Fahrten von selbst hochladen</b><small>Echte Fahrten ab 5 min, nicht der Simulator</small></span></label>
         <button type="button" class="klein" id="k-strava-aus">Strava trennen</button>
       </div>
       <h3>Freunde</h3>

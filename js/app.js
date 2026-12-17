@@ -2,6 +2,7 @@ import { TRAININGS, STUFEN, KATEGORIEN, LAENGEN, segBei, profil, farbe } from '.
 import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, zielSetzen, simStarten } from './geraete.js';
 import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, angefangen, videoStand, videoStandSetzen, videoStelle, istPlaylist, auswahl, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, liedStelle, LOKAL } from './medien.js';
 import { fitDatei, kennzahlen } from './fit.js';
+import { fahrtBild } from './bild.js';
 import { meldenEinrichten, fehlerMerken } from './melden.js';
 import { auswahlEinrichten } from './auswahl.js';
 import { filmeEinrichten, filmRest } from './filme.js';
@@ -272,7 +273,7 @@ function fahren(dt) {
   if (s.k !== S.segK) { S.segK = s.k; S.grenzen.push(S.punkte.length); }
   while (S.punkte.length < Math.floor(S.zeit)) {
     const vor = S.punkte[S.punkte.length - 1];
-    S.punkte.push({ t: Math.max(vor ? vor.t + 1 : 0, Math.round(Date.now() / 1000)), w: watt, hf: werte.hf, kad: werte.kad, v: S.v, dist: S.dist });
+    S.punkte.push({ t: Math.max(vor ? vor.t + 1 : 0, Math.round(Date.now() / 1000)), w: watt, hf: werte.hf, kad: werte.kad, v: S.v, dist: S.dist, soll: S.ziel });
     if (S.punkte.length % 60 === 0) { speichern(); video.merken(); abgleichen(); }
   }
 
@@ -505,12 +506,12 @@ async function beenden() {
   if (document.fullscreenElement) document.exitFullscreen();
   $('fahrt').hidden = true; $('ende').hidden = false;
   $('e-titel').textContent = `${S.namen.join(' + ')} · ${Math.round(S.bias * 100)} %`;
-  if (S.punkte.length < 30) { $('e-zahlen').textContent = 'Zu kurz zum Speichern (unter 30 Sekunden).'; $('e-zeigen').hidden = $('e-laden').hidden = true; return; }
+  if (S.punkte.length < 30) { $('e-zahlen').textContent = 'Zu kurz zum Speichern (unter 30 Sekunden).'; $('e-sichern').hidden = true; return; }
   const k = kennzahlen(S.punkte, E.ftp), zahl = (wert, name) => `<div><b>${wert}</b><span>${name}</span></div>`;
   $('e-zahlen').innerHTML = zahl(uhr(k.sekunden), 'Fahrzeit') + zahl(Math.round(k.watt) + ' W', 'Leistung im Mittel') + zahl(Math.round(k.np) + ' W', 'Normalized Power')
     + zahl(k.hf ? Math.round(k.hf) : '·', 'Puls im Mittel') + zahl(k.hfMax ? Math.round(k.hfMax) : '·', 'Puls höchstens') + zahl(Math.round(k.kj) + ' kJ', 'Arbeit') + zahl((k.strecke / 1000).toFixed(1).replace('.', ',') + ' km', 'Strecke');
   const pfad = await speichern();
-  $('e-datei').textContent = pfad ? 'Gespeichert: ' + pfad : LOKAL ? 'Der Server hat die Datei nicht gespeichert, bitte herunterladen.' : 'Hier wird nichts von selbst gespeichert: bitte die Datei herunterladen.';
+  $('e-datei').textContent = pfad ? 'Gespeichert: ' + pfad : LOKAL ? 'Der Server hat die Datei nicht gespeichert, bitte herunterladen.' : '';
   $('e-zeigen').hidden = !pfad;
   const fit = new File([datei()], dateiname() + '.fit', { type: 'application/octet-stream' });
   $('e-laden').href = URL.createObjectURL(fit);
@@ -518,6 +519,13 @@ async function beenden() {
   if (TOUCH && navigator.canShare?.({ files: [fit] })) {   // iPhone: in Dateien sichern oder an eine andere App geben
     $('e-teilen').hidden = false; $('e-teilen').onclick = () => navigator.share({ files: [fit] }).catch(() => {});
   }
+  // Bild zum Teilen, schon jetzt gezeichnet: das Teilen-Menü öffnet sich nur direkt nach dem Antippen
+  const d = new Date(S.punkte[0].t * 1000), art = `${W.kat} · ${Math.round(S.bias * 100)} %`;
+  fahrtBild({ titel: S.namen.join(' + '), art, datum: d.toLocaleDateString('de', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }), punkte: S.punkte, ftp: E.ftp, k }).then(blob => {
+    const bild = S.bild = new File([blob], dateiname() + '.png', { type: 'image/png' }), teilen = TOUCH && navigator.canShare?.({ files: [bild] });
+    $('e-bild').textContent = teilen ? 'Bild teilen' : 'Bild herunterladen'; $('e-bild').hidden = false;
+    $('e-bild').onclick = () => teilen ? navigator.share({ files: [bild] }).catch(() => {}) : Object.assign(document.createElement('a'), { href: URL.createObjectURL(bild), download: bild.name }).click();
+  }).catch(e => fehlerMerken('Bild: ' + e.message));
   const rund = x => x ? Math.round(x) : null;
   fahrtFertig({ zeit: S.punkte[0].t, trainings: S.namen.map(n => TRAININGS.find(w => w.name === n).id), dauer: rund(k.sekunden), intensitaet: Math.round(S.bias * 100) },
     { watt: rund(k.watt), np: rund(k.np), hf: rund(k.hf), hfmax: rund(k.hfMax) }, !S.simuliert && S.punkte.length >= 300, dateiname(), fit);
