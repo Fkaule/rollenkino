@@ -50,7 +50,8 @@ const $ = id => document.getElementById(id);
 export const filmRest = f => Math.max(0, (videoLaenge(f.id) || f.sek) - anfang(f.id));
 
 // zeit() liefert { frei }: Sekunden mit Video im gewählten Training. gewaehlt(): der gewählte Film oder null. Gibt die Funktion zum Zeichnen zurück.
-export function filmeEinrichten({ zeit, gewaehlt, waehlen, geaendert }) {
+// tipps(): [{ id, wer, sterne, titel, von, sek }] von Freunden; notieren(film, sterne) merkt einen Film als gesehen
+export function filmeEinrichten({ zeit, gewaehlt, waehlen, geaendert, tipps, notieren }) {
   let merk = null, ab = 0, bild = '', holt = false;           // merk: { am, neu: [Film] }, null = noch nie „Filme zeigen“ gedrückt
   try { merk = JSON.parse(localStorage.getItem('rk-filme')); } catch {}
   const sichern = () => localStorage.setItem('rk-filme', JSON.stringify(merk));
@@ -72,12 +73,14 @@ export function filmeEinrichten({ zeit, gewaehlt, waehlen, geaendert }) {
     if (!merk) return;
     const { frei } = zeit(), wahl = gewaehlt(), tag = Math.floor(Date.now() / TAG);
     const los = f => { let h = tag; for (const z of f.id) h = Math.imul(h ^ z.charCodeAt(0), 16777619) >>> 0; return h; };   // jeden Tag eine andere Reihenfolge
-    const passt = f => filmRest(f) <= frei + 20;
-    const alle = [...new Map([...merk.neu, ...FILME].map(f => [f.id, f])).values()].filter(f => videoStelle(f.id) !== 'x' && f.id !== wahl?.id)
-      .sort((a, b) => passt(b) - passt(a) || los(a) - los(b));
+    const passt = f => filmRest(f) <= frei + 20, t = tipps(), von = id => t.filter(x => x.id === id).sort((a, b) => b.sterne - a.sterne);
+    const gut = f => von(f.id).some(x => x.sterne >= 4);   // von Freunden gut bewertet: nach vorn, auch wenn der Film sonst nicht dabei wäre
+    const getippt = t.filter(x => x.titel).map(x => ({ id: x.id, titel: x.titel, von: x.von, sek: x.sek }));
+    const alle = [...new Map([...getippt, ...merk.neu, ...FILME].map(f => [f.id, f])).values()].filter(f => videoStelle(f.id) !== 'x' && f.id !== wahl?.id)
+      .sort((a, b) => gut(b) - gut(a) || passt(b) - passt(a) || los(a) - los(b));
     if (ab >= alle.length) ab = 0;
     const zeigen = [...(wahl ? [wahl] : []), ...alle.slice(ab, ab + JE)].slice(0, JE);
-    const neu = JSON.stringify([zeigen.map(f => [f.id, videoStelle(f.id)]), Math.round(frei), wahl?.id]); if (neu === bild) return; bild = neu;
+    const neu = JSON.stringify([zeigen.map(f => [f.id, videoStelle(f.id), von(f.id)]), Math.round(frei), wahl?.id]); if (neu === bild) return; bild = neu;
     $('r-andere').hidden = alle.length <= JE;
     $('r-leer').hidden = !!zeigen.length;
     $('r-liste').replaceChildren(...zeigen.map(f => {
@@ -86,8 +89,10 @@ export function filmeEinrichten({ zeit, gewaehlt, waehlen, geaendert }) {
       k.innerHTML = `<button type="button" class="wahl" aria-pressed="${an}"><span class="bild"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(f.id)}/mqdefault.jpg"><i>1</i><em>${uhr(videoLaenge(f.id) || f.sek)}</em></span><b></b><span class="von"></span><small></small></button><button type="button" class="haken" title="Schon gesehen" aria-label="Schon gesehen">✓</button>`;
       k.querySelector('b').textContent = f.titel; k.querySelector('.von').textContent = f.von || '';
       k.querySelector('small').textContent = [an ? 'läuft zuerst' : '', s ? `weiter ab ${uhr(s)}` : '', passt(f) ? 'passt ganz' : frei >= 60 ? `passt bis ${uhr(s + frei)}` : 'passt nicht mehr'].filter(Boolean).join(' · ');
+      const tipp = k.querySelector('.wahl').appendChild(document.createElement('span')); tipp.className = 'tipp';   // Namen stammen von anderen, daher nur als Text
+      for (const x of von(f.id)) { if (tipp.childNodes.length) tipp.append(' · '); tipp.append(x.wer + ' '); tipp.appendChild(document.createElement('span')).textContent = x.sterne ? '★'.repeat(x.sterne) : 'hat ihn gesehen'; }
       k.querySelector('.wahl').onclick = () => waehlen(an ? null : { id: f.id, titel: f.titel, von: f.von, sek: f.sek });
-      k.querySelector('.haken').onclick = () => { if (confirm(`„${f.titel}“ schon gesehen? Dann wird der Film nicht mehr vorgeschlagen.`)) { videosGesehen([f.id]); geaendert(); } };
+      k.querySelector('.haken').onclick = () => { if (confirm(`„${f.titel}“ schon gesehen? Dann wird der Film nicht mehr vorgeschlagen.`)) { videosGesehen([f.id]); notieren(f, 0); geaendert(); } };
       return k;
     }));
   }

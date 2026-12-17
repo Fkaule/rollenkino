@@ -160,11 +160,11 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #e-zahlen span { color: var(--leise); font-size: 13px; }
 #e-datei { margin-bottom: 16px; word-break: break-all; }
 #e-datei:empty { display: none; }
-#e-bewertung { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; color: var(--leise); }
-#e-sterne button, #e-sterne button:hover { background: none; padding: 0 3px; font-size: 34px; line-height: 1; color: var(--linie); }
-#e-sterne button.an { color: var(--akzent); }
-#e-sterne:hover button { color: var(--akzent); }
-#e-sterne button:hover ~ button { color: var(--linie); }
+#e-bewertung, #e-film { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; color: var(--leise); }
+#e-sterne button, #e-sterne button:hover, #e-filmsterne button, #e-filmsterne button:hover { background: none; padding: 0 3px; font-size: 34px; line-height: 1; color: var(--linie); }
+#e-sterne button.an, #e-filmsterne button.an { color: var(--akzent); }
+#e-sterne:hover button, #e-filmsterne:hover button { color: var(--akzent); }
+#e-sterne button:hover ~ button, #e-filmsterne button:hover ~ button { color: var(--linie); }
 
 /* Melden */
 #start .b-melden { color: var(--leise); }
@@ -266,6 +266,9 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 .kacheln b { font-size: 15px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .kacheln small { color: #ff9a66; font-size: 14px; }
 .kacheln .ganz small { color: #5fd6a4; }
+.kacheln .tipp { font-size: 13.5px; color: var(--text); }
+.kacheln .tipp span { color: var(--akzent); }
+.kacheln .tipp:empty { display: none; }
 .kacheln .kaum small { color: var(--leise); }
 .kacheln .kaum:not(.an) img { opacity: .4; }
 .kacheln em { position: absolute; right: 8px; bottom: 8px; padding: 2px 7px; border-radius: 6px; background: rgb(11 17 32 / .82); color: #fff; font-style: normal; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -383,8 +386,8 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
   #ende { padding: 24px 16px; }
   #ende h1 { font-size: 32px; }
   #e-zahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  #e-bewertung { flex-direction: column; align-items: flex-start; gap: 6px; }
-  #e-sterne button { font-size: 42px; }
+  #e-bewertung, #e-film { flex-direction: column; align-items: flex-start; gap: 6px; }
+  #e-sterne button, #e-filmsterne button { font-size: 42px; }
   #ende .reihe { flex-direction: column; }
   #ende .reihe > * { text-align: center; padding: 13px 18px; }
 }

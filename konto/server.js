@@ -181,6 +181,8 @@ const uebersicht = ich => ({
     id: ich.id, name: ich.name, gastgeber: ich.id === gastgeber(), werte: !!ich.werte, freunde: freunde(ich.id), strava: { da: STRAVA_DA, verbunden: !!ich.strava, hochladen: !!ich.hochladen },
     fahrten: sql(`SELECT f.nutzer, n.name, f.zeit, f.trainings, f.dauer, f.intensitaet, f.sterne, f.watt, f.np, f.hf, f.hfmax, CASE WHEN f.nutzer = ? THEN f.strava END AS strava FROM fahrt f JOIN nutzer n ON n.id = f.nutzer
       WHERE f.nutzer = ? OR f.nutzer IN (SELECT b FROM freund WHERE a = ?) ORDER BY f.zeit DESC LIMIT 40`, ich.id, ich.id, ich.id).map(f => ({ ...f, trainings: f.trainings.split(' ') })),
+    filmtipps: sql('SELECT n.name, n.stand FROM freund f JOIN nutzer n ON n.id = f.b WHERE f.a = ?', ich.id)   // Radfilme der Freunde, nicht ihre eigenen Playlists
+      .flatMap(f => Object.entries(saeubern(JSON.parse(f.stand)).filme).map(([id, x]) => ({ id, wer: f.name, ...x }))),
     woche: sql(`SELECT nutzer, zeit, dauer FROM fahrt WHERE zeit > ? AND (nutzer = ? OR nutzer IN (SELECT b FROM freund WHERE a = ?))`, Date.now() / 1000 - 16 * 86400, ich.id, ich.id),   // für den Wochenvergleich, die Woche beginnt im Browser
   },
 });

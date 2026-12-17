@@ -37,6 +37,7 @@ function einstellen(neu) {                   // Werte von außen übernehmen und
 }
 
 // ---------- Bewertungen: je Training eine Liste { datum, sterne, am } ----------
+let filmnoten = (() => { try { return JSON.parse(localStorage.getItem('rk-filmnoten')) || {}; } catch { return {}; } })(), freundTipps = [];
 let bewertungen = (() => { try { return JSON.parse(localStorage.getItem('rk-bewertungen')) || {}; } catch { return {}; } })();
 const note = id => { const b = bewertungen[id] || []; return b.length ? b.reduce((s, x) => s + x.sterne, 0) / b.length : 0; };
 
@@ -94,7 +95,12 @@ function trainingsZeigen() {
 // Der gewählte Radfilm { id, titel, sek } läuft vor der eigenen Playlist, bis er zu Ende gesehen ist
 const film = () => E.film && videoStelle(E.film.id) !== 'x' ? E.film : null;
 const filmWaehlen = f => { E.film = f; sichern(); startZeigen(); };
-const filmeZeigen = filmeEinrichten({ zeit: videoZeit, gewaehlt: film, waehlen: filmWaehlen, geaendert: () => { startZeigen(); baldAbgleichen(); } });
+// Gesehene und bewertete Radfilme; Freunde mit Konto sehen sie als Tipp. sterne 0 = nur gesehen, eine Bewertung bleibt dann stehen
+function filmNotieren(f, sterne) {
+  filmnoten[f.id] = { sterne: sterne || filmnoten[f.id]?.sterne || 0, am: Date.now(), titel: f.titel, von: f.von || '', sek: f.sek || 0 };
+  localStorage.setItem('rk-filmnoten', JSON.stringify(filmnoten)); baldAbgleichen();
+}
+const filmeZeigen = filmeEinrichten({ zeit: videoZeit, gewaehlt: film, waehlen: filmWaehlen, geaendert: () => { startZeigen(); baldAbgleichen(); }, tipps: () => freundTipps, notieren: filmNotieren });
 
 function startZeigen() {
   trainingsZeigen(); filmeZeigen();
@@ -150,14 +156,16 @@ geraet('b-trainer', trainerVerbinden); geraet('b-gurt', gurtVerbinden);
 meldenEinrichten(() => E.training);
 auswahlEinrichten(() => E.quelle, () => { const z = videoZeit(), f = film(); return { ...z, film: f, frei: f ? Math.max(0, z.frei - filmRest(f)) : z.frei }; }, () => { startZeigen(); baldAbgleichen(); });
 kontoEinrichten({
-  stand: () => ({ ...videoStand(), bewertungen, app: { am: E.am || 0, ...Object.fromEntries(APP.map(k => [k, E[k]])) } }),
+  stand: () => ({ ...videoStand(), bewertungen, filme: filmnoten, app: { am: E.am || 0, ...Object.fromEntries(APP.map(k => [k, E[k]])) } }),
   setzen(s) {
     videoStandSetzen(s);
     bewertungen = s.bewertungen; localStorage.setItem('rk-bewertungen', JSON.stringify(bewertungen));
+    filmnoten = s.filme || {}; localStorage.setItem('rk-filmnoten', JSON.stringify(filmnoten));
     if (s.app && !S.W && !document.activeElement?.dataset.e) einstellen(s.app);   // nicht mitten in der Fahrt oder beim Tippen
     startZeigen();
   },
-  leeren() { videoStandSetzen({ videos: {}, stellen: {}, vergessen: 0 }); bewertungen = {}; E.film = null; einstellen({ quelle: '', spotify: '', am: 0 }); startZeigen(); },
+  leeren() { videoStandSetzen({ videos: {}, stellen: {}, vergessen: 0 }); bewertungen = {}; filmnoten = {}; E.film = null; einstellen({ quelle: '', spotify: '', am: 0 }); startZeigen(); },
+  tipps(t) { freundTipps = t; filmeZeigen(); },
   waehlen(id) { E.training = id; E.kategorie = 'Alle'; E.laenge = ''; sichern(); startZeigen(); document.querySelector('.training.gewaehlt').scrollIntoView({ block: 'center', behavior: 'smooth' }); },
 });
 
@@ -206,6 +214,7 @@ $('los').addEventListener('click', () => {
   groessen();
   piep(1, 0.01);                             // weckt den Ton, solange der Klick noch gilt
   musik.laden(E.spotify);
+  S.film = film();
   videoLaden(E.quelle, film()?.id);                      // die Fahrt wartet nicht auf das Video
   wach();
   S.zuletzt = performance.now();
@@ -227,6 +236,7 @@ function weiterfahren() {
   if (!E.erg) zielSetzen(null);
   $('start').hidden = true; $('fahrt').hidden = false;
   groessen(); zahlenWege();
+  S.film = film() || S.film;
   musik.wechseln(E.spotify); videoWechseln(E.quelle, film()?.id);
   S.pauseHand = false; S.zuletzt = performance.now();
   anstossen();
@@ -519,6 +529,9 @@ async function beenden() {
   if (TOUCH && navigator.canShare?.({ files: [fit] })) {   // iPhone: in Dateien sichern oder an eine andere App geben
     $('e-teilen').hidden = false; $('e-teilen').onclick = () => navigator.share({ files: [fit] }).catch(() => {});
   }
+  // Radfilm dieser Fahrt: ab einer Minute gesehen fragen, wie er war; ganz gesehen zählt auch ohne Sterne
+  const fs = S.film && videoStelle(S.film.id);
+  if (fs === 'x' || fs >= 60) { $('e-film').hidden = false; $('e-filmtitel').textContent = `Wie war „${S.film.titel}“?`; if (fs === 'x') filmNotieren(S.film, 0); }
   // Bild zum Teilen, schon jetzt gezeichnet: das Teilen-Menü öffnet sich nur direkt nach dem Antippen
   const d = new Date(S.punkte[0].t * 1000), art = `${W.kat} · ${Math.round(S.bias * 100)} %`;
   fahrtBild({ titel: S.namen.join(' + '), art, datum: d.toLocaleDateString('de', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }), punkte: S.punkte, ftp: E.ftp, k }).then(blob => {
@@ -539,6 +552,11 @@ $('e-sterne').addEventListener('click', e => {
   liste.push({ datum: new Date().toISOString().slice(0, 10), sterne: +b.dataset.n, am: S.bewertet });
   localStorage.setItem('rk-bewertungen', JSON.stringify(bewertungen)); baldAbgleichen(); bewertet(+b.dataset.n);
   for (const x of $('e-sterne').children) x.classList.toggle('an', +x.dataset.n <= +b.dataset.n);
+});
+$('e-filmsterne').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !S.film) return;
+  filmNotieren(S.film, +b.dataset.n);
+  for (const x of $('e-filmsterne').children) x.classList.toggle('an', +x.dataset.n <= +b.dataset.n);
 });
 $('e-zeigen').addEventListener('click', () => fetch('/api/zeigen?name=' + encodeURIComponent(S.name), { method: 'POST' }));
 $('e-neu').addEventListener('click', () => location.reload());

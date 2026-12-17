@@ -109,7 +109,7 @@ function zeigen() {
   }).join('') || '<p class="hinweis">Hier stehen deine Fahrten und die deiner Freunde, ab der nächsten Fahrt.</p>';
 }
 async function laden() {
-  try { const r = await (await fetch('/api/konto')).json(); ich = r.ich; zeigen.google = r.google; } catch {}
+  try { const r = await (await fetch('/api/konto')).json(); ich = r.ich; zeigen.google = r.google; app?.tipps?.(ich?.filmtipps || []); } catch {}
   zeigen();
 }
 

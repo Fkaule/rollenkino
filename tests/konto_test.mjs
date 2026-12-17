@@ -90,6 +90,9 @@ try {
   assert.deepEqual([k.watt, k.hf], [null, null], 'ohne Freigabe werden Watt und Puls nicht gespeichert');
   assert.equal((await dritter.konto()).ich.fahrten.length, 0);
   assert.equal((await dritter.konto()).ich.woche.length, 0, 'Wochenvergleich nur unter Freunden');
+  await felix.ruf('stand', { videos: { [X]: 'x' }, filme: { [V]: { sterne: 5, am: 1, titel: 'Ein Film', von: 'Jemand', sek: 1500 }, [X]: { sterne: 9, am: 1 } } });
+  assert.deepEqual((await klaus.konto()).ich.filmtipps, [{ id: V, wer: 'Felix', sterne: 5, am: 1, titel: 'Ein Film', von: 'Jemand', sek: 1500 }], 'Filmtipps: nur gültige Radfilme, keine Playlist');
+  assert.equal((await dritter.konto()).ich.filmtipps.length, 0, 'Filmtipps nur unter Freunden');
   const wk = (await klaus.konto()).ich.woche; assert.ok(wk.length >= 2 && wk.every(x => Object.keys(x).join() === 'nutzer,zeit,dauer'), 'Wochenvergleich: nur Zeit und Dauer');
   await felix.ruf('ich', { werte: false });
   assert.deepEqual((await klaus.konto()).ich.fahrten.filter(x => x.name === 'Felix').map(x => [x.watt, x.hf]), [[null, null]], 'Freigabe zurückgenommen: Werte gelöscht');
