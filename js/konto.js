@@ -88,10 +88,16 @@ function zeigen() {
   $('k-freunde').innerHTML = ich.freunde.map(f => `<li><b>${sicher(f.name)}</b><button type="button" class="klein" data-weg="${sicher(f.id)}" data-name="${sicher(f.name)}">Entfernen</button></li>`).join('') || '<li class="hinweis">Noch niemand. Schick den Link zum Beispiel per Nachricht.</li>';
 
   // Fahrten: die eigenen und die der Freunde, neueste zuerst
+  // Wochenvergleich: alle ab Montag, der Strich zeigt die Vorwoche
   const montag = new Date(); montag.setHours(0, 0, 0, 0); montag.setDate(montag.getDate() - (montag.getDay() + 6) % 7);
-  const woche = new Map();
-  for (const f of ich.fahrten) if (f.zeit * 1000 >= montag) { const w = woche.get(f.nutzer) || { name: f.nutzer === ich.id ? 'Du' : f.name, n: 0, s: 0 }; w.n++; w.s += f.dauer; woche.set(f.nutzer, w); }
-  $('f-woche').textContent = woche.size ? 'Diese Woche: ' + [...woche.values()].sort((a, b) => b.s - a.s).map(w => `${w.name} ${w.n} ${w.n === 1 ? 'Fahrt' : 'Fahrten'}, ${minuten(w.s)}`).join(' · ') : 'Diese Woche noch keine Fahrt.';
+  const vorher = new Date(montag); vorher.setDate(vorher.getDate() - 7);
+  const leute = new Map([[ich.id, { name: 'Du', n: 0, s: 0, vor: 0 }], ...ich.freunde.map(f => [f.id, { name: f.name, n: 0, s: 0, vor: 0 }])]);
+  for (const f of ich.woche) { const w = leute.get(f.nutzer); if (!w) continue; if (f.zeit * 1000 >= montag) { w.n++; w.s += f.dauer; } else if (f.zeit * 1000 >= vorher) w.vor += f.dauer; }
+  const alle = [...leute.values()].sort((a, b) => b.s - a.s || b.vor - a.vor), oben = Math.max(1800, ...alle.flatMap(w => [w.s, w.vor]));
+  $('f-woche').innerHTML = `<h3>Diese Woche</h3>` + alle.map(w => `<div class="w-zeile${w.name === 'Du' ? ' du' : ''}"><span class="w-name">${sicher(w.name)}</span>
+    <span class="w-balken"><i style="width:${w.s / oben * 100}%"></i>${w.vor ? `<b style="left:${w.vor / oben * 100}%" title="Vorwoche"></b>` : ''}</span>
+    <span class="w-zahl">${w.n ? `${minuten(w.s)} <small>${w.n} ${w.n === 1 ? 'Fahrt' : 'Fahrten'}</small>` : '<small>noch nicht</small>'}</span>
+    <span class="w-vor">${w.vor ? `Vorwoche ${minuten(w.vor)}` : ''}</span></div>`).join('');
   $('f-liste').innerHTML = ich.fahrten.slice(0, 20).map(f => {
     const ws = f.trainings.map(id => TRAININGS.find(w => w.id === id)).filter(Boolean), w = ws[0], eigen = f.nutzer === ich.id;
     if (!w) return '';

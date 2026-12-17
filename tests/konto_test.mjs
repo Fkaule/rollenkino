@@ -89,6 +89,8 @@ try {
   const k = (await felix.konto()).ich.fahrten.find(x => x.name !== 'Felix');
   assert.deepEqual([k.watt, k.hf], [null, null], 'ohne Freigabe werden Watt und Puls nicht gespeichert');
   assert.equal((await dritter.konto()).ich.fahrten.length, 0);
+  assert.equal((await dritter.konto()).ich.woche.length, 0, 'Wochenvergleich nur unter Freunden');
+  const wk = (await klaus.konto()).ich.woche; assert.ok(wk.length >= 2 && wk.every(x => Object.keys(x).join() === 'nutzer,zeit,dauer'), 'Wochenvergleich: nur Zeit und Dauer');
   await felix.ruf('ich', { werte: false });
   assert.deepEqual((await klaus.konto()).ich.fahrten.filter(x => x.name === 'Felix').map(x => [x.watt, x.hf]), [[null, null]], 'Freigabe zurückgenommen: Werte gelöscht');
   await dritter.ruf('freund/weg', { id: ersteId }); await dritter.ruf('fahrt/weg', { zeit });
