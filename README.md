@@ -2,7 +2,7 @@
 
 ![Rollenkino](bilder/banner.png)
 
-Intervalltraining auf dem Smart-Trainer, bei dem das YouTube-Video die Hauptsache ist. Vom Training ist nur eine schmale Leiste zu sehen. Kurz vor einem Intervall hält das Video an und Musik läuft, ebenso bei zu hohem Puls.
+Intervalltraining auf dem Smart-Trainer, bei dem das YouTube-Video die Hauptsache ist. Vom Training ist nur eine schmale Leiste zu sehen. Kurz vor einem Intervall hält das Video an und Musik läuft, ebenso wenn der Puls voraussichtlich länger über der Grenze bleibt.
 
 ## Starten
 
@@ -27,10 +27,14 @@ Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, 
 - Trainer über Bluetooth FTMS (Kickr Core): Leistung und Trittfrequenz lesen, im ERG-Modus die Zielleistung setzen.
 - Pulsgurt über Bluetooth (Heart Rate Service).
 - Beenden (X oder Esc) hält die Fahrt an und fragt: Speichern, Verwerfen oder Weiterfahren. Verwerfen schickt nichts an das Konto und löscht lokal die zwischengespeicherte Datei in `fahrten/`; gesehene Videos und Stellen bleiben gemerkt.
-- Einstellung „Video immer an“: das Video läuft die ganze Fahrt, vor jedem Intervall und bei zu hohem Puls kommt nur ein kurzer Hinweis, die Töne bleiben.
+- Einstellung „Video immer an“: das Video läuft die ganze Fahrt, vor jedem Intervall kommt nur ein kurzer Hinweis, die Töne bleiben.
 - 10 s vor einem Intervall geht das Video aus: die Kurve wächst aus der Leiste nach oben und zoomt auf das Intervall, Watt und Puls gleiten mit, das Video wird dunkel. In der Mitte steht ein Ring mit der Zeit, dazu läuft Musik. Danach sinkt alles wieder in die Leiste zurück. Um den Ring läuft eine Animation im Takt der Musik (bei Spotify im Takt der Trittfrequenz, weil der eingebettete Player keine Klangdaten herausgibt).
 - Wie lange das Video aus bleibt: bei einem starken Intervall (Einstellung „Video aus ab“, voreingestellt 106 % der FTP) bis zu dessen Ende, bei einem leichteren 20 s. Ist die Erholung bis zum nächsten Intervall kürzer als „Video erst ab“ (voreingestellt 90 s), bleibt das Video aus.
-- Puls 10 s über der Grenze: das Video geht für 20 s aus, Hinweis und Musik, danach 2 min Ruhe vor dem nächsten Hinweis. Die Vorgabe bleibt, wie sie ist.
+- Pulsmodell (`js/puls.js`): hoher Puls ist kein Problem, nur wer lange über der Grenze fährt, kann sich nicht mehr auf das Video konzentrieren. Das Modell rechnet jede Sekunde mit dem kommenden Leistungsprofil voraus und schaltet das Video nur aus, wenn der Puls voraussichtlich mindestens 1 min über der Grenze bleibt (aus ab Grenze + 1, wieder an unter Grenze − 3, damit es nicht flackert). Kein Hinweis, die Ansicht zeigt das Intervall oder den laufenden Abschnitt.
+  - Aufbau: Pulskinetik als lineares System erster Ordnung, angetrieben von der Leistung, mit einem schnellen Anteil (Zeitkonstante τ, beim Abfall 1,5 τ) und einem langsamen für die kardiovaskuläre Drift (τ_lang): Puls = a + b1·x1 + b2·x2, dx/dt = (P − x)/τ. Dazu eine Korrektur aus dem gemessenen Puls (10 s gemittelt) für Tagesform und Wärme.
+  - Lernen: nach jeder Fahrt mit Puls (ab 15 min) passt der Browser a, b1, b2 per kleinster Quadrate an, τ und τ_lang über ein Raster, und hängt die Werte an den Verlauf. Die Vorhersage mittelt die letzten fünf Fahrten. An zwei echten Fahrten lag der Puls zwei bis drei Minuten voraus im Mittel 3 bis 4 Schläge daneben (ohne Modell 9 bis 15).
+  - Endseite „Puls und Leistung“: Dauerpuls bei 150 W, Schläge je 100 W, Reaktionszeit, Anteil der Drift und der Verlauf über die Fahrten. Weicht der Dauerpuls bei 150 W um 5 Schläge oder mehr vom Mittel der Fahrten davor ab (ab drei Fahrten), steht es dort.
+  - Grundlagen: [Mazzoleni u. a. 2016](https://doi.org/10.1007/s12283-015-0193-3) (Pulsdynamik beim Radfahren, angetrieben von der Leistung), [Coyle und González-Alonso 2001](https://pubmed.ncbi.nlm.nih.gov/11337829/) (kardiovaskuläre Drift).
 - Musik: eine Spotify-Playlist (Adresse auf der Startseite; ganze Lieder nur, wenn man im selben Browser bei Spotify angemeldet ist, sonst kurze Ausschnitte), sonst Dateien im Ordner `musik/` (mp3, m4a, ogg, wav, flac), sonst ein einfacher Takt aus dem Rechner.
 - Am Ende Sterne für das Training vergeben; die Karten zeigen den Schnitt, der Filter „Bewertet“ die besten zuerst (bleibt im Browser).
 - Aufzeichnung als FIT-Datei in `fahrten/`, jede Minute zwischengespeichert, eine Runde je Abschnitt. Der Download heißt `Rollenkino - Name des Trainings.fit`, in `fahrten/` kommen Datum und Uhrzeit dazu.
@@ -39,7 +43,7 @@ Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, 
 
 Unten links in der Leiste: **Pause**, **Ändern** und **Beenden**. „Beenden“ geht jederzeit, zum Beispiel mitten im Ausfahren, und speichert alles bis dahin. „Ändern“ (Taste E) hält die Fahrt an und führt zurück zur Startseite. Dort lassen sich Pulsgrenze, FTP, Video, Musik oder das Training ändern, auch Trainer und Pulsgurt neu verbinden. „Weiterfahren“ macht an derselben Stelle weiter. Ein anderes Training beginnt von vorn, die Aufzeichnung bleibt eine einzige Fahrt.
 
-Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 % (auch über die Knöpfe in der Leiste), Pfeil rechts Abschnitt überspringen, N Video als gesehen abhaken und weiter, H Leiste aus und ein, F Vollbild, Esc beenden. Im Simulator setzt P den Puls über die Grenze, um den Hinweis anzusehen.
+Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 % (auch über die Knöpfe in der Leiste), Pfeil rechts Abschnitt überspringen, N Video als gesehen abhaken und weiter, H Leiste aus und ein, F Vollbild, Esc beenden. Im Simulator setzt P den Puls über die Grenze, zum Ausprobieren des Pulsmodells.
 
 ## Konto
 
@@ -47,9 +51,9 @@ Server ohne fremde Pakete in `konto/server.js` (Node, SQLite), auf Fly.io. Er li
 
 - **Anmeldung:** Google, nur die Kennnummer (`openid`), kein Name, keine Mail.
 - **Abgleich:** beim Öffnen, jede Minute der Fahrt, am Ende und bei Änderungen. Die Regeln stehen in `js/abgleich.js` und gelten im Browser und auf dem Server: gesehen bleibt gesehen, sonst gewinnt die weitere Stelle im Video, bei der Playlist das zuletzt gelaufene Video.
-- **Nur im Browser:** FTP, Gewicht, Pulsgrenze, Intensität.
+- **Nur im Browser:** FTP, Gewicht, Pulsgrenze, Intensität, Pulsmodell und sein Verlauf.
 - **Freunde:** über einen Einladungslink, sieben Tage gültig. Neue Konten gibt es nur über einen Link des Gastgebers, das ist, wer sich auf dem Server als Erster angemeldet hat; Links von anderen verbinden nur bestehende Konten. Sichtbar sind Training, Dauer, Intensität und Sterne, dazu Watt und Puls, wenn der Fahrer es im Konto erlaubt.
-- **Strava:** Upload der FIT-Datei, wenn man am Ende der Fahrt „Zu Strava hochladen“ antippt. Am Ende gibt es außerdem die FIT-Datei für Garmin und ein Bild der Fahrt (`js/bild.js`, ohne FTP), das man in Strava von Hand anhängt; Bilder nimmt Strava über die Schnittstelle nicht an.
+- **Strava:** Upload der FIT-Datei, wenn man am Ende der Fahrt „Zu Strava hochladen“ antippt. Am Ende gibt es außerdem die FIT-Datei für Garmin und ein Bild der Fahrt (`js/bild.js`, ohne FTP, auf Wunsch mit dem Vorschaubild des Videos im Hintergrund), das man in Strava von Hand anhängt; Bilder nimmt Strava über die Schnittstelle nicht an.
 - **Spotify:** der eingebettete Player kann nicht bei einem bestimmten Lied einer Playlist anfangen. Die App merkt sich deshalb, das wievielte Lied zuletzt lief, und spult beim ersten Intervall bis zum nächsten vor (kurz hörbar, knapp 1 s je Lied, höchstens 12 Lieder je Musikstart, den Rest beim nächsten Intervall).
 
 Veröffentlichen: `konto/deploy.sh` (prüft zuerst mit `npm test`). GitHub Pages folgt `main` von selbst, Fly nicht.
@@ -89,6 +93,7 @@ Bei Antritten von 15 s kommt der ERG-Modus kaum hinterher: dafür selbst kräfti
 - `js/app.js`: Ablauf der Fahrt
 - `js/trainings.js`: die Trainings (Abschnitte in Prozent der FTP)
 - `js/test.js`: Auswertung der FTP-Tests
+- `js/puls.js`: Pulsmodell, Vorhersage und Lernen
 - `js/geraete.js`: Bluetooth und Simulator
 - `js/medien.js`: YouTube, Musik, Signaltöne
 - `js/fit.js`: FIT-Export

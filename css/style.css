@@ -154,12 +154,15 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #ende .karte > img { height: 64px; margin-bottom: 22px; }
 #ende h1 { margin: 0; font-size: 40px; font-weight: 800; letter-spacing: -.028em; line-height: 1.1; }
 #e-titel { color: var(--leise); margin: 4px 0 22px; }
+#e-puls { background: var(--flaeche); border-radius: 20px; padding: 22px 26px; margin-bottom: 26px; }
+#e-pulssatz { margin: 0 0 12px; line-height: 1.45; }
+#e-pulsverlauf svg { width: 100%; max-width: 600px; display: block; }
 #e-test { background: var(--flaeche); border-radius: 20px; padding: 22px 26px; margin-bottom: 26px; }
-#e-test h2 { margin: 0 0 14px; }
-#e-testwerte { display: flex; flex-wrap: wrap; gap: 16px 36px; margin-bottom: 18px; }
-#e-testwerte div { display: flex; flex-direction: column; }
-#e-testwerte b { font-size: 26px; font-weight: 600; }
-#e-testwerte span { color: var(--leise); font-size: 13px; }
+#e-test h2, #e-puls h2 { margin: 0 0 14px; }
+#e-testwerte, #e-pulswerte { display: flex; flex-wrap: wrap; gap: 16px 36px; margin-bottom: 18px; }
+#e-testwerte div, #e-pulswerte div { display: flex; flex-direction: column; }
+#e-testwerte b, #e-pulswerte b { font-size: 26px; font-weight: 600; }
+#e-testwerte span, #e-pulswerte span { color: var(--leise); font-size: 13px; }
 #e-zahlen { display: flex; flex-wrap: wrap; gap: 20px 40px; margin-bottom: 26px; }
 #e-zahlen div { display: flex; flex-direction: column; }
 #e-zahlen b { font-size: 30px; font-weight: 600; }
@@ -531,3 +534,5 @@ button { touch-action: manipulation; }
 #schluss .reihe { justify-content: flex-end; }
 #schluss button:not(.haupt) { background: var(--linie); }
 #b-verwerfen { color: var(--warn); }
+#e-bildvorschau { width: 100%; max-width: 220px; aspect-ratio: 1; border-radius: 12px; display: block; margin: 0 0 10px; }
+#e-bildvideo-zeile { margin-bottom: 10px; }

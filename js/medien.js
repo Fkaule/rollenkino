@@ -192,6 +192,7 @@ export function videoWechseln(text, film) {
 }
 export const video = {
   // hält nur an, was gerade läuft, und setzt nur fort, was es selbst angehalten hat
+  id: () => bereit() ? kennung() : null,    // das Video, das gerade geladen ist
   halt() { if (bereit() && [1, 3].includes(yt.getPlayerState())) { yt.pauseVideo(); selbstAngehalten = true; } },
   weiter() { if (bereit() && selbstAngehalten) yt.playVideo(); selbstAngehalten = false; },
   // geladen, aber noch nie gelaufen: der Browser verlangt einen Tipp auf das Video

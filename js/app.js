@@ -4,6 +4,7 @@ import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, angef
 import { fitDatei, kennzahlen } from './fit.js';
 import { fahrtBild } from './bild.js';
 import { auswerten } from './test.js';
+import { modell, zustand, schritt, messen, ueber, lernen, kennwerte, vergleich, verlauf } from './puls.js';
 import { meldenEinrichten, fehlerMerken } from './melden.js';
 import { auswahlEinrichten } from './auswahl.js';
 import { filmeEinrichten, filmRest } from './filme.js';
@@ -17,11 +18,12 @@ const VORLAUF = 10, NACHLAUF = 20;           // Video aus: Sekunden vor dem Star
 const TOUCH = matchMedia('(pointer: coarse)').matches;   // Handy und Tablet: Knöpfe statt Tasten
 const zielW = pct => Math.round(E.ftp * pct / 100 * S.bias);
 const vorgabe = l => l.frei ? 'mit voller Kraft' : `bei ${l.min === l.max ? zielW(l.min) : zielW(l.min) + ' bis ' + zielW(l.max)} W`;   // l: ein Lauf von Intervallen
-const PULS_ZEIT = 10, PULS_DAUER = 20, PULS_RUHE = 120;   // Puls so lange zu hoch, so lange Hinweis, so lange Ruhe danach
+const PULS_MIN = 60, PULS_LUECKE = 60;      // Video aus erst, wenn der Puls voraussichtlich so lange über der Grenze bleibt; kürzere Lücken überbrücken
+const PULS_RAND = 1, PULS_HYST = 3;         // aus erst ab Grenze + 1, wieder an erst unter Grenze − 3: sonst flackert es, wenn der Puls an der Grenze pendelt
 
 // ---------- Einstellungen (bleiben im Browser, mit Konto kommen die aus APP zusätzlich auf den Server) ----------
 const APP = ['quelle', 'spotify', 'videoAus', 'pauseMin', 'erg', 'videoImmer'];
-const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoImmer: false, videoAus: 106, pauseMin: 90, film: null, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
+const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoImmer: false, bildVideo: false, videoAus: 106, pauseMin: 90, film: null, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
 try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } catch {}
 const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
 
@@ -49,7 +51,7 @@ const S = {
   W: null, t: 0, zeit: 0, zuletzt: 0, uhr: 0, sek: -1, segK: 0, s: null,
   bias: 1, ziel: 0, v: 0, dist: 0, punkte: [], grenzen: [],
   still: 0, pauseHand: false, pause: false, phasen: [], phase: null,
-  hoch: 0, alarmBis: -1, alarmSperre: 0, alarm: false,
+  puls: null, pulsSek: -1, M: null, z: null, plan: [],
   laut: false, halt: false, auf: 0, p: 0, laeuft: false, name: '', namen: [],
 };
 
@@ -189,14 +191,23 @@ function phasen(W) {
 
 // Wie lange das gewählte Training Video zeigt, unterwegs nur der Rest
 function videoZeit() {
-  const w = TRAININGS.find(w => w.id === E.training), ab = w === S.W ? S.t : 0;
-  return { name: w.name, frei: w.D - ab - phasen(w).reduce((s, f) => s + Math.max(0, Math.min(f.ende, w.D) - Math.max(f.t, ab)), 0) };
+  const w = TRAININGS.find(w => w.id === E.training), ab = Math.floor(w === S.W ? S.t : 0), aus = new Uint8Array(w.D);
+  for (const f of [...phasen(w), ...pulsVorher(w, ab)]) aus.fill(1, Math.max(0, Math.floor(f.t)), Math.min(w.D, Math.ceil(f.ende)));
+  return { name: w.name, frei: aus.subarray(ab).filter(x => !x).length };
+}
+// Vorhergesagte Pulsphasen: unterwegs ab dem jetzigen Zustand, sonst ab Ruhe
+function pulsVorher(w, ab) {
+  if (E.videoImmer) return [];
+  const [m, z] = w === S.W && S.z ? [S.M, S.z] : [modell(E.ftp), zustand()];
+  return ueber(m, z, t => E.ftp * segBei(w, t).pct / 100 * (w === S.W ? S.bias : E.intensitaet / 100), ab, w.D, E.grenze + PULS_RAND)
+    .filter(l => l.ende - l.t >= PULS_MIN).map(l => ({ t: l.t - VORLAUF, ende: l.ende }));
 }
 
 // Training einsetzen: zum Start der Fahrt oder wenn unterwegs ein anderes gewählt wird
 function trainingSetzen() {
   S.W = TRAININGS.find(w => w.id === E.training);
-  S.t = 0; S.sek = -1; S.s = S.phase = null; S.hoch = 0; S.alarmBis = -1; S.alarmSperre = 0; S.alarm = false;
+  S.t = 0; S.sek = -1; S.s = S.phase = S.puls = null; S.pulsSek = -1;
+  S.plan = Array.from({ length: S.W.D }, (_, t) => segBei(S.W, t).pct);   // Vorgabe je Sekunde in % der FTP, für das Pulsmodell
   S.hoehe = Math.max(...S.W.seg.map(s => Math.max(s.a, s.b))) + 8;   // die Kurve nutzt ihre ganze Höhe bis zur stärksten Vorgabe
   S.von = S.vonZiel = 0; S.bis = S.bisZiel = S.W.D;
   if (S.punkte.length < 30) S.namen = [];    // gleich zu Beginn umentschieden: das erste zählt nicht
@@ -209,6 +220,7 @@ $('los').addEventListener('click', () => {
   trainingSetzen();
   S.phasen = phasen(S.W);
   S.bias = E.intensitaet / 100;
+  S.M = modell(E.ftp); S.z = zustand();      // Pulsmodell: gelernt aus den bisherigen Fahrten, der Zustand läuft über die ganze Fahrt
   const d = new Date(), zwei = n => String(n).padStart(2, '0');
   // Der Download heißt wie das Training. Im Ordner fahrten/ kommt der Zeitpunkt dazu, sonst überschriebe dieselbe Fahrt die vom letzten Mal.
   S.name = `${dateiname()} ${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())} ${zwei(d.getHours())}${zwei(d.getMinutes())}.fit`;
@@ -265,8 +277,8 @@ function takt() {
   if (!S.pause) fahren(dt);
   if (!S.W) return;                          // die Fahrt ist gerade zu Ende gegangen
 
-  // Video aus bei Pause, in den Phasen rund um die Intervalle und beim Pulshinweis; Musik läuft bei den letzten beiden
-  const laut = !S.pause && !!(S.phase || S.alarm && !E.videoImmer), halt = S.pause || laut;
+  // Video aus bei Pause, in den Phasen rund um die Intervalle und solange der Puls länger über der Grenze bleibt; Musik läuft bei den letzten beiden
+  const laut = !S.pause && !!S.phase, halt = S.pause || laut;
   if (laut !== S.laut) { S.laut = laut; laut ? musik.an() : musik.aus(); }
   if (halt !== S.halt) {                     // das Video läuft weiter, bis es verdeckt ist; zurück startet es sofort
     S.halt = halt; clearTimeout(S.auf);
@@ -292,6 +304,7 @@ function fahren(dt) {
   if (s.k !== S.segK) { S.segK = s.k; S.grenzen.push(S.punkte.length); }
   while (S.punkte.length < Math.floor(S.zeit)) {
     const vor = S.punkte[S.punkte.length - 1];
+    schritt(S.M, S.z, watt); messen(S.M, S.z, werte.hf);
     S.punkte.push({ t: Math.max(vor ? vor.t + 1 : 0, Math.round(Date.now() / 1000)), w: watt, hf: werte.hf, kad: werte.kad, v: S.v, dist: S.dist, soll: S.ziel, ...(s.seg.mess && { m: s.seg.mess, mk: s.k }) });
     if (S.punkte.length % 60 === 0) { S.sichert = speichern(); video.merken(); abgleichen(); }
   }
@@ -311,15 +324,20 @@ function fahren(dt) {
   // Manche Handys starten das Video erst nach einem Tipp darauf, danach läuft es von selbst
   if (TOUCH && !S.tipp && !S.halt && S.zeit > 6 && video.wartet()) { S.tipp = true; melden('Tippe einmal auf das Video', 8000); }
 
-  S.phase = S.phasen.find(f => S.t >= f.t && S.t < f.ende) || null;
+  if (sek !== S.pulsSek && !E.videoImmer) { S.pulsSek = sek; S.puls = pulsPhase(sek); }
+  S.phase = S.phasen.find(f => S.t >= f.t && S.t < f.ende) || (S.puls && S.t >= S.puls.t ? S.puls : null);
+}
 
-  // Puls zu hoch
-  S.hoch = werte.hf >= E.grenze ? S.hoch + dt : 0;
-  if (S.hoch >= PULS_ZEIT && S.t >= S.alarmSperre) {
-    S.alarmBis = S.t + PULS_DAUER; S.alarmSperre = S.t + PULS_DAUER + PULS_RUHE; S.hoch = 0;
-    if (E.videoImmer) melden(`Puls zu hoch: <b>${Math.round(werte.hf)}</b>, ruhig weitertreten`, PULS_DAUER * 1000);   // das Video bleibt, nur ein Hinweis
+// Puls: das Modell rechnet ab jetzt mit der Vorgabe bis zum Ende voraus. Das Video geht nur aus, wenn sich das lohnt:
+// der Puls bleibt voraussichtlich mindestens PULS_MIN über der Grenze. Dann aus wie vor einem Intervall, VORLAUF Sekunden vorher.
+const planW = t => E.ftp * (S.plan[t] ?? 0) / 100 * S.bias;
+function pulsPhase(sek) {
+  if (S.puls) {                              // bleibt, solange er bald wieder darüber ist
+    const l = ueber(S.M, S.z, planW, sek, S.W.D, E.grenze - PULS_HYST).find(l => l.t <= sek + PULS_LUECKE);
+    return l ? { t: S.puls.t, ende: l.ende } : null;
   }
-  S.alarm = S.t < S.alarmBis;
+  const l = ueber(S.M, S.z, planW, sek, S.W.D, E.grenze + PULS_RAND).find(l => l.ende - l.t >= PULS_MIN);
+  return l && l.t - sek <= VORLAUF ? { t: Math.max(sek, l.t - VORLAUF), ende: l.ende } : null;
 }
 
 function zeichnen() {
@@ -347,8 +365,9 @@ function zeichnen() {
   if (S.pause) {
     kopf = 'Pause'; gross = uhr(W.D - S.t); ton = '#8a98b3'; anteil = S.t / W.D;
     unten = S.pauseHand ? TOUCH ? 'weiter mit dem Knopf' : 'weiter mit der Leertaste' : werte.trainer ? 'lostreten, dann geht es weiter' : 'Trainer nicht verbunden';
-  } else if (!f) {
-    kopf = 'Puls zu hoch'; gross = Math.round(werte.hf); unten = `Grenze ${E.grenze}, ruhig weitertreten`; ton = '#ff4747'; anteil = (S.alarmBis - S.t) / PULS_DAUER;
+  } else if (f === S.puls && !W.laeufe.some(l => S.t < l.ende && l.t < f.ende && l.t - S.t <= 180)) {   // Puls über der Grenze, kein Intervall in den nächsten 3 min: der laufende Abschnitt
+    S.vonZiel = Math.max(0, f.t - 20); S.bisZiel = Math.min(W.D, f.ende + 40);
+    kopf = NAMEN[s.seg.art] || `Intervall ${s.seg.nr}`; gross = uhr(s.rest); unten = `bei ${S.ziel} W`; ton = farbe(s.pct); anteil = s.rest / s.seg.d;
   } else {
     S.vonZiel = Math.max(0, f.t - 20); S.bisZiel = Math.min(W.D, f.ende + 40);
     const l = W.laeufe.find(l => S.t < l.ende && l.ende > f.t) || W.laeufe[W.laeufe.length - 1];   // das laufende oder das nächste Intervall
@@ -503,7 +522,7 @@ const TUN = {
   ArrowDown: () => staerker(-5),
   ArrowRight: () => { if (S.s) S.t = S.s.seg.t0 + S.s.seg.d; },
   n: () => video.naechstes(),
-  p: () => { if (werte.sim) werte.hf = E.grenze + 25; },   // nur im Simulator: Puls über die Grenze, zum Ansehen des Hinweises
+  p: () => { if (werte.sim) werte.hf = E.grenze + 25; },   // nur im Simulator: Puls über die Grenze, zum Ausprobieren des Pulsmodells
   e: einstellungen,
   h: () => { $('leiste').classList.toggle('aus'); zahlenWege(); },
   f: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
@@ -550,6 +569,7 @@ async function beenden() {
   clearInterval(S.uhr);
   const W = S.W; S.W = null; S.id = W.id;
   if (E.erg) zielSetzen(null);
+  S.videoId = S.film?.id || video.id();       // für das Bild der Fahrt
   musik.aus(); video.merken(); video.halt();
   if (document.fullscreenElement) document.exitFullscreen();
   $('fahrt').hidden = true; $('ende').hidden = false;
@@ -568,20 +588,52 @@ async function beenden() {
     $('e-teilen').hidden = false; $('e-teilen').onclick = () => navigator.share({ files: [fit] }).catch(() => {});
   }
   testZeigen(auswerten(S.punkte));
+  pulsZeigen(S.simuliert ? null : lernen(S.punkte, S.punkte[0].t * 1000));   // das Pulsmodell lernt aus dieser Fahrt
   // Radfilm dieser Fahrt: ab einer Minute gesehen fragen, wie er war; ganz gesehen zählt auch ohne Sterne
   const fs = S.film && videoStelle(S.film.id);
   if (fs === 'x' || fs >= 60) { $('e-film').hidden = false; $('e-filmtitel').textContent = `Wie war „${S.film.titel}“?`; if (fs === 'x') filmNotieren(S.film, 0); }
   // Bild zum Teilen, schon jetzt gezeichnet: das Teilen-Menü öffnet sich nur direkt nach dem Antippen
   const d = new Date(S.punkte[0].t * 1000), art = `${W.kat} · ${Math.round(S.bias * 100)} %`;
-  fahrtBild({ titel: S.namen.join(' + '), art, datum: d.toLocaleDateString('de', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }), punkte: S.punkte, ftp: E.ftp, k }).then(blob => {
+  const bildMachen = () => fahrtBild({ titel: S.namen.join(' + '), art, datum: d.toLocaleDateString('de', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }), punkte: S.punkte, ftp: E.ftp, k, video: E.bildVideo && S.videoId }).then(blob => {
     const bild = S.bild = new File([blob], dateiname() + '.png', { type: 'image/png' }), teilen = TOUCH && navigator.canShare?.({ files: [bild] });
+    $('e-bildvorschau').src = URL.createObjectURL(bild); $('e-bildvorschau').hidden = false;
     $('e-bild').textContent = teilen ? 'Bild teilen' : 'Bild herunterladen'; $('e-bild').hidden = false;
     $('e-bild').onclick = () => teilen ? navigator.share({ files: [bild] }).catch(() => {}) : Object.assign(document.createElement('a'), { href: URL.createObjectURL(bild), download: bild.name }).click();
   }).catch(e => fehlerMerken('Bild: ' + e.message));
+  $('e-bildvideo-zeile').hidden = !S.videoId; $('e-bildvideo').checked = !!E.bildVideo;
+  $('e-bildvideo').onchange = () => { einstellen({ bildVideo: $('e-bildvideo').checked }); bildMachen(); };   // die Wahl bleibt für die nächste Fahrt
+  bildMachen();
   const rund = x => x ? Math.round(x) : null;
   fahrtFertig({ zeit: S.punkte[0].t, trainings: S.namen.map(n => TRAININGS.find(w => w.name === n).id), dauer: rund(k.sekunden), intensitaet: Math.round(S.bias * 100) },
     { watt: rund(k.watt), np: rund(k.np), hf: rund(k.hf), hfmax: rund(k.hfMax) }, !S.simuliert && S.punkte.length >= 300, dateiname(), fit);
 }
+// Puls und Leistung: die Kennwerte dieser Fahrt und ihr Verlauf über die bisherigen Fahrten
+function pulsZeigen(e) {
+  if (!e) return;
+  const k = kennwerte(e), v = vergleich(e), zahl = (wert, name) => `<div><b>${wert}</b><span>${name}</span></div>`;
+  $('e-puls').hidden = false;
+  $('e-pulswerte').innerHTML = zahl(Math.round(k.bei150), 'Dauerpuls bei 150 W') + zahl('+' + Math.round(k.je100), 'Schläge je 100 W mehr')
+    + zahl(e.tau + ' s', 'Reaktionszeit des Pulses') + zahl(Math.round(k.drift * 100) + ' %', 'davon Drift in langen Blöcken');
+  let satz = 'Das Modell hat aus dieser Fahrt gelernt. Ab drei Fahrten vergleicht es mit den vorigen.';
+  if (v) {
+    const d = Math.round(v.bei150), t = Math.round(v.tau * 100);
+    satz = Math.abs(d) >= 5 ? `Dein Puls liegt heute ${Math.abs(d)} Schläge ${d > 0 ? 'höher' : 'niedriger'} als sonst bei gleicher Leistung. `
+      + (d > 0 ? 'Das kann an Müdigkeit, Wärme, wenig Schlaf oder einem Infekt liegen.' : 'Das spricht für bessere Form, Erholung oder kühlere Luft.')
+      : `Puls und Leistung passen zusammen wie bei den letzten ${v.fahrten} Fahrten (${d >= 0 ? '+' : ''}${d} Schläge bei 150 W).`;
+    if (Math.abs(t) >= 30) satz += ` Der Puls reagiert ${t > 0 ? 'deutlich träger' : 'deutlich schneller'} als sonst (${t > 0 ? '+' : ''}${t} %).`;
+  }
+  $('e-pulssatz').textContent = satz;
+  // Verlauf: Dauerpuls bei 150 W je Fahrt, die heutige hervorgehoben
+  const liste = verlauf().slice(-30), werteL = liste.map(x => kennwerte(x).bei150);
+  if (liste.length < 2) return void ($('e-pulsverlauf').innerHTML = '');
+  const lo = Math.min(...werteL) - 4, hi = Math.max(...werteL) + 4, B = 600, H = 120, x = i => 20 + (B - 40) * i / (liste.length - 1), y = w => H - 20 - (H - 40) * (w - lo) / (hi - lo);
+  $('e-pulsverlauf').innerHTML = `<svg viewBox="0 0 ${B} ${H}" role="img" aria-label="Dauerpuls bei 150 W je Fahrt">`
+    + `<polyline points="${werteL.map((w, i) => x(i) + ',' + y(w)).join(' ')}" fill="none" stroke="#8a98b3" stroke-width="2"/>`
+    + werteL.map((w, i) => `<circle cx="${x(i)}" cy="${y(w)}" r="${i === liste.length - 1 ? 7 : 4}" fill="${i === liste.length - 1 ? '#ff6345' : '#8a98b3'}"><title>${new Date(liste[i].datum).toLocaleDateString('de')}: ${Math.round(w)}</title></circle>`).join('')
+    + `<text x="20" y="14" fill="#8a98b3" font-size="13">Dauerpuls bei 150 W, je Fahrt</text>`
+    + `<text x="${B - 20}" y="${H - 2}" fill="#8a98b3" font-size="13" text-anchor="end">heute ${Math.round(werteL.at(-1))}</text></svg>`;
+}
+
 // FTP-Test: Werte in Watt und Watt je kg, die FTP übernimmt erst ein Klick (sie bleibt im Browser)
 function testZeigen(t) {
   if (!t || S.simuliert) return;

@@ -35,14 +35,14 @@
 
   <div id="quellen">
     <label><span class="kopf"><img src="bilder/video.svg" alt=""><span><b>Video</b>
-      <small>Läuft beim Einfahren, in den Pausen und in leichten Intervallen. Wird es hart oder der Puls zu hoch, geht es aus.</small></span></span>
+      <small>Läuft beim Einfahren, in den Pausen und in leichten Intervallen. Wird es hart oder bleibt der Puls voraussichtlich länger über der Grenze, geht es aus.</small></span></span>
       <input id="quelle" data-e="quelle" type="text" placeholder="YouTube-Playlist oder Video" spellcheck="false">
       <button type="button" id="b-auswahl" hidden></button>
       <span class="hinweis"><span id="merker"></span> <button id="b-vergessen" class="klein" hidden></button></span>
       <span class="hinweis" id="weiter" hidden></span>
     </label>
     <label><span class="kopf"><img src="bilder/musik.svg" alt=""><span><b>Musik</b>
-      <small>Übernimmt, sobald das Video ausgeht: kurz vor dem Intervall, in harten Intervallen und bei zu hohem Puls.</small></span></span>
+      <small>Übernimmt, sobald das Video ausgeht: kurz vor dem Intervall, in harten Intervallen und wenn der Puls länger über der Grenze bleibt.</small></span></span>
       <input id="spotify-adresse" data-e="spotify" type="text" placeholder="Spotify-Playlist, freiwillig" spellcheck="false">
       <span class="hinweis" id="s-hinweis"></span>
     </label>
@@ -61,7 +61,7 @@
     <div class="block">
       <h2>Fahrer</h2>
       <label><span><b>FTP</b><small>Leistung, die du etwa 1 h hältst</small></span><input data-e="ftp" type="number" min="80" max="500"><i>W</i></label>
-      <label><span><b>Pulsgrenze</b><small>Darüber geht das Video aus</small></span><input data-e="grenze" type="number" min="100" max="220"><i>Schläge</i></label>
+      <label><span><b>Pulsgrenze</b><small>Bleibt er voraussichtlich mindestens eine Minute darüber, geht das Video aus</small></span><input data-e="grenze" type="number" min="100" max="220"><i>Schläge</i></label>
       <label><span><b>Gewicht</b></span><input data-e="gewicht" type="number" min="40" max="150"><i>kg</i></label>
     </div>
     <div class="block">
@@ -84,7 +84,7 @@
   <div id="laengen" class="filter"></div>
   <div id="trainings"></div>
 
-  <p class="hinweis tasten"><span><kbd>Leertaste</kbd>Pause</span><span><kbd>↑</kbd><kbd>↓</kbd>Intensität</span><span><kbd>→</kbd>Abschnitt überspringen</span><span><kbd>N</kbd>Video gesehen, weiter</span><span><kbd>E</kbd>Einstellungen und Training ändern</span><span><kbd>H</kbd>Leiste aus und ein</span><span><kbd>F</kbd>Vollbild</span><span><kbd>Esc</kbd>beenden</span><span><kbd>P</kbd>Puls zu hoch (nur Simulator)</span></p>
+  <p class="hinweis tasten"><span><kbd>Leertaste</kbd>Pause</span><span><kbd>↑</kbd><kbd>↓</kbd>Intensität</span><span><kbd>→</kbd>Abschnitt überspringen</span><span><kbd>N</kbd>Video gesehen, weiter</span><span><kbd>E</kbd>Einstellungen und Training ändern</span><span><kbd>H</kbd>Leiste aus und ein</span><span><kbd>F</kbd>Vollbild</span><span><kbd>Esc</kbd>beenden</span><span><kbd>P</kbd>Puls hoch (nur Simulator)</span></p>
 
   <div id="wahl">
     <div>
@@ -158,6 +158,7 @@
       <div id="e-testwerte"></div>
       <button id="e-ftp" class="haupt"></button>
     </div>
+    <div id="e-puls" hidden><h2>Puls und Leistung</h2><div id="e-pulswerte"></div><p id="e-pulssatz"></p><div id="e-pulsverlauf"></div></div>
     <div id="e-bewertung"><span>Wie hat dir das Training gefallen?</span><span id="e-sterne"><button data-n="1">★</button><button data-n="2">★</button><button data-n="3">★</button><button data-n="4">★</button><button data-n="5">★</button></span></div>
     <div id="e-film" hidden><span id="e-filmtitel"></span><span id="e-filmsterne"><button data-n="1">★</button><button data-n="2">★</button><button data-n="3">★</button><button data-n="4">★</button><button data-n="5">★</button></span></div>
     <div id="e-sichern">
@@ -165,7 +166,7 @@
       <div class="wege">
         <div><h3>Strava</h3><button id="e-strava-los" class="haupt" hidden>Zu Strava hochladen</button><a class="knopf" id="e-strava-hand" href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava-Upload öffnen</a><small id="e-strava-tipp">Dort die Datei für Garmin und andere hochladen.</small></div>
         <div><h3>Garmin und andere</h3><a class="knopf" id="e-laden">Datei herunterladen</a><button id="e-teilen" hidden>Datei teilen oder sichern</button><button id="e-zeigen" hidden>Datei im Finder zeigen</button><small>FIT-Datei. In Garmin Connect über <a href="https://connect.garmin.com/modern/import-data" target="_blank" rel="noopener">Daten importieren</a>.</small></div>
-        <div><h3>Bild</h3><button id="e-bild" hidden>Bild teilen</button><small>Mit Kurve und Kennzahlen, zum Anhängen in Strava oder zum Verschicken.</small></div>
+        <div><h3>Bild</h3><img id="e-bildvorschau" alt="Bild der Fahrt" hidden><label class="haken" id="e-bildvideo-zeile" hidden><input id="e-bildvideo" type="checkbox"><span><b>Video im Hintergrund</b></span></label><button id="e-bild" hidden>Bild teilen</button><small>Mit Kurve und Kennzahlen, zum Anhängen in Strava oder zum Verschicken.</small></div>
       </div>
     </div>
     <div class="reihe">

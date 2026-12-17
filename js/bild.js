@@ -1,11 +1,19 @@
 // Bild einer Fahrt zum Teilen (Strava, Nachrichten): Logo, Name, die Vorgabe als Farbflächen und darüber die gefahrene Leistung.
 // Ohne FTP auf dem Bild. punkte wie in fit.js, dazu je Sekunde soll (Watt, wie in dem Moment vorgegeben).
+// video: YouTube-Kennung, dann liegt das Vorschaubild des Videos abgedunkelt im Hintergrund.
 import { farbe } from './trainings.js';
 
-export async function fahrtBild({ titel, art, datum, punkte, ftp, k }) {
+export async function fahrtBild({ titel, art, datum, punkte, ftp, k, video }) {
   const B = 1080, c = Object.assign(document.createElement('canvas'), { width: B, height: B }), g = c.getContext('2d');
   const schrift = (gr, dick = 600) => `${dick} ${gr}px Inter, -apple-system, "Helvetica Neue", sans-serif`, L = 72, R = B - 72;
   g.fillStyle = '#0b1120'; g.fillRect(0, 0, B, B);
+  const vor = video && await vorschau(video);
+  if (vor) {                                   // 16:9 auf das Quadrat: Höhe füllen, Mitte zeigen, dann abdunkeln, oben und unten stärker
+    const h = B, w = vor.naturalWidth * B / vor.naturalHeight; g.drawImage(vor, (B - w) / 2, 0, w, h);
+    const dunkel = g.createLinearGradient(0, 0, 0, B);
+    [[0, .85], [.35, .5], [.62, .6], [1, .93]].forEach(([o, a]) => dunkel.addColorStop(o, `rgba(11,17,32,${a})`));
+    g.fillStyle = dunkel; g.fillRect(0, 0, B, B);
+  }
   const schein = g.createRadialGradient(B * .85, 0, 0, B * .85, 0, 700); schein.addColorStop(0, 'rgba(255,99,69,.16)'); schein.addColorStop(1, 'rgba(255,99,69,0)');
   g.fillStyle = schein; g.fillRect(0, 0, B, B);
 
@@ -50,4 +58,13 @@ export async function fahrtBild({ titel, art, datum, punkte, ftp, k }) {
     g.fillStyle = '#f4f6fb'; g.font = schrift(46, 700); g.fillText(wert, xx, 968, breite - 30);
   });
   return new Promise(r => c.toBlob(r, 'image/png'));
+}
+
+// Vorschaubild in der besten Größe, die es gibt (maxresdefault fehlt bei manchen Videos). i.ytimg.com erlaubt das Zeichnen ins Canvas.
+async function vorschau(id) {
+  for (const name of ['maxresdefault', 'hq720', 'mqdefault']) {
+    const b = Object.assign(new Image(), { crossOrigin: 'anonymous', src: `https://i.ytimg.com/vi/${id}/${name}.jpg` });
+    try { await b.decode(); if (b.naturalWidth > 120) return b; } catch {}
+  }
+  return null;
 }
