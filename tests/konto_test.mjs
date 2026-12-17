@@ -15,7 +15,7 @@ z = zusammen({ bewertungen: { a: [{ datum: '2026-12-01', sterne: 3, am: 17960832
 assert.deepEqual(z.bewertungen.a.map(b => b.sterne), [2, 5], 'geänderte Bewertung ersetzt die alte');
 assert.equal(zusammen({ app: { am: 3, erg: true } }, { app: { am: 0, erg: false } }).app.erg, true, 'ein frisches Gerät überschreibt keine Einstellungen');
 const s = saeubern(JSON.parse(`{"videos":{"__proto__":{"x":1},"${V}":"<b>","${X}":12},"app":{"am":1,"quelle":"q","ftp":250,"gewicht":70,"grenze":170},"stellen":[1],"bewertungen":{"a":[{"datum":"x","sterne":9}]}}`));
-assert.deepEqual([s.videos, s.bewertungen, 'ftp' in s.app, 'gewicht' in s.app, 'grenze' in s.app], [{ [X]: 12 }, { a: [] }, false, false, false], 'nur Bekanntes, keine Körperdaten');
+assert.deepEqual([s.videos, s.bewertungen, 'ftp' in s.app, 'gewicht' in s.app, 'grenze' in s.app], [{ [X]: 12 }, { a: [] }, true, true, true], 'nur Bekanntes; FTP, Gewicht und Pulsgrenze fürs eigene Konto');
 assert.deepEqual(saeubern({ stellen: { PLabcdefghijkl: { id: V, zeit: 1, am: 1, auswahl: [X, '<b>', V] } } }).stellen.PLabcdefghijkl.auswahl, [X, V], 'ausgesuchte Videos bleiben in ihrer Reihenfolge');
 assert.equal(({}).x, undefined);
 for (const unsinn of [null, 5, 'x', [], { videos: null, app: 5 }]) zusammen(saeubern(unsinn), saeubern(unsinn));
@@ -69,7 +69,8 @@ try {
   const handy = neu(); starten.sub = '111'; await handy.kette('/anmelden');
   assert.equal((await handy.konto()).ich.id, ersteId, 'dasselbe Konto');
   const st = await handy.ruf('stand', { app: { am: 0, quelle: '' } });
-  assert.deepEqual([st.videos[V], st.stellen.PLabcdefghijkl.zeit, st.app.quelle, st.app.ftp], [300, 300, 'PLabcdefghijkl', undefined]);
+  assert.deepEqual([st.videos[V], st.stellen.PLabcdefghijkl.zeit, st.app.quelle, st.app.ftp], [300, 300, 'PLabcdefghijkl', 250], 'FTP im eigenen Konto');
+  assert.equal((await handy.ruf('stand', { app: { am: 6, ftp: 9999, gewicht: 'viel', grenze: 165 } })).app.ftp, undefined, 'Unsinn wird verworfen');
 
   // Fahrten und Freunde
   const zeit = Math.round(Date.now() / 1000) - 3600, fahrt = { zeit, trainings: ['sweetspot37'], dauer: 2700, intensitaet: 100, watt: 180, np: 190, hf: 140, hfmax: 165 };
@@ -93,6 +94,7 @@ try {
   await felix.ruf('stand', { videos: { [X]: 'x' }, filme: { [V]: { sterne: 5, am: 1, titel: 'Ein Film', von: 'Jemand', sek: 1500 }, [X]: { sterne: 9, am: 1 } } });
   assert.deepEqual((await klaus.konto()).ich.filmtipps, [{ id: V, wer: 'Felix', sterne: 5, am: 1, titel: 'Ein Film', von: 'Jemand', sek: 1500 }], 'Filmtipps: nur gültige Radfilme, keine Playlist');
   assert.equal((await dritter.konto()).ich.filmtipps.length, 0, 'Filmtipps nur unter Freunden');
+  assert.ok(!/"(ftp|gewicht|grenze)"/.test(JSON.stringify(await klaus.konto())), 'FTP, Gewicht und Pulsgrenze sehen Freunde nie');
   const wk = (await klaus.konto()).ich.woche; assert.ok(wk.length >= 2 && wk.every(x => Object.keys(x).join() === 'nutzer,zeit,dauer'), 'Wochenvergleich: nur Zeit und Dauer');
   await felix.ruf('ich', { werte: false });
   assert.deepEqual((await klaus.konto()).ich.fahrten.filter(x => x.name === 'Felix').map(x => [x.watt, x.hf]), [[null, null]], 'Freigabe zurückgenommen: Werte gelöscht');

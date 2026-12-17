@@ -51,7 +51,8 @@ Server ohne fremde Pakete in `konto/server.js` (Node, SQLite), auf Fly.io. Er li
 
 - **Anmeldung:** Google, nur die Kennnummer (`openid`), kein Name, keine Mail.
 - **Abgleich:** beim Öffnen, jede Minute der Fahrt, am Ende und bei Änderungen. Die Regeln stehen in `js/abgleich.js` und gelten im Browser und auf dem Server: gesehen bleibt gesehen, sonst gewinnt die weitere Stelle im Video, bei der Playlist das zuletzt gelaufene Video.
-- **Nur im Browser:** FTP, Gewicht, Pulsgrenze, Intensität, Pulsmodell und sein Verlauf.
+- **Nur im eigenen Konto:** FTP, Gewicht und Pulsgrenze gehen mit auf alle Geräte; Freunde sehen sie nie (der Server gibt aus dem Stand anderer nur die Radfilme heraus).
+- **Nur im Browser:** Intensität, Pulsmodell und sein Verlauf.
 - **Freunde:** über einen Einladungslink, sieben Tage gültig. Neue Konten gibt es nur über einen Link des Gastgebers, das ist, wer sich auf dem Server als Erster angemeldet hat; Links von anderen verbinden nur bestehende Konten. Sichtbar sind Training, Dauer, Intensität und Sterne, dazu Watt und Puls, wenn der Fahrer es im Konto erlaubt.
 - **Strava:** Upload der FIT-Datei, wenn man am Ende der Fahrt „Zu Strava hochladen“ antippt. Am Ende gibt es außerdem die FIT-Datei für Garmin und ein Bild der Fahrt (`js/bild.js`, ohne FTP, auf Wunsch mit dem Vorschaubild des Videos im Hintergrund), das man in Strava von Hand anhängt; Bilder nimmt Strava über die Schnittstelle nicht an.
 - **Spotify:** der eingebettete Player kann nicht bei einem bestimmten Lied einer Playlist anfangen. Die App merkt sich deshalb, das wievielte Lied zuletzt lief, und spult beim ersten Intervall bis zum nächsten vor (kurz hörbar, knapp 1 s je Lied, höchstens 12 Lieder je Musikstart, den Rest beim nächsten Intervall).

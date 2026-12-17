@@ -21,8 +21,8 @@ const vorgabe = l => l.frei ? 'mit voller Kraft' : `bei ${l.min === l.max ? ziel
 const PULS_MIN = 60, PULS_LUECKE = 60;      // Video aus erst, wenn der Puls voraussichtlich so lange über der Grenze bleibt; kürzere Lücken überbrücken
 const PULS_RAND = 1, PULS_HYST = 3;         // aus erst ab Grenze + 1, wieder an erst unter Grenze − 3: sonst flackert es, wenn der Puls an der Grenze pendelt
 
-// ---------- Einstellungen (bleiben im Browser, mit Konto kommen die aus APP zusätzlich auf den Server) ----------
-const APP = ['quelle', 'spotify', 'videoAus', 'pauseMin', 'erg', 'videoImmer'];
+// ---------- Einstellungen (bleiben im Browser, mit Konto kommen die aus APP zusätzlich auf den Server, nur ins eigene Konto) ----------
+const APP = ['quelle', 'spotify', 'videoAus', 'pauseMin', 'erg', 'videoImmer', 'ftp', 'gewicht', 'grenze'];
 const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoImmer: false, bildVideo: false, videoAus: 106, pauseMin: 90, film: null, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
 try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } catch {}
 const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
@@ -652,7 +652,7 @@ function testZeigen(t) {
   $('e-testwerte').innerHTML = t.werte.map(([name, w, dauer]) => `<div><b>${w} W</b><span>${name} · ${dauer} · ${kg(w)} W/kg</span></div>`).join('');
   $('e-ftp').textContent = t.ftp === E.ftp ? `Neue FTP ${t.ftp} W, wie bisher` : `FTP ${t.ftp} W übernehmen (bisher ${E.ftp} W)`;
   $('e-ftp').disabled = t.ftp === E.ftp;
-  $('e-ftp').onclick = () => { einstellen({ ftp: t.ftp }); $('e-ftp').textContent = `FTP ist jetzt ${t.ftp} W`; $('e-ftp').disabled = true; };
+  $('e-ftp').onclick = () => { einstellen({ ftp: t.ftp, am: Date.now() }); baldAbgleichen(); $('e-ftp').textContent = `FTP ist jetzt ${t.ftp} W`; $('e-ftp').disabled = true; };
 }
 
 // Sterne: ein Klick bewertet diese Fahrt, ein weiterer ändert die Bewertung
