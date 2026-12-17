@@ -152,7 +152,7 @@ if (!navigator.bluetooth) {                  // z. B. DuckDuckGo, Safari, Firefo
 const geraet = (id, verbinden) => $(id).addEventListener('click', async () => {
   $(id).querySelector('em').textContent = 'Suche …';
   try { await verbinden(); }
-  catch (err) { if (err.name !== 'NotFoundError') { $('g-hinweis').textContent = 'Verbinden hat nicht geklappt: ' + err.message; fehlerMerken('Verbinden: ' + err.message); } }   // NotFoundError = Auswahl abgebrochen
+  catch (err) { if (err?.name !== 'NotFoundError') { const text = err?.message || String(err); $('g-hinweis').textContent = 'Verbinden hat nicht geklappt: ' + text; fehlerMerken('Verbinden: ' + text); } }   // NotFoundError = Auswahl abgebrochen
   geraeteZeigen();
 });
 geraet('b-trainer', trainerVerbinden); geraet('b-gurt', gurtVerbinden);

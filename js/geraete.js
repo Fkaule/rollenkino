@@ -5,7 +5,9 @@ const hoerer = new Set();
 export const beiAenderung = f => hoerer.add(f);
 const melde = () => hoerer.forEach(f => f());
 
-const FTMS = 0x1826, BIKE = 0x2AD2, PUNKT = 0x2AD9;
+// Kennungen ausgeschrieben: Bluefy (iPhone) nimmt keine Zahlen, sonst kommt kein Auswahlfenster
+const uuid = n => '0000' + n.toString(16) + '-0000-1000-8000-00805f9b34fb';
+const FTMS = uuid(0x1826), BIKE = uuid(0x2ad2), PUNKT = uuid(0x2ad9), LEISTUNG = uuid(0x1818), LEISTUNG_MESS = uuid(0x2a63);
 let punkt = null, wunsch, gesendet, beschaeftigt = false, gehoert = 0;
 
 // Indoor Bike Data: erst ein Flag-Wort, dann nur die Felder, die die Flags ankündigen, in fester Reihenfolge
@@ -26,7 +28,7 @@ async function trainerEinrichten(dev) {
   punkt = null; werte.erg = false;
   let ftms = null, leistung = null;
   try { ftms = await server.getPrimaryService(FTMS); } catch {}
-  try { leistung = await (await server.getPrimaryService('cycling_power')).getCharacteristic('cycling_power_measurement'); } catch {}
+  try { leistung = await (await server.getPrimaryService(LEISTUNG)).getCharacteristic(LEISTUNG_MESS); } catch {}
   if (!ftms && !leistung) throw new Error('Das Gerät meldet keine Leistung.');
   if (leistung) {
     leistung.addEventListener('characteristicvaluechanged', e => { werte.watt = Math.max(0, e.target.value.getInt16(2, true)); gehoert = performance.now(); });
@@ -72,7 +74,7 @@ async function verbinden(optionen, einrichten, feld) {
   werte[feld] = dev.name || 'verbunden'; melde();
 }
 
-export const trainerVerbinden = () => verbinden({ filters: [{ services: [FTMS] }, { services: ['cycling_power'] }], optionalServices: [FTMS, 'cycling_power'] }, trainerEinrichten, 'trainer');
+export const trainerVerbinden = () => verbinden({ filters: [{ services: [FTMS] }, { services: [LEISTUNG] }], optionalServices: [FTMS, LEISTUNG] }, trainerEinrichten, 'trainer');
 export const gurtVerbinden = () => verbinden({ filters: [{ services: ['heart_rate'] }] }, gurtEinrichten, 'gurt');
 
 // ERG: Zielleistung in Watt, null gibt den Trainer wieder frei, 'frei' schaltet auf flache Straße (für Tests mit voller Kraft:
