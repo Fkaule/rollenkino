@@ -3,6 +3,7 @@ import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, zielSetzen, simSt
 import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, angefangen, videoStand, videoStandSetzen, videoStelle, istPlaylist, auswahl, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, liedStelle, LOKAL } from './medien.js';
 import { fitDatei, kennzahlen } from './fit.js';
 import { fahrtBild } from './bild.js';
+import { auswerten } from './test.js';
 import { meldenEinrichten, fehlerMerken } from './melden.js';
 import { auswahlEinrichten } from './auswahl.js';
 import { filmeEinrichten, filmRest } from './filme.js';
@@ -14,11 +15,13 @@ const uhr = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':
 const NAMEN = { w: 'Einfahren', p: 'Erholung', c: 'Ausfahren' };
 const VORLAUF = 10, NACHLAUF = 20;           // Video aus: Sekunden vor dem Start eines Intervalls und, bei leichten Intervallen, danach
 const TOUCH = matchMedia('(pointer: coarse)').matches;   // Handy und Tablet: Knöpfe statt Tasten
+const zielW = pct => Math.round(E.ftp * pct / 100 * S.bias);
+const vorgabe = l => l.frei ? 'mit voller Kraft' : `bei ${l.min === l.max ? zielW(l.min) : zielW(l.min) + ' bis ' + zielW(l.max)} W`;   // l: ein Lauf von Intervallen
 const PULS_ZEIT = 10, PULS_DAUER = 20, PULS_RUHE = 120;   // Puls so lange zu hoch, so lange Hinweis, so lange Ruhe danach
 
 // ---------- Einstellungen (bleiben im Browser, mit Konto kommen die aus APP zusätzlich auf den Server) ----------
-const APP = ['quelle', 'spotify', 'videoAus', 'pauseMin', 'erg'];
-const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoAus: 106, pauseMin: 90, film: null, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
+const APP = ['quelle', 'spotify', 'videoAus', 'pauseMin', 'erg', 'videoImmer'];
+const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoImmer: false, videoAus: 106, pauseMin: 90, film: null, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
 try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } catch {}
 const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
 
@@ -176,6 +179,7 @@ window.rk = { S, E, werte };                 // zum Nachsehen in der Konsole
 // ein leichteres nur die ersten 20 s. Liegt bis zur nächsten Phase weniger als "Video erst ab", wachsen beide zusammen.
 function phasen(W) {
   const liste = [];
+  if (E.videoImmer) return liste;
   for (const l of W.laeufe) {
     const t = Math.max(0, l.t - VORLAUF), ende = l.max >= E.videoAus ? l.ende : Math.min(l.ende, l.t + NACHLAUF), vor = liste[liste.length - 1];
     if (vor && t - vor.ende < E.pauseMin) vor.ende = Math.max(vor.ende, ende); else liste.push({ t, ende });
@@ -250,6 +254,11 @@ function takt() {
   const jetzt = performance.now(), dt = Math.min(5, (jetzt - S.zuletzt) / 1000);
   S.zuletzt = jetzt;
 
+  // Rampentest: bleibt die Leistung 3 s deutlich unter der Vorgabe (oder hört das Treten auf), ist er geschafft. Vor der Pause prüfen.
+  const rampe = S.s?.seg.mess === 'rampe' && !S.pauseHand && !werte.sim && S.t - S.s.seg.t0 > 60;
+  S.schwach = rampe && (werte.watt ?? 0) < 0.8 * S.ziel ? (S.schwach || 0) + dt : 0;
+  if (S.schwach > 3) { S.t = S.s.seg.t0 + S.s.seg.d; S.schwach = S.still = 0; melden('Rampe geschafft, jetzt locker ausfahren', 5000); }
+
   // Pause von Hand oder von selbst, wenn niemand tritt
   S.still = werte.sim || werte.watt > 5 ? 0 : S.still + dt;
   S.pause = S.pauseHand || S.still > 4;
@@ -257,7 +266,7 @@ function takt() {
   if (!S.W) return;                          // die Fahrt ist gerade zu Ende gegangen
 
   // Video aus bei Pause, in den Phasen rund um die Intervalle und beim Pulshinweis; Musik läuft bei den letzten beiden
-  const laut = !S.pause && !!(S.phase || S.alarm), halt = S.pause || laut;
+  const laut = !S.pause && !!(S.phase || S.alarm && !E.videoImmer), halt = S.pause || laut;
   if (laut !== S.laut) { S.laut = laut; laut ? musik.an() : musik.aus(); }
   if (halt !== S.halt) {                     // das Video läuft weiter, bis es verdeckt ist; zurück startet es sofort
     S.halt = halt; clearTimeout(S.auf);
@@ -272,7 +281,7 @@ function fahren(dt) {
   if (S.t >= S.W.D) return beenden();
   const s = S.s = segBei(S.W, S.t);
   S.ziel = Math.round(E.ftp * s.pct / 100 * S.bias);
-  if (E.erg) zielSetzen(S.ziel);
+  if (E.erg) zielSetzen(s.seg.frei ? 'frei' : S.ziel);   // mit voller Kraft: der Trainer fährt wie eine flache Straße, S.ziel ist dann nur Richtwert (Simulator)
 
   // Tempo wie auf flacher Straße, nur für Strecke und Geschwindigkeit in der Datei
   const m = E.gewicht + 9, watt = werte.watt || 0;
@@ -283,7 +292,7 @@ function fahren(dt) {
   if (s.k !== S.segK) { S.segK = s.k; S.grenzen.push(S.punkte.length); }
   while (S.punkte.length < Math.floor(S.zeit)) {
     const vor = S.punkte[S.punkte.length - 1];
-    S.punkte.push({ t: Math.max(vor ? vor.t + 1 : 0, Math.round(Date.now() / 1000)), w: watt, hf: werte.hf, kad: werte.kad, v: S.v, dist: S.dist, soll: S.ziel });
+    S.punkte.push({ t: Math.max(vor ? vor.t + 1 : 0, Math.round(Date.now() / 1000)), w: watt, hf: werte.hf, kad: werte.kad, v: S.v, dist: S.dist, soll: S.ziel, ...(s.seg.mess && { m: s.seg.mess, mk: s.k }) });
     if (S.punkte.length % 60 === 0) { speichern(); video.merken(); abgleichen(); }
   }
 
@@ -293,6 +302,7 @@ function fahren(dt) {
     S.sek = sek;
     for (const l of S.W.laeufe) {
       if (l.t - sek >= 1 && l.t - sek <= 3) piep(660, 0.12);
+      if (E.videoImmer && l.t - sek === VORLAUF) melden(`Gleich Intervall ${l.nr}: ${uhr(l.ende - l.t)} ${vorgabe(l)}`, 6000);
       if (l.t === sek) piep(990, 0.5);
       if (l.ende === sek && l.ende - l.t >= 60) piep(440, 0.4);
     }
@@ -307,6 +317,7 @@ function fahren(dt) {
   S.hoch = werte.hf >= E.grenze ? S.hoch + dt : 0;
   if (S.hoch >= PULS_ZEIT && S.t >= S.alarmSperre) {
     S.alarmBis = S.t + PULS_DAUER; S.alarmSperre = S.t + PULS_DAUER + PULS_RUHE; S.hoch = 0;
+    if (E.videoImmer) melden(`Puls zu hoch: <b>${Math.round(werte.hf)}</b>, ruhig weitertreten`, PULS_DAUER * 1000);   // das Video bleibt, nur ein Hinweis
   }
   S.alarm = S.t < S.alarmBis;
 }
@@ -316,13 +327,13 @@ function zeichnen() {
   $('z-seg').textContent = s.seg.art === 'i' ? `Intervall ${s.seg.nr}/${W.laeufe.length}` : NAMEN[s.seg.art];
   $('z-rest').textContent = uhr(s.rest);
   $('z-watt').textContent = werte.watt ?? '·';
-  $('z-ziel').textContent = `Ziel ${S.ziel} W`;
+  $('z-ziel').textContent = s.seg.frei ? 'volle Kraft' : `Ziel ${S.ziel} W`;
   if ($('m-ziel')) $('m-ziel').textContent = `Ziel ${S.ziel} W`;
   $('z-intens').textContent = `${Math.round(S.bias * 100)} %`; $('z-intens').classList.toggle('anders', Math.round(S.bias * 100) !== 100);
   $('z-hf').textContent = werte.hf ? Math.round(werte.hf) : '·';
   $('z-hf').classList.toggle('warn', werte.hf >= E.grenze);
   $('z-kad').textContent = werte.kad ?? '·';
-  $('z-watt').classList.toggle('warn', s.seg.art === 'i' && werte.watt !== null && Math.abs(werte.watt - S.ziel) > 0.15 * S.ziel);
+  $('z-watt').classList.toggle('warn', s.seg.art === 'i' && !s.seg.frei && werte.watt !== null && Math.abs(werte.watt - S.ziel) > 0.15 * S.ziel);
   $('z-status').textContent = werte.sim ? 'Simulator' : !werte.trainer ? 'Trainer getrennt' : '';
   $('knoepfe').classList.toggle('pause', S.pauseHand); $('k-pause').textContent = S.pauseHand ? 'Weiter' : 'Pause';
   $('z-gesamt').textContent = 'noch ' + uhr(W.D - S.t);
@@ -331,7 +342,7 @@ function zeichnen() {
   if (!S.halt) return;                       // beim Ausblenden bleibt der letzte Stand stehen
 
   // Ansicht ohne Video: Ring mit der Zeit, links Leistung, rechts Puls, darunter der Ausschnitt des Trainings
-  const f = S.phase, watt = pct => Math.round(E.ftp * pct / 100 * S.bias);
+  const f = S.phase;
   let kopf, gross, unten, ton, anteil; S.vonZiel = 0; S.bisZiel = W.D;
   if (S.pause) {
     kopf = 'Pause'; gross = uhr(W.D - S.t); ton = '#8a98b3'; anteil = S.t / W.D;
@@ -345,17 +356,24 @@ function zeichnen() {
     if (S.t < l.t) {                         // davor: herunterzählen, bei einer kurzen Erholung zwischen zwei Intervallen genauso
       const lang = s.seg.art === 'p' ? Math.min(s.seg.d, l.t - f.t) : VORLAUF;
       gross = l.t - S.t > 60 ? uhr(l.t - S.t) : Math.ceil(l.t - S.t); anteil = 1 - (l.t - S.t) / lang;
-      unten = `dann ${uhr(l.ende - l.t)} bei ${l.min === l.max ? watt(l.min) : watt(l.min) + ' bis ' + watt(l.max)} W`;
+      unten = `dann ${uhr(l.ende - l.t)} ${vorgabe(l)}`;
       if (s.seg.art === 'p' && S.t > f.t + VORLAUF) kopf = `Erholung, gleich ${kopf}`;
-    } else { gross = uhr(l.ende - S.t); anteil = (l.ende - S.t) / (l.ende - l.t); unten = S.t < l.t + 4 ? 'Los' : `bei ${S.ziel} W`; }
+    } else { gross = uhr(l.ende - S.t); anteil = (l.ende - S.t) / (l.ende - l.t); unten = S.t < l.t + 4 ? 'Los' : s.seg.frei ? `im Schnitt ${schnitt(s.k)} W` : `bei ${S.ziel} W`; }
   }
   $('schau').style.setProperty('--ton', ton); S.ton = ton;
   $('s-kopf').textContent = kopf; $('s-gross').textContent = gross; $('s-unten').textContent = unten;
   $('s-bogen').style.strokeDashoffset = 578.05 * (1 - Math.max(0, Math.min(1, anteil)));
-  $('s-watt').textContent = werte.watt ?? '·'; $('s-watt').className = $('z-watt').className; $('s-ziel').textContent = `Ziel ${S.ziel} W`;
+  $('s-watt').textContent = werte.watt ?? '·'; $('s-watt').className = $('z-watt').className; $('s-ziel').textContent = $('z-ziel').textContent;
   $('s-hf').textContent = werte.hf ? Math.round(werte.hf) : '·'; $('s-hf').classList.toggle('warn', werte.hf >= E.grenze);
   $('s-herz').style.animationDuration = (60 / Math.max(40, werte.hf || 60)) + 's';
   $('s-kad').textContent = werte.kad ? `${werte.kad} U/min` : '';
+}
+
+// Mittlere Leistung im laufenden Abschnitt mit voller Kraft
+function schnitt(k) {
+  let n = 0, summe = 0;
+  for (let j = S.punkte.length - 1; j >= 0 && S.punkte[j].mk === k; j--) { n++; summe += S.punkte[j].w || 0; }
+  return n ? Math.round(summe / n) : werte.watt ?? 0;
 }
 
 // ---------- Übergang zwischen Video und Intervall-Ansicht ----------
@@ -529,6 +547,7 @@ async function beenden() {
   if (TOUCH && navigator.canShare?.({ files: [fit] })) {   // iPhone: in Dateien sichern oder an eine andere App geben
     $('e-teilen').hidden = false; $('e-teilen').onclick = () => navigator.share({ files: [fit] }).catch(() => {});
   }
+  testZeigen(auswerten(S.punkte));
   // Radfilm dieser Fahrt: ab einer Minute gesehen fragen, wie er war; ganz gesehen zählt auch ohne Sterne
   const fs = S.film && videoStelle(S.film.id);
   if (fs === 'x' || fs >= 60) { $('e-film').hidden = false; $('e-filmtitel').textContent = `Wie war „${S.film.titel}“?`; if (fs === 'x') filmNotieren(S.film, 0); }
@@ -543,6 +562,17 @@ async function beenden() {
   fahrtFertig({ zeit: S.punkte[0].t, trainings: S.namen.map(n => TRAININGS.find(w => w.name === n).id), dauer: rund(k.sekunden), intensitaet: Math.round(S.bias * 100) },
     { watt: rund(k.watt), np: rund(k.np), hf: rund(k.hf), hfmax: rund(k.hfMax) }, !S.simuliert && S.punkte.length >= 300, dateiname(), fit);
 }
+// FTP-Test: Werte in Watt und Watt je kg, die FTP übernimmt erst ein Klick (sie bleibt im Browser)
+function testZeigen(t) {
+  if (!t || S.simuliert) return;
+  const kg = x => (x / E.gewicht).toFixed(1).replace('.', ',');
+  $('e-test').hidden = false; $('e-testname').textContent = t.name;
+  $('e-testwerte').innerHTML = t.werte.map(([name, w, dauer]) => `<div><b>${w} W</b><span>${name} · ${dauer} · ${kg(w)} W/kg</span></div>`).join('');
+  $('e-ftp').textContent = t.ftp === E.ftp ? `Neue FTP ${t.ftp} W, wie bisher` : `FTP ${t.ftp} W übernehmen (bisher ${E.ftp} W)`;
+  $('e-ftp').disabled = t.ftp === E.ftp;
+  $('e-ftp').onclick = () => { einstellen({ ftp: t.ftp }); $('e-ftp').textContent = `FTP ist jetzt ${t.ftp} W`; $('e-ftp').disabled = true; };
+}
+
 // Sterne: ein Klick bewertet diese Fahrt, ein weiterer ändert die Bewertung
 $('e-sterne').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !S.id) return;

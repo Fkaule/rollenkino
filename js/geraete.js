@@ -75,12 +75,15 @@ async function verbinden(optionen, einrichten, feld) {
 export const trainerVerbinden = () => verbinden({ filters: [{ services: [FTMS] }, { services: ['cycling_power'] }], optionalServices: [FTMS, 'cycling_power'] }, trainerEinrichten, 'trainer');
 export const gurtVerbinden = () => verbinden({ filters: [{ services: ['heart_rate'] }] }, gurtEinrichten, 'gurt');
 
-// ERG: Zielleistung in Watt, null gibt den Trainer wieder frei. Es zählt immer der letzte Wunsch.
+// ERG: Zielleistung in Watt, null gibt den Trainer wieder frei, 'frei' schaltet auf flache Straße (für Tests mit voller Kraft:
+// Leistung über die Gänge, die Steuerung bleibt bei uns). Es zählt immer der letzte Wunsch.
 async function senden() {
   if (!punkt || beschaeftigt || wunsch === gesendet || wunsch === undefined) return;
   beschaeftigt = true;
   const w = wunsch;
-  try { await punkt.writeValueWithResponse(w === null ? Uint8Array.of(0x01) : Uint8Array.of(0x05, w & 0xFF, (w >> 8) & 0xFF)); gesendet = w; } catch {}
+  // 0x11 Simulation: Wind 0, Steigung 1 % (in 0,01 %), Rollwiderstand 0,004, Luftwiderstand 0,51 kg/m
+  const befehl = w === null ? Uint8Array.of(0x01) : w === 'frei' ? Uint8Array.of(0x11, 0, 0, 100, 0, 40, 51) : Uint8Array.of(0x05, w & 0xFF, (w >> 8) & 0xFF);
+  try { await punkt.writeValueWithResponse(befehl); gesendet = w; } catch {}
   beschaeftigt = false;
   if (wunsch !== gesendet) setTimeout(senden, 500);
 }

@@ -67,6 +67,7 @@
     <div class="block">
       <h2>App</h2>
       <label><span><b>Intensität</b><small>Macht das ganze Training leichter oder härter, auch während der Fahrt mit ↑ und ↓</small></span><input data-e="intensitaet" type="number" min="50" max="130" step="5"><i>%</i></label>
+      <label><span><b>Video immer an</b><small>Das Video läuft die ganze Fahrt, auch in harten Intervallen und bei hohem Puls. Die Töne vor jedem Intervall bleiben</small></span><input data-e="videoImmer" type="checkbox"></label>
       <label><span><b>Video aus ab</b><small>So harte Intervalle fährst du ganz ohne Video, bei leichteren kommt es nach 20 s zurück</small></span><input data-e="videoAus" type="number" min="50" max="200"><i>% FTP</i></label>
       <label><span><b>Video erst ab</b><small>Ist die Pause kürzer, bleibt das Video bis zum nächsten Intervall aus</small></span><input data-e="pauseMin" type="number" min="0" max="600" step="10"><i>s Pause</i></label>
       <label><span><b>ERG-Modus</b><small>Der Trainer stellt die Zielleistung selbst ein</small></span><input data-e="erg" type="checkbox"></label>
@@ -152,6 +153,11 @@
     <div id="e-zahlen"></div>
     <p class="hinweis" id="e-datei"></p>
     <p id="e-strava" role="status" hidden></p>
+    <div id="e-test" hidden>
+      <h2 id="e-testname"></h2>
+      <div id="e-testwerte"></div>
+      <button id="e-ftp" class="haupt"></button>
+    </div>
     <div id="e-bewertung"><span>Wie hat dir das Training gefallen?</span><span id="e-sterne"><button data-n="1">★</button><button data-n="2">★</button><button data-n="3">★</button><button data-n="4">★</button><button data-n="5">★</button></span></div>
     <div id="e-film" hidden><span id="e-filmtitel"></span><span id="e-filmsterne"><button data-n="1">★</button><button data-n="2">★</button><button data-n="3">★</button><button data-n="4">★</button><button data-n="5">★</button></span></div>
     <div id="e-sichern">

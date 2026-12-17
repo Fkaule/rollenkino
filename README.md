@@ -26,6 +26,7 @@ Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, 
 
 - Trainer über Bluetooth FTMS (Kickr Core): Leistung und Trittfrequenz lesen, im ERG-Modus die Zielleistung setzen.
 - Pulsgurt über Bluetooth (Heart Rate Service).
+- Einstellung „Video immer an“: das Video läuft die ganze Fahrt, vor jedem Intervall und bei zu hohem Puls kommt nur ein kurzer Hinweis, die Töne bleiben.
 - 10 s vor einem Intervall geht das Video aus: die Kurve wächst aus der Leiste nach oben und zoomt auf das Intervall, Watt und Puls gleiten mit, das Video wird dunkel. In der Mitte steht ein Ring mit der Zeit, dazu läuft Musik. Danach sinkt alles wieder in die Leiste zurück. Um den Ring läuft eine Animation im Takt der Musik (bei Spotify im Takt der Trittfrequenz, weil der eingebettete Player keine Klangdaten herausgibt).
 - Wie lange das Video aus bleibt: bei einem starken Intervall (Einstellung „Video aus ab“, voreingestellt 106 % der FTP) bis zu dessen Ende, bei einem leichteren 20 s. Ist die Erholung bis zum nächsten Intervall kürzer als „Video erst ab“ (voreingestellt 90 s), bleibt das Video aus.
 - Puls 10 s über der Grenze: das Video geht für 20 s aus, Hinweis und Musik, danach 2 min Ruhe vor dem nächsten Hinweis. Die Vorgabe bleibt, wie sie ist.
@@ -58,7 +59,9 @@ Geheimnisse bei Fly: `GOOGLE_ID`, `GOOGLE_SECRET`, `STRAVA_ID`, `STRAVA_SECRET`,
 
 Vorgaben in Prozent der FTP, Bereiche nach Coggan. Die Stufe ist eine Einschätzung.
 
-23 Trainings folgen im Aufbau (Anzahl, Dauer, meist auch Pausen) einer Quelle, die unten auf der Startseite beim gewählten Training verlinkt ist. Die übrigen sind selbst zusammengestellt aus den üblichen Bausteinen des Radtrainings.
+24 Trainings folgen im Aufbau (Anzahl, Dauer, meist auch Pausen) einer Quelle, die unten auf der Startseite beim gewählten Training verlinkt ist. Die übrigen sind selbst zusammengestellt aus den üblichen Bausteinen des Radtrainings.
+
+FTP-Tests (Kategorie „Test“): Rampentest (jede Minute 6 % mehr, FTP = 75 % der besten Minute, endet von selbst, wenn die Leistung 3 s deutlich unter der Vorgabe bleibt), 20-Minuten-Test (95 %), 2 mal 8 Minuten (90 % des Mittels) und der Vier-Werte-Test nach dem Vorbild von Wahoo SYSTM Full Frontal (2 Sprints von 5 s, 5 min, 20 min, 1 min). In Abschnitten mit voller Kraft schaltet der Trainer auf flache Straße (FTMS-Simulation, 1 % Steigung), die Leistung kommt über die Gänge. Am Ende stehen die Werte in Watt und W/kg, die neue FTP übernimmt ein Klick. Simulator-Fahrten werden nicht ausgewertet.
 
 | Quelle | Aufbau |
 |---|---|
@@ -84,6 +87,7 @@ Bei Antritten von 15 s kommt der ERG-Modus kaum hinterher: dafür selbst kräfti
 - `index.html`, `css/style.css`: Oberfläche
 - `js/app.js`: Ablauf der Fahrt
 - `js/trainings.js`: die Trainings (Abschnitte in Prozent der FTP)
+- `js/test.js`: Auswertung der FTP-Tests
 - `js/geraete.js`: Bluetooth und Simulator
 - `js/medien.js`: YouTube, Musik, Signaltöne
 - `js/fit.js`: FIT-Export

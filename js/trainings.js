@@ -1,5 +1,6 @@
 // Trainings. Jeder Abschnitt: d = Dauer in s, a/b = Start und Ende in % der FTP,
 // art: 'w' Einfahren, 'i' Intervall, 'p' Erholung, 'c' Ausfahren.
+// Tests: frei = mit voller Kraft, der Trainer gibt die Leistung frei (a/b ist dann nur ein Richtwert); mess = was der Abschnitt misst (js/test.js).
 
 const sek = m => Math.round(m * 60);
 const i = (m, pct) => ({ d: sek(m), a: pct, b: pct, art: 'i' });
@@ -8,6 +9,7 @@ const ein = m => ({ d: sek(m), a: 45, b: 75, art: 'w' });
 // Einfahren vor sehr harten Intervallen, 10 min: zwei kurze Belastungen bis zur Schwelle, damit der erste harte Abschnitt nicht kalt trifft
 const einhart = [ein(6), { d: 30, a: 95, b: 95, art: 'w' }, { d: 60, a: 55, b: 55, art: 'w' }, { d: 30, a: 100, b: 100, art: 'w' }, { d: 120, a: 55, b: 55, art: 'w' }];
 const aus = m => ({ d: sek(m), a: 60, b: 40, art: 'c' });
+const voll = (m, pct, mess) => ({ d: sek(m), a: pct, b: pct, art: 'i', frei: true, mess });
 // n-mal Arbeit, dazwischen Pause (nach dem letzten Mal keine)
 const serie = (n, arbeit, pause) => Array.from({ length: n }, (_, k) => k < n - 1 ? [arbeit, pause] : [arbeit]).flat(2);
 
@@ -15,7 +17,7 @@ const serie = (n, arbeit, pause) => Array.from({ length: n }, (_, k) => k < n - 
 const mal = (n, ...folge) => Array.from({ length: n }, () => folge).flat();
 
 export const STUFEN = ['', 'locker', 'mittel', 'fordernd', 'hart', 'sehr hart'];
-export const KATEGORIEN = ['Grundlage', 'Tempo', 'Sweet Spot', 'Schwelle', 'VO2max', 'Sprint', 'Gemischt'];
+export const KATEGORIEN = ['Grundlage', 'Tempo', 'Sweet Spot', 'Schwelle', 'VO2max', 'Sprint', 'Gemischt', 'Test'];
 
 export const LAENGEN = [['bis 45 min', 0, 45], ['46 bis 60 min', 45, 60], ['61 bis 89 min', 60, 89.9], ['ab 90 min', 89.9, Infinity]];
 
@@ -37,6 +39,7 @@ const QUELLEN = {
   rouvy: ['Rouvy, Sweet Spot', 'https://rouvy.com/blog/sweet-spot-training'],
   seiler: ['Seiler u. a. 2013', 'https://pubmed.ncbi.nlm.nih.gov/21812820/'],
   stepto: ['Stepto u. a. 1999', 'https://pubmed.ncbi.nlm.nih.gov/10331896/'],
+  wahoo: ['Wahoo SYSTM, Full Frontal', 'https://support.wahoofitness.com/hc/en-us/articles/360021387420'],
   trainerroad: ['TrainerRoad, Over-Under', 'https://www.trainerroad.com/blog/over-under-intervals-the-science-behind-them-and-tips-for-success/'],
 };
 const LISTE = [
@@ -175,6 +178,16 @@ const LISTE = [
     seg: [ein(8), i(10, 70), i(8, 82), p(3, 55), i(8, 90), p(3, 55), i(5, 100), p(4, 55), i(8, 82), i(8, 70), aus(5)] },
   { id: 'bergtour', kat: 'Gemischt', name: 'Bergtour', stufe: 4, text: '3 Anstiege von 12 min mit zügigem Schluss, dazwischen Grundlage',
     seg: [ein(10), ...serie(3, [i(10, 88), i(1.5, 98), i(.5, 105)], [p(4, 50), p(10, 66)]), aus(16)] },
+
+  // Test: am Ende steht die neue FTP, ein Klick übernimmt sie
+  { id: 'rampe', kat: 'Test', name: 'Rampentest', stufe: 5, text: 'jede Minute 6 % mehr, bis es nicht mehr geht. FTP = 75 % der besten Minute',
+    seg: [ein(5), { d: 120, a: 50, b: 50, art: 'w' }, { d: sek(20), a: 50, b: 170, art: 'i', mess: 'rampe' }, aus(8)] },
+  { id: 'test8', kat: 'Test', name: 'Test 2 mal 8 Minuten', stufe: 5, text: '2 mal 8 min mit voller Kraft. FTP = 90 % des Mittels',
+    seg: [...einhart, p(3, 55), voll(8, 105, '8a'), p(10, 50), voll(8, 105, '8b'), aus(8)] },
+  { id: 'test20', kat: 'Test', name: '20-Minuten-Test', stufe: 5, text: '20 min mit voller Kraft. FTP = 95 % davon',
+    seg: [...einhart, p(5, 55), voll(20, 100, '20'), aus(10)] },
+  { id: 'vierwerte', kat: 'Test', name: 'Vier-Werte-Test', stufe: 5, text: 'Sprint, 5 min, 20 min und 1 min mit voller Kraft, ergibt vier Werte samt FTP', nach: 'wahoo',
+    seg: [...einhart, voll(5 / 60, 180, 'sprint'), p(3, 50), voll(5 / 60, 180, 'sprint'), p(5, 55), voll(5, 118, '5'), p(8, 50), voll(20, 100, '20'), p(8, 50), voll(1, 140, '1'), aus(6)] },
 ];
 
 // Rechnet Startzeiten, Intervallnummern und die Läufe aus (ein Lauf = aufeinanderfolgende Intervall-Abschnitte).
@@ -188,7 +201,7 @@ function vorbereiten(w) {
     const vor = seg[k - 1];
     if (!vor || vor.art !== 'i') laeufe.push({ t: s.t0, ende: s.t0, nr: laeufe.length + 1, min: s.a, max: s.a });
     const l = laeufe[laeufe.length - 1];
-    l.ende += s.d; l.min = Math.min(l.min, s.a); l.max = Math.max(l.max, s.a);
+    l.ende += s.d; l.min = Math.min(l.min, s.a); l.max = Math.max(l.max, s.a, s.b); l.frei ||= !!s.frei;
     s.nr = l.nr;
   });
   return { ...w, seg, laeufe, D: t, quelle: QUELLEN[w.nach] };

@@ -18,7 +18,7 @@ export function saeubern(s) {
   for (const [id, f] of Object.entries(o(s.filme)).slice(-500)) if (/^[\w-]{11}$/.test(id) && [0, 1, 2, 3, 4, 5].includes(f?.sterne) && zahl(f.am, 1, 1e14))
     filme[id] = { sterne: f.sterne, am: f.am, titel: text(f.titel, 200), von: text(f.von, 100), sek: zahl(f.sek, 0, 36000) ? Math.round(f.sek) : 0 };
   // Gewicht, FTP, Pulsgrenze und Intensität gehören nicht dazu, sie bleiben im Browser
-  const app = s.app ? { am: zahl(a.am, 0, 1e14) ? a.am : 0, quelle: text(a.quelle, 300), spotify: text(a.spotify, 300), videoAus: zahl(a.videoAus, 0, 500) ? a.videoAus : 106, pauseMin: zahl(a.pauseMin, 0, 3600) ? a.pauseMin : 90, erg: a.erg !== false } : null;
+  const app = s.app ? { am: zahl(a.am, 0, 1e14) ? a.am : 0, quelle: text(a.quelle, 300), spotify: text(a.spotify, 300), videoAus: zahl(a.videoAus, 0, 500) ? a.videoAus : 106, pauseMin: zahl(a.pauseMin, 0, 3600) ? a.pauseMin : 90, erg: a.erg !== false, videoImmer: a.videoImmer === true } : null;
   return { vergessen: zahl(s.vergessen, 0, 1e14) ? s.vergessen : 0, videos, stellen, bewertungen, filme, app };
 }
 
