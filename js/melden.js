@@ -7,7 +7,8 @@ export const fehlerMerken = text => { fehler = String(text).slice(0, 500); };
 addEventListener('error', e => { if (e.message) fehlerMerken(e.message); });
 addEventListener('unhandledrejection', e => fehlerMerken(e.reason?.message || e.reason));
 
-export function meldenEinrichten(training) {
+// wer(): Name aus dem Konto, sonst leer; angemeldet entfällt das Namensfeld
+export function meldenEinrichten(training, wer = () => '') {
   const fenster = $('melden'), form = $('m-form'), stand = $('m-stand'), senden = $('m-senden');
   const art = () => {
     const wunsch = form.art.value === 'wunsch';
@@ -16,6 +17,7 @@ export function meldenEinrichten(training) {
   form.addEventListener('change', art);
   for (const b of document.querySelectorAll('.b-melden')) b.addEventListener('click', () => {
     stand.textContent = ''; form.hidden = false; $('m-danke').hidden = true; art();
+    const name = wer(); form.wer.closest('label').hidden = !!name; $('m-als').hidden = !name; $('m-ohne').hidden = !!name; $('m-als').textContent = `Du meldest als ${name}.`;
     fenster.showModal(); form.text.focus();
   });
   for (const b of fenster.querySelectorAll('.zu')) b.addEventListener('click', () => fenster.close());
@@ -27,7 +29,7 @@ export function meldenEinrichten(training) {
       // als einfacher Text geschickt: dann braucht der Browser keine Vorabfrage beim Empfänger
       const r = await fetch(EMPFAENGER, {
         method: 'POST', signal: AbortSignal.timeout(20000),
-        body: JSON.stringify({ art: form.art.value, text: form.text.value, name: form.wer.value, kontakt: form.kontakt.value, webseite: form.webseite.value, training: training(), bluetooth: !!navigator.bluetooth, fehler }),
+        body: JSON.stringify({ art: form.art.value, text: form.text.value, name: wer() || form.wer.value, kontakt: form.kontakt.value, webseite: form.webseite.value, training: training(), bluetooth: !!navigator.bluetooth, fehler }),
       });
       if (r.status === 429) { stand.textContent = 'Das waren viele Meldungen kurz hintereinander. Bitte in zehn Minuten noch einmal.'; return; }
       if (!r.ok) throw new Error(r.status);

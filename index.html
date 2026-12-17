@@ -177,12 +177,13 @@
       <label><input type="radio" name="art" value="wunsch"><span>Wunsch</span></label>
     </div>
     <textarea name="text" rows="6" minlength="3" maxlength="3000" required aria-label="Beschreibung"></textarea>
+    <p class="hinweis" id="m-als" hidden></p>
     <div id="m-wer">
       <label>Name, freiwillig<input name="wer" type="text" maxlength="60" autocomplete="name"></label>
       <label>Mail für Rückfragen, freiwillig<input name="kontakt" type="text" maxlength="120" autocomplete="email"></label>
     </div>
     <input name="webseite" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" hidden>
-    <p class="hinweis">Ohne Anmeldung. Mitgeschickt werden Browser, gewähltes Training, ob Bluetooth geht und die letzte Fehlermeldung, keine Puls- oder Leistungsdaten.</p>
+    <p class="hinweis"><span id="m-ohne">Ohne Anmeldung. </span>Mitgeschickt werden Browser, gewähltes Training, ob Bluetooth geht und die letzte Fehlermeldung, keine Puls- oder Leistungsdaten.</p>
     <p id="m-stand" role="status"></p>
     <div class="reihe"><button type="button" class="zu">Abbrechen</button><button id="m-senden" class="haupt">Senden</button></div>
   </form>

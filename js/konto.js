@@ -43,6 +43,7 @@ async function senden() {
 }
 let letzte = null;
 function ablegen() { wartelisteSetzen([...warteliste().filter(f => f.zeit !== letzte.zeit), letzte]); return senden(); }
+export const kontoName = () => ich?.name || '';
 export function bewertet(sterne) { if (letzte) { letzte.sterne = sterne; ablegen(); } }
 
 // Nach der Fahrt. echt: kein Simulator und mindestens fünf Minuten, sonst erscheint sie nicht bei Freunden und geht nicht von selbst zu Strava.

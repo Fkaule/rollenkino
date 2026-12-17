@@ -7,7 +7,7 @@ import { meldenEinrichten, fehlerMerken } from './melden.js';
 import { auswahlEinrichten } from './auswahl.js';
 import { filmeEinrichten, filmRest } from './filme.js';
 import { zusammen } from './abgleich.js';
-import { kontoEinrichten, abgleichen, baldAbgleichen, fahrtFertig, bewertet } from './konto.js';
+import { kontoEinrichten, abgleichen, baldAbgleichen, fahrtFertig, bewertet, kontoName } from './konto.js';
 
 const $ = id => document.getElementById(id);
 const uhr = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -153,7 +153,7 @@ const geraet = (id, verbinden) => $(id).addEventListener('click', async () => {
   geraeteZeigen();
 });
 geraet('b-trainer', trainerVerbinden); geraet('b-gurt', gurtVerbinden);
-meldenEinrichten(() => E.training);
+meldenEinrichten(() => E.training, kontoName);
 auswahlEinrichten(() => E.quelle, () => { const z = videoZeit(), f = film(); return { ...z, film: f, frei: f ? Math.max(0, z.frei - filmRest(f)) : z.frei }; }, () => { startZeigen(); baldAbgleichen(); });
 kontoEinrichten({
   stand: () => ({ ...videoStand(), bewertungen, filme: filmnoten, app: { am: E.am || 0, ...Object.fromEntries(APP.map(k => [k, E[k]])) } }),
