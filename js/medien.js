@@ -23,6 +23,13 @@ const stand = lesen('rk-videos'), stellen = lesen('rk-stellen');
 const alt = lesen('rk-merker'); if (alt.quelle) stellen[alt.quelle] ||= { id: '', zeit: alt.zeit, titel: alt.titel || '', am: 0 };   // so hieß es bis Dezember 2026
 let vergessen = +localStorage.getItem('rk-vergessen') || 0;
 const standSichern = () => { localStorage.setItem('rk-videos', JSON.stringify(stand)); localStorage.setItem('rk-stellen', JSON.stringify(stellen)); localStorage.setItem('rk-vergessen', vergessen); localStorage.removeItem('rk-merker'); };
+addEventListener('storage', e => {          // anderes Fenster der App: übernehmen statt später überschreiben
+  if (!e.newValue) return;
+  try {
+    if (e.key === 'rk-videos' || e.key === 'rk-stellen') { const hier = e.key === 'rk-videos' ? stand : stellen; for (const k in hier) delete hier[k]; Object.assign(hier, JSON.parse(e.newValue)); }
+    if (e.key === 'rk-vergessen') vergessen = +e.newValue || 0;
+  } catch {}
+});
 export const gesehenAnzahl = () => Object.values(stand).filter(v => v === 'x').length;
 export function gesehenVergessen() { videoStandSetzen({ videos: {}, stellen: {}, vergessen: Date.now() }); }
 export const videoStand = () => ({ videos: { ...stand }, stellen: { ...stellen }, vergessen });

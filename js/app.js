@@ -36,10 +36,20 @@ for (const el of document.querySelectorAll('[data-e]')) {
     sichern(); startZeigen();
   });
 }
-function einstellen(neu) {                   // Werte von außen übernehmen und in die Felder schreiben
-  Object.assign(E, neu); sichern();
-  for (const el of document.querySelectorAll('[data-e]')) if (el.dataset.e in neu) { if (el.type === 'checkbox') el.checked = E[el.dataset.e]; else el.value = E[el.dataset.e]; }
+function einstellen(neu, speichern = true) {  // Werte von außen übernehmen und in die Felder schreiben
+  Object.assign(E, neu); if (speichern) sichern();
+  for (const el of document.querySelectorAll('[data-e]')) if (el.dataset.e in neu && el !== document.activeElement) { if (el.type === 'checkbox') el.checked = E[el.dataset.e]; else el.value = E[el.dataset.e]; }
 }
+// Die App ist noch in einem anderen Fenster offen und hat dort gespeichert: hier übernehmen, sonst schreibt dieses Fenster
+// bei der nächsten Aktion seinen alten Stand zurück (so gingen FTP und Gewicht verloren)
+addEventListener('storage', e => {
+  if (!e.newValue) return;
+  try {
+    if (e.key === 'rk-einstellungen') { einstellen(JSON.parse(e.newValue), false); startZeigen(); }
+    if (e.key === 'rk-bewertungen') bewertungen = JSON.parse(e.newValue);
+    if (e.key === 'rk-filmnoten') filmnoten = JSON.parse(e.newValue);
+  } catch {}
+});
 
 // ---------- Bewertungen: je Training eine Liste { datum, sterne, am } ----------
 let filmnoten = (() => { try { return JSON.parse(localStorage.getItem('rk-filmnoten')) || {}; } catch { return {}; } })(), freundTipps = [];
