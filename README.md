@@ -26,6 +26,7 @@ Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, 
 
 - Trainer über Bluetooth FTMS (Kickr Core): Leistung und Trittfrequenz lesen, im ERG-Modus die Zielleistung setzen.
 - Pulsgurt über Bluetooth (Heart Rate Service).
+- Beenden (X oder Esc) hält die Fahrt an und fragt: Speichern, Verwerfen oder Weiterfahren. Verwerfen schickt nichts an das Konto und löscht lokal die zwischengespeicherte Datei in `fahrten/`; gesehene Videos und Stellen bleiben gemerkt.
 - Einstellung „Video immer an“: das Video läuft die ganze Fahrt, vor jedem Intervall und bei zu hohem Puls kommt nur ein kurzer Hinweis, die Töne bleiben.
 - 10 s vor einem Intervall geht das Video aus: die Kurve wächst aus der Leiste nach oben und zoomt auf das Intervall, Watt und Puls gleiten mit, das Video wird dunkel. In der Mitte steht ein Ring mit der Zeit, dazu läuft Musik. Danach sinkt alles wieder in die Leiste zurück. Um den Ring läuft eine Animation im Takt der Musik (bei Spotify im Takt der Trittfrequenz, weil der eingebettete Player keine Klangdaten herausgibt).
 - Wie lange das Video aus bleibt: bei einem starken Intervall (Einstellung „Video aus ab“, voreingestellt 106 % der FTP) bis zu dessen Ende, bei einem leichteren 20 s. Ist die Erholung bis zum nächsten Intervall kürzer als „Video erst ab“ (voreingestellt 90 s), bleibt das Video aus.

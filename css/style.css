@@ -525,3 +525,9 @@ button { touch-action: manipulation; }
 #text h1 { font-size: 34px; font-weight: 800; letter-spacing: -.028em; margin: 32px 0 12px; }
 #text h2 { font-size: 21px; margin: 34px 0 6px; }
 #text ul { padding-left: 20px; display: grid; gap: 8px; }
+
+/* Fenster beim Beenden */
+#schluss .hinweis { margin: 12px 0 22px; }
+#schluss .reihe { justify-content: flex-end; }
+#schluss button:not(.haupt) { background: var(--linie); }
+#b-verwerfen { color: var(--warn); }

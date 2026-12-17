@@ -50,6 +50,9 @@ class Seite(SimpleHTTPRequestHandler):
             ziel.parent.mkdir(exist_ok=True)
             ziel.write_bytes(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             return self.antwort({"pfad": str(ziel)})
+        if u.path == "/api/verwerfen":            # Fahrt beim Beenden verworfen: die zwischengespeicherte Datei weg
+            ziel.unlink(missing_ok=True)
+            return self.antwort({})
         if u.path == "/api/zeigen" and ziel.exists():
             subprocess.run(["open", "-R", str(ziel)])
             return self.antwort({})

@@ -293,7 +293,7 @@ function fahren(dt) {
   while (S.punkte.length < Math.floor(S.zeit)) {
     const vor = S.punkte[S.punkte.length - 1];
     S.punkte.push({ t: Math.max(vor ? vor.t + 1 : 0, Math.round(Date.now() / 1000)), w: watt, hf: werte.hf, kad: werte.kad, v: S.v, dist: S.dist, soll: S.ziel, ...(s.seg.mess && { m: s.seg.mess, mk: s.k }) });
-    if (S.punkte.length % 60 === 0) { speichern(); video.merken(); abgleichen(); }
+    if (S.punkte.length % 60 === 0) { S.sichert = speichern(); video.merken(); abgleichen(); }
   }
 
   // Signaltöne: 3, 2, 1 vor jedem Intervall, ein langer Ton zum Start, ein tiefer zum Ende
@@ -507,10 +507,10 @@ const TUN = {
   e: einstellungen,
   h: () => { $('leiste').classList.toggle('aus'); zahlenWege(); },
   f: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
-  Escape: () => { if (confirm('Fahrt beenden und speichern?')) beenden(); },
+  Escape: schlussFragen,
 };
 addEventListener('keydown', e => {
-  if (!S.W || $('fahrt').hidden) return;
+  if (!S.W || $('fahrt').hidden || $('schluss').open) return;   // im Fenster schließt Esc das Fenster selbst
   const tun = TUN[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (tun) { e.preventDefault(); tun(); }
 });
@@ -518,6 +518,26 @@ $('b-leiste').addEventListener('click', () => TUN.h());
 $('knoepfe').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) TUN[b.dataset.t](); });
 // Nach einem Klick ins Video landen die Tasten bei YouTube: den Fokus zurückholen
 addEventListener('blur', () => setTimeout(() => { if (S.W && document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 1500));
+
+// ---------- Beenden: speichern, verwerfen oder doch weiterfahren ----------
+function schlussFragen() {
+  if ($('schluss').open) return;
+  S.vorher = S.pauseHand; S.pauseHand = true; takt();   // die Fahrt hält an, solange das Fenster offen ist
+  $('b-wie').textContent = `Bisher ${uhr(S.zeit)}. Verwerfen löscht die Aufzeichnung: die Fahrt taucht nirgends auf, auch nicht bei Freunden.`;
+  $('schluss').showModal();
+}
+$('schluss').addEventListener('close', () => { if (S.W && !S.schluss) { S.pauseHand = S.vorher; S.zuletzt = performance.now(); } });
+$('b-weiter').addEventListener('click', () => $('schluss').close());
+$('b-speichern').addEventListener('click', () => { S.schluss = true; $('schluss').close(); beenden(); });
+$('b-verwerfen').addEventListener('click', async () => {
+  S.schluss = true; $('schluss').close(); clearInterval(S.uhr); S.W = null;
+  if (E.erg) zielSetzen(null);
+  musik.aus(); video.merken(); video.halt();
+  if (document.fullscreenElement) document.exitFullscreen();
+  if (LOKAL) { await S.sichert; await fetch('/api/verwerfen?name=' + encodeURIComponent(S.name), { method: 'POST' }).catch(() => {}); }   // die zwischengespeicherte Datei
+  await abgleichen();                        // nur die Stellen im Video, keine Fahrt
+  location.reload();
+});
 
 // ---------- Speichern und Ende ----------
 const datei = () => fitDatei(S.punkte, S.grenzen, E.ftp);
