@@ -66,6 +66,8 @@ try {
 
   // Abgleich über zwei Geräte
   await felix.ruf('stand', { videos: { [V]: 300 }, stellen: { PLabcdefghijkl: { id: V, zeit: 300, titel: 'Film', am: 5 } }, app: { am: 5, quelle: 'PLabcdefghijkl', ftp: 250 } });
+  const { seit } = await (await neu().geh('/api/ruhe')).json();
+  assert.ok(Number.isInteger(seit) && seit < 5, 'deploy.sh sieht, dass gerade jemand aktiv war');
   const handy = neu(); starten.sub = '111'; await handy.kette('/anmelden');
   assert.equal((await handy.konto()).ich.id, ersteId, 'dasselbe Konto');
   const st = await handy.ruf('stand', { app: { am: 0, quelle: '' } });

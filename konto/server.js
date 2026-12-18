@@ -187,9 +187,12 @@ const uebersicht = ich => ({
   },
 });
 
-// alle außer GET /api/konto brauchen eine Anmeldung; d: was der Browser schickt
+let aktiv = Date.now();                      // letzter Abgleich: während einer Fahrt kommt jede Minute einer, siehe deploy.sh
+
+// alle außer GET /api/konto und /api/ruhe brauchen eine Anmeldung; d: was der Browser schickt
 const API = {
   'POST /api/stand': (ich, d) => {
+    aktiv = Date.now();
     const neu = zusammen(saeubern(JSON.parse(ich.stand)), saeubern(d));
     sql('UPDATE nutzer SET stand = ? WHERE id = ?', JSON.stringify(neu), ich.id);
     return neu;
@@ -240,6 +243,7 @@ async function schnittstelle(req, url, kopf) {
     }
     return uebersicht(ich);
   }
+  if (weg === 'GET /api/ruhe') return { seit: Math.floor((Date.now() - aktiv) / 1000) };
   if (req.headers.origin !== ADRESSE) throw new Fehler(403, 'abgelehnt');   // keine fremde Seite darf im Namen eines Angemeldeten schreiben
   if (!ich) throw new Fehler(401, 'nicht angemeldet');
   if (zuViele(req, 'api', 120)) throw new Fehler(429, 'zu viele Anfragen');

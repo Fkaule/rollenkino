@@ -62,7 +62,7 @@ Server ohne fremde Pakete in `konto/server.js` (Node, SQLite), auf Fly.io. Er li
 - **Strava:** Upload der FIT-Datei, wenn man am Ende der Fahrt „Zu Strava hochladen“ antippt. Am Ende gibt es außerdem die FIT-Datei für Garmin und ein Bild der Fahrt (`js/bild.js`, ohne FTP, auf Wunsch mit dem Vorschaubild des Videos im Hintergrund), das man in Strava von Hand anhängt; Bilder nimmt Strava über die Schnittstelle nicht an.
 - **Spotify:** der eingebettete Player kann nicht bei einem bestimmten Lied einer Playlist anfangen. Die App merkt sich deshalb, das wievielte Lied zuletzt lief, und spult beim ersten Intervall bis zum nächsten vor (kurz hörbar, knapp 1 s je Lied, höchstens 12 Lieder je Musikstart, den Rest beim nächsten Intervall).
 
-Veröffentlichen: `konto/deploy.sh` (prüft zuerst mit `npm test`). GitHub Pages folgt `main` von selbst, Fly nicht.
+Veröffentlichen: `konto/deploy.sh` (prüft zuerst mit `npm test` und veröffentlicht nicht, während jemand fährt: eine Fahrt meldet sich jede Minute beim Server, `/api/ruhe` sagt, wie lange die letzte Meldung her ist). GitHub Pages folgt `main` von selbst, Fly nicht.
 
 Geheimnisse bei Fly: `GOOGLE_ID`, `GOOGLE_SECRET`, `STRAVA_ID`, `STRAVA_SECRET`, `SCHLUESSEL` (verschlüsselt die Strava-Zugänge). Fehlt Google, kommt niemand hinein, fehlt Strava, gibt es keinen Upload. Rücksprungadresse bei Google: `https://rollenkino.fly.dev/anmelden/zurueck`, Callback-Domain bei Strava: `rollenkino.fly.dev`.
 
