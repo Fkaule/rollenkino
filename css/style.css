@@ -98,13 +98,13 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 .angehalten #los { padding-left: 30px; padding-right: 30px; }
 
 /* Fahrt: das Video füllt alles, unten eine schmale Leiste */
-#fahrt { height: 100%; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #000; }
+#fahrt { --profil: 84px; height: 100%; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #000; }
 #buehne { flex: 1; position: relative; min-height: 0; }
 #buehne > iframe, #video { width: 100%; height: 100%; display: block; border: 0; background: radial-gradient(circle at 50% 40%, #16203a, #05080f); }
 #leiste { background: var(--grund); }
 #leiste.aus #zahlen { display: none; }
-#leiste.aus #profil { height: 0; }
-#profil { position: relative; height: 60px; }
+#fahrt:has(#leiste.aus) { --profil: 0px; }
+#profil { position: relative; height: var(--profil); }   /* oben der Puls, unten die Vorgabe */
 #zahlen { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 0 24px; padding: 8px 22px 10px; color: var(--leise); font-size: 21px; white-space: nowrap; }
 #zahlen b { color: var(--text); font-weight: 600; }
 #zahlen .links { display: flex; gap: 14px; align-items: baseline; grid-area: 1 / 1; margin-left: 218px; }
@@ -140,7 +140,7 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #buehne > iframe, #video { will-change: transform; transform-origin: 50% 100%; }
 #dunkel { position: absolute; inset: 0; z-index: 1; opacity: 0; will-change: opacity; pointer-events: none; background: radial-gradient(circle at 50% 35%, #172138, #070b15 75%); }
 #kurve { position: absolute; left: 0; bottom: 0; z-index: 2; width: 100%; height: 32vh; pointer-events: none; }
-#schau { --ton: #ff6345; --r: 0; --s: 0; position: absolute; inset: 0 0 calc(32vh - 60px); z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; pointer-events: none; }
+#schau { --ton: #ff6345; --r: 0; --s: 0; position: absolute; inset: 0 0 calc(32vh - var(--profil)); z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; pointer-events: none; }
 #s-kopf, #s-ring, #spotify { opacity: var(--r); }
 .wert span, .wert small { opacity: var(--s); }
 #s-ring { transform: translateY(calc((1 - var(--r)) * 16vh)) scale(calc(.55 + .45 * var(--r))); }
@@ -460,7 +460,7 @@ details.kasten li b { color: var(--text); font-weight: 600; }
   #regler > span, #z-groesse > span { min-width: 62px; }
   #regler small, #z-groesse small { font-size: 13px; }
   #regler b, #z-groesse b { font-size: 20px; }
-  #profil { height: 48px; }
+  #fahrt { --profil: 72px; }
 }
 
 @media (max-width: 1115px) and (pointer: fine) { #z-gesamt { display: none; } }
@@ -532,7 +532,7 @@ button { touch-action: manipulation; }
 
 /* Handy und Tablet hochkant: die Leiste wird ein Bedienfeld, in der Intervall-Ansicht stehen Watt und Puls unter dem Ring */
 @media (max-width: 900px) and (orientation: portrait) {
-  #profil { height: 44px; }
+  #fahrt { --profil: 68px; }
   #zahlen { grid-template-columns: 1fr auto; gap: 12px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); }
   #zahlen .links b { font-size: 28px; }
   #z-status { font-size: 14px; }
@@ -552,7 +552,7 @@ button { touch-action: manipulation; }
   #regler small { font-size: 16px; }
   #regler b { font-size: 24px; }
   #kurve { height: 24vh; }
-  #schau { inset: 0 0 calc(24vh - 44px); gap: 2vh; }
+  #schau { inset: 0 0 calc(24vh - var(--profil)); gap: 2vh; }
   #schau:has(iframe) { padding-top: 98px; }
   #schau:has(iframe) #s-ring { width: 15.5vh; }
   #schau:has(iframe) #s-gross { font-size: 4.8vh; }
@@ -573,11 +573,11 @@ button { touch-action: manipulation; }
 
 /* niedrig und hochkant, zum Beispiel iPhone mit Adresszeile */
 @media (max-height: 740px) and (max-width: 900px) and (orientation: portrait) {
-  #profil { height: 34px; }
+  #fahrt { --profil: 56px; }
   #zahlen { gap: 8px; padding-top: 6px; }
   #regler button { height: 42px; }
   #kurve { height: 15vh; }
-  #schau { inset: 0 0 calc(15vh - 34px); gap: 1.5vh; }
+  #schau { inset: 0 0 calc(15vh - var(--profil)); gap: 1.5vh; }
   #s-kopf { font-size: 18px; }
   #s-mitte { gap: 1vh 0; }
   #s-ring { width: 24vh; }
@@ -589,11 +589,11 @@ button { touch-action: manipulation; }
 
 /* Handy quer: alles in einer flachen Zeile, das Video bekommt die Höhe. Die Zeile lässt sich ganz ausblenden, dann füllt das Video den Schirm. */
 @media (max-height: 500px) and (orientation: landscape) {
-  #profil { height: 16px; }
+  #fahrt { --profil: 16px; }
   #zahlen #knoepfe { grid-template-columns: repeat(6, auto); }
   #zahlen #knoepfe [data-t=h] { display: block; }
   #zahlen .links { margin-left: 0; }
-  #zahlen { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 3px max(12px, env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom) / 2) max(12px, env(safe-area-inset-left)); }
+  #zahlen { container: zahlen / inline-size; display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px max(12px, env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom) / 2) max(12px, env(safe-area-inset-left)); }
   #zahlen .links { flex-direction: column; gap: 0; line-height: 1.15; }
   #zahlen .links b { font-size: 22px; }
   #z-status:empty, #zahlen .rechts #z-gesamt { display: none; }
@@ -610,7 +610,7 @@ button { touch-action: manipulation; }
   #zahlen #knoepfe button { width: 42px; height: 40px; padding: 9px; min-width: 0; }
   #knoepfe small { display: none; }
   #kurve { height: 24vh; }
-  #schau { inset: 0 0 calc(24vh - 16px); gap: 1.5vh; }
+  #schau { inset: 0 0 calc(24vh - var(--profil)); gap: 1.5vh; }
   #s-kopf { font-size: 16px; }
   #s-ring { width: 42vh; }
   .wert b { font-size: 15vh; }
@@ -622,17 +622,17 @@ button { touch-action: manipulation; }
   #meldung b { font-size: 22px; }
   #start { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); padding-top: 20px; }
   #wahl > div { padding: 8px max(20px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
-}
-@media (max-height: 500px) and (max-width: 740px) and (orientation: landscape) {
-  #zahlen { gap: 8px; }
-  #zahlen .mitte { gap: 9px; }
-  #zahlen .mitte b { font-size: 23px; }
-  #z-ziel { font-size: 13px; }
-  #zahlen .mitte > :last-child { display: none; }
-  #regler { gap: 2px; }
-  #regler button { width: 38px; }
-  #zahlen #knoepfe { gap: 3px; }
-  #zahlen #knoepfe button { width: 35px; padding: 9px 6px; }
+  /* zu schmal für die ganze Zeile, gemessen ohne den Rand für die Kamera: erst kleiner, dann ohne Trittfrequenz */
+  @container zahlen (max-width: 870px) {
+    #zahlen .mitte { gap: 9px; }
+    #zahlen .mitte b { font-size: 23px; }
+    #z-ziel { font-size: 13px; }
+    #regler { gap: 2px; }
+    #regler button { width: 38px; }
+    #zahlen #knoepfe { gap: 3px; }
+    #zahlen #knoepfe button { width: 35px; padding: 9px 6px; }
+  }
+  @container zahlen (max-width: 730px) { #zahlen .mitte > :last-child { display: none; } }
 }
 
 /* Textseite */

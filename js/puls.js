@@ -34,18 +34,36 @@ export function schritt(m, z, p) { z.x1 += (p - z.x1) / (p > z.x1 ? m.tau : m.ta
 export const puls = (m, z) => m.a + m.b1 * z.x1 + m.b2 * z.x2 + z.k;
 export function messen(m, z, hf) { if (hf) z.k += (hf - puls(m, z)) / T_KORR; }   // nach schritt(), einmal je Sekunde
 
-// Abschnitte über der Grenze, von t0 bis t1 vorausgerechnet; leistung(t) ist die geplante Leistung in Watt
-export function ueber(m, z0, leistung, t0, t1, grenze) {
-  const z = { ...z0 }, liste = [];
+// Erwarteter Puls je Sekunde, von t0 bis t1 vorausgerechnet; leistung(t) ist die geplante Leistung in Watt
+export function voraus(m, z0, leistung, t0, t1) {
+  const z = { ...z0 }, p = [];
+  for (let t = t0; t < t1; t++) { schritt(m, z, leistung(t)); p.push(puls(m, z)); }
+  return p;
+}
+
+// Abschnitte über der Grenze. p: Puls je Sekunde ab t0
+export function ueber(p, t0, grenze) {
+  const liste = [];
   let start = null;
-  for (let t = t0; t < t1; t++) {
-    schritt(m, z, leistung(t));
-    const hoch = puls(m, z) >= grenze;
-    if (hoch && start === null) start = t;
-    if (!hoch && start !== null) { liste.push({ t: start, ende: t }); start = null; }
-  }
-  if (start !== null) liste.push({ t: start, ende: t1 });
+  p.forEach((q, i) => {
+    if (q >= grenze && start === null) start = t0 + i;
+    if (q < grenze && start !== null) { liste.push({ t: start, ende: t0 + i }); start = null; }
+  });
+  if (start !== null) liste.push({ t: start, ende: t0 + p.length });
   return liste;
+}
+
+// Zeiten ohne Video wegen des Pulses. Es geht nur aus, wenn sich das lohnt: der Puls bleibt voraussichtlich mindestens MIN über der Grenze.
+// Dann aus wie vor einem Intervall, vorlauf Sekunden vorher. laeuft: die Phase, in der es schon aus ist; sie bleibt, solange er bald wieder darüber ist.
+const MIN = 60, LUECKE = 60;                // s; kürzere Lücken überbrücken
+const RAND = 1, HYST = 3;                   // aus erst ab Grenze + 1, wieder an erst unter Grenze − 3: sonst flackert es, wenn der Puls an der Grenze pendelt
+export function ohneVideo(p, t0, grenze, vorlauf, laeuft) {
+  const hoch = ueber(p, t0, grenze + RAND).filter(l => l.ende - l.t >= MIN), liste = laeuft ? [{ t: laeuft.t, ende: t0 }] : [];
+  for (const l of ueber(p, t0, grenze - HYST)) {
+    const f = liste[liste.length - 1], h = hoch.find(h => h.t >= l.t && h.t < l.ende);
+    if (f && l.t - f.ende <= LUECKE) f.ende = l.ende; else if (h) liste.push({ t: Math.max(t0, h.t - vorlauf), ende: l.ende });
+  }
+  return liste.filter(f => f.ende > t0);
 }
 
 // Nach der Fahrt: Modell an Puls und Leistung anpassen und an den Verlauf hängen.

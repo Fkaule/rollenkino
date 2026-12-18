@@ -5,7 +5,7 @@ import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, angef
 import { fitDatei, kennzahlen } from './fit.js';
 import { fahrtBild } from './bild.js';
 import { auswerten } from './test.js';
-import { modell, zustand, schritt, messen, ueber, lernen } from './puls.js';
+import { modell, zustand, schritt, messen, voraus, ohneVideo, lernen } from './puls.js';
 import { formStand, formSetzen, fahrtMerken, fitness, jeWatt, messWatt, messung, auswertung } from './form.js';
 import { analyseEinrichten, analyseZeigen, heuteZeigen } from './formansicht.js';
 import { kurve as gefahreneKurve } from './fahrtblatt.js';
@@ -24,8 +24,6 @@ const zielW = pct => Math.round(E.ftp * pct / 100 * S.bias);
 // Vorgabe in Watt zu einem Stand aus segBei(). mess: Watt der Pulsmessung, dann folgt das gleiche Einfahren (fest) nicht der Intensität, sonst wäre der Puls nicht vergleichbar
 const vorgabeW = (s, bias, mess) => s.seg.fest && mess ? mess * s.pct / MESS : E.ftp * s.pct / 100 * bias;
 const vorgabe = l => l.frei ? 'mit voller Kraft' : `bei ${l.min === l.max ? zielW(l.min) : zielW(l.min) + ' bis ' + zielW(l.max)} W`;   // l: ein Lauf von Intervallen
-const PULS_MIN = 60, PULS_LUECKE = 60;      // Video aus erst, wenn der Puls voraussichtlich so lange über der Grenze bleibt; kürzere Lücken überbrücken
-const PULS_RAND = 1, PULS_HYST = 3;         // aus erst ab Grenze + 1, wieder an erst unter Grenze − 3: sonst flackert es, wenn der Puls an der Grenze pendelt
 
 // ---------- Einstellungen (bleiben im Browser, mit Konto kommen die aus APP zusätzlich auf den Server, nur ins eigene Konto) ----------
 const APP = ['quelle', 'spotify', 'videoAus', 'pauseMin', 'erg', 'videoImmer', 'ftp', 'gewicht', 'grenze'];
@@ -277,14 +275,14 @@ function videoZeit() {
 function pulsVorher(w, ab) {
   if (E.videoImmer) return [];
   const [m, z, bias, mess] = w === S.W && S.z ? [S.M, S.z, S.bias, S.mess] : [modell(E.ftp), zustand(), E.intensitaet / 100, 0];
-  return ueber(m, z, t => vorgabeW(segBei(w, t), bias, mess), ab, w.D, E.grenze + PULS_RAND)
-    .filter(l => l.ende - l.t >= PULS_MIN).map(l => ({ t: l.t - VORLAUF, ende: l.ende }));
+  return ohneVideo(voraus(m, z, t => vorgabeW(segBei(w, t), bias, mess), ab, w.D), ab, E.grenze, VORLAUF);
 }
 
 // Training einsetzen: zum Start der Fahrt oder wenn unterwegs ein anderes gewählt wird
 function trainingSetzen() {
   S.W = TRAININGS.find(w => w.id === E.training);
   S.t = 0; S.sek = -1; S.s = S.phase = S.puls = null; S.pulsSek = -1;
+  S.hf = []; S.war = [];                     // gemessener Puls je Sekunde des Trainings und wann das Video seinetwegen schon aus war
   S.plan = Array.from({ length: S.W.D }, (_, t) => segBei(S.W, t));   // je Sekunde, für das Pulsmodell
   if (S.punkte.length < 80) S.messZ = S.W.seg[0].fest ? messWatt(E.ftp) : 0;   // bleibt, auch wenn unterwegs die FTP geändert wird; 0 bei den FTP-Tests
   S.mess = werte.gurt && S.punkte.length < 80 ? S.messZ : 0;   // Pulsmessung im Einfahren, nur zu Beginn der Fahrt (js/form.js)
@@ -301,6 +299,7 @@ $('los').addEventListener('click', () => {
   S.phasen = phasen(S.W);
   S.bias = E.intensitaet / 100 || 1;
   S.M = modell(E.ftp); S.z = zustand();      // Pulsmodell: gelernt aus den bisherigen Fahrten, der Zustand läuft über die ganze Fahrt
+  vorausschau();
   const d = new Date(), zwei = n => String(n).padStart(2, '0');
   // Der Download heißt wie das Training. Im Ordner fahrten/ kommt der Zeitpunkt dazu, sonst überschriebe dieselbe Fahrt die vom letzten Mal.
   S.name = `${dateiname()} ${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())} ${zwei(d.getHours())}${zwei(d.getMinutes())}.fit`;
@@ -328,7 +327,7 @@ function einstellungen() {
 function weiterfahren() {
   if (E.training !== S.W.id) { trainingSetzen(); S.segK = 0; S.grenzen.push(S.punkte.length); }
   S.phasen = phasen(S.W);                    // „Video aus ab“ und „Video erst ab“ können sich geändert haben
-  intensitaet(document.querySelector('[data-e=intensitaet]').value / 100 || S.bias);
+  intensitaet(document.querySelector('[data-e=intensitaet]').value / 100 || S.bias); vorausschau();
   if (!E.erg && !E.gaenge) zielSetzen(null);
   $('start').hidden = true; $('fahrt').hidden = false;
   groessen(); zahlenWege();
@@ -447,20 +446,21 @@ function fahren(dt) {
   // Manche Handys starten das Video erst nach einem Tipp darauf, danach läuft es von selbst
   if (TOUCH && !S.tipp && !S.halt && S.zeit > 6 && video.wartet()) { S.tipp = true; melden('Tippe einmal auf das Video', 8000); }
 
-  if (sek !== S.pulsSek && !E.videoImmer) { S.pulsSek = sek; S.puls = pulsPhase(sek); }
-  S.phase = S.phasen.find(f => S.t >= f.t && S.t < f.ende) || (S.puls && S.t >= S.puls.t ? S.puls : null);
+  if (sek !== S.pulsSek) { S.pulsSek = sek; S.hf[sek] = werte.hf; vorausschau(); }
+  S.phase = S.phasen.find(f => S.t >= f.t && S.t < f.ende) || S.puls;
 }
 
-// Puls: das Modell rechnet ab jetzt mit der Vorgabe bis zum Ende voraus. Das Video geht nur aus, wenn sich das lohnt:
-// der Puls bleibt voraussichtlich mindestens PULS_MIN über der Grenze. Dann aus wie vor einem Intervall, VORLAUF Sekunden vorher.
+// Das Modell rechnet den Puls ab jetzt mit der Vorgabe bis zum Ende voraus. Danach geht das Video aus, und so steht es auch im Bild (pulsfeld)
 const planW = t => S.plan[t] ? vorgabeW(S.plan[t], S.bias, S.mess) : 0;
-function pulsPhase(sek) {
-  if (S.puls) {                              // bleibt, solange er bald wieder darüber ist
-    const l = ueber(S.M, S.z, planW, sek, S.W.D, E.grenze - PULS_HYST).find(l => l.t <= sek + PULS_LUECKE);
-    return l ? { t: S.puls.t, ende: l.ende } : null;
-  }
-  const l = ueber(S.M, S.z, planW, sek, S.W.D, E.grenze + PULS_RAND).find(l => l.ende - l.t >= PULS_MIN);
-  return l && l.t - sek <= VORLAUF ? { t: Math.max(sek, l.t - VORLAUF), ende: l.ende } : null;
+function vorausschau() {
+  const sek = Math.floor(S.t), p = voraus(S.M, S.z, planW, sek, S.W.D), liste = E.videoImmer ? [] : ohneVideo(p, sek, E.grenze, VORLAUF, S.puls), war = S.puls;
+  S.puls = liste.find(f => f.t <= sek) || null;
+  if (war && !S.puls) S.war.push({ t: war.t, ende: sek });
+  S.erwartet = { ab: sek, p };
+  S.aus = [...S.phasen, ...S.war, ...liste].sort((a, b) => a.t - b.t).reduce((l, f) => {   // zusammengefasst
+    const v = l[l.length - 1]; if (v && f.t <= v.ende) v.ende = Math.max(v.ende, f.ende); else l.push({ ...f }); return l;
+  }, []);
+  S.oben = 5 * Math.ceil((Math.max(E.grenze + 8, ...p, ...S.hf.filter(Boolean)) + 2) / 5);   // obere Kante des Pulsfelds, Schläge
 }
 
 function zeichnen() {
@@ -532,6 +532,7 @@ function groessen() {                        // Zeichenflächen vorab anlegen, s
   const z = d * (TOUCH ? visualViewport?.scale || 1 : 1);   // am Handy vergrößert der Viewport-Zoom auch die Zeichenfläche
   k.width = Math.round(k.clientWidth * z); k.height = Math.round(k.clientHeight * z);
   w.width = w.height = Math.round(w.clientWidth * Math.min(1.5, d));
+  S.schrift = getComputedStyle(k).fontFamily;
 }
 addEventListener('resize', () => { if (!TOUCH) skalieren(); else if (S.W) { groessen(); zahlenWege(); } });
 
@@ -566,13 +567,17 @@ function bild(jetzt) {
   if (S.p || S.halt) requestAnimationFrame(bild); else S.laeuft = false;
 }
 
-// Die Kurve: e = 0 als schmale Leiste mit dem ganzen Training, e = 1 groß und auf die Phase gezoomt
+// Die Kurve: e = 0 als schmale Leiste mit dem ganzen Training, e = 1 groß und auf die Phase gezoomt. Unten die Vorgabe, darüber der Puls
 function kurve(e) {
-  const cv = $('kurve'), c = cv.getContext('2d'), B = cv.width, H = cv.height, d = B / cv.clientWidth, D = S.W.D;
-  const h = misch($('profil').clientHeight * d, H - 8 * d, e), breite = D ** (1 - e) * (S.bis - S.von) ** e;
+  const cv = $('kurve'), c = cv.getContext('2d'), B = cv.width, H = cv.height, d = B / cv.clientWidth, D = S.W.D, leiste = $('profil').clientHeight * d;
+  const h = misch(leiste, H - 8 * d, e), hp = misch(leiste > 40 * d ? 0.55 * leiste : 0, 0.42 * (H - 8 * d), e);   // hp: Pulsfeld; am quer gehaltenen Handy ist die Leiste zu flach dafür
+  const breite = D ** (1 - e) * (S.bis - S.von) ** e;
   const marke = misch(S.t / D, (S.t - S.von) / (S.bis - S.von), e);               // der Strich gleitet, um ihn herum wird gezoomt
-  const von = Math.max(0, Math.min(D - breite, S.t - marke * breite)), x = t => (t - von) / breite * B, y = pct => H - pct / S.hoehe * h;
+  const von = Math.max(0, Math.min(D - breite, S.t - marke * breite)), x = t => (t - von) / breite * B, y = pct => H - pct / S.hoehe * (h - hp);
   c.clearRect(0, 0, B, H);
+  c.globalAlpha = e; c.fillStyle = '#0b1120'; c.fillRect(0, H - h, B, h);          // groß: derselbe Grund wie in der Leiste
+  c.globalAlpha = 0.1; c.fillStyle = '#fff';
+  for (const f of S.aus) c.fillRect(x(f.t), H - h, x(f.ende) - x(f.t), h);         // hell hinterlegt: hier ist das Video aus
   for (const s of S.W.seg) {
     const x0 = x(s.t0), x1 = x(s.t0 + s.d);
     if (x1 < 0 || x0 > B) continue;
@@ -583,11 +588,48 @@ function kurve(e) {
   c.globalCompositeOperation = 'source-atop';
   c.globalAlpha = 0.72; c.fillStyle = '#0b1120'; c.fillRect(0, 0, x(S.t), H);      // gefahren
   if (e) {                                                                         // groß: nach unten ins Dunkle auslaufend
-    const g = c.createLinearGradient(0, H - h, 0, H); g.addColorStop(0, 'rgba(11,17,32,0)'); g.addColorStop(1, 'rgba(11,17,32,.8)');
+    const g = c.createLinearGradient(0, H - h + hp, 0, H); g.addColorStop(0, 'rgba(11,17,32,0)'); g.addColorStop(1, 'rgba(11,17,32,.8)');
     c.globalAlpha = e; c.fillStyle = g; c.fillRect(0, 0, B, H);
   }
-  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#fff';
+  c.globalCompositeOperation = 'source-over';
+  if (hp) pulsfeld(c, x, Math.floor(von), Math.ceil(von + breite), H - h, hp, d, e);
+  c.globalAlpha = 1; c.fillStyle = '#fff';
   c.fillRect(x(S.t) - d, H - h, 2 * d, h);
+}
+
+// Puls: gemessen als Linie, ab jetzt gestrichelt der erwartete, dazu die Grenze und ein durchgestrichener Bildschirm, wo das Video ausgeht
+function pulsfeld(c, x, von, bis, y0, hp, d, e) {
+  const { ab, p } = S.erwartet, B = c.canvas.width;
+  let tief = 0.8 * E.grenze; if (e) for (let t = von; t < bis; t++) tief = Math.min(tief, (t < ab ? S.hf[t] : p[t - ab]) || tief);   // groß: nur der Bereich, den der Ausschnitt braucht
+  const unten = misch(0.6 * E.grenze, tief - 6, e), y = q => y0 + hp * Math.min(0.97, (S.oben - q) / (S.oben - unten));
+  const linie = (a, b, s, wert) => {         // Schritt s = 1 von a nach b, −1 rückwärts; wo 15 s lang nichts gemessen ist, bleibt eine Lücke
+    let vor = -99, xv = 0;
+    c.beginPath();
+    for (let t = s > 0 ? a : b; t >= a && t <= b; t += s) {
+      if (!wert(t)) continue;
+      const neu = Math.abs(t - vor) > 15; vor = t;
+      if (neu) c.moveTo(x(t), y(wert(t))); else if (Math.abs(x(t) - xv) >= d) c.lineTo(x(t), y(wert(t))); else continue;
+      xv = x(t);
+    }
+  };
+  const deck = Math.max(0, Math.min(1, hp / d / 12 - 1.5)), yg = y(E.grenze), text = B / d < 700 ? `${E.grenze}` : `Pulsgrenze ${E.grenze}`;
+  c.font = `${misch(12, 15, e) * S.leiste ** 0.5 * d}px ${S.schrift}`; c.textBaseline = 'middle'; c.lineJoin = c.lineCap = 'round';
+  c.globalAlpha = 0.6; c.fillStyle = '#8a98b3'; c.fillRect(deck && c.measureText(text).width + 18 * d, yg - d / 2, B, d);
+
+  c.strokeStyle = '#fff'; c.lineWidth = misch(1.5, 2, e) * d;
+  const bi = Math.min(22 * d, 0.32 * hp), hi = 0.7 * bi, yi = y0 + hp - hi - 5 * d;
+  for (const f of S.aus) {
+    const a = Math.max(0, x(f.t)), b = Math.min(B, x(f.ende)), xi = (a + b - bi) / 2;
+    if (b - a < bi + 6 * d) continue;
+    c.globalAlpha = deck * (1 - e) * (f.ende < S.t ? 0.25 : 0.6);
+    c.beginPath(); c.rect(xi, yi, bi, hi); c.moveTo(xi - 2 * d, yi + hi + 2 * d); c.lineTo(xi + bi + 2 * d, yi - 2 * d); c.stroke();
+  }
+
+  c.globalAlpha = 1; c.lineWidth = misch(2, 3, e) * d;
+  linie(Math.max(von, Math.ceil(S.t)), Math.min(bis, ab + p.length - 1), -1, t => p[t - ab]);   // von hinten: so bleiben die Striche stehen, während der Strich für jetzt wandert
+  c.setLineDash([misch(4, 9, e) * d, misch(5, 10, e) * d]); c.stroke(); c.setLineDash([]);
+  linie(von, Math.min(bis, S.hf.length - 1), 1, t => S.hf[t]); c.stroke();
+  c.globalAlpha = deck; c.lineWidth = 5 * d; c.strokeStyle = '#0b1120'; c.strokeText(text, 10 * d, yg); c.fillText(text, 10 * d, yg);   // mit Rand, falls der Puls hier durchläuft
 }
 
 // ---------- Animation um den Ring ----------
