@@ -30,6 +30,10 @@
       <svg viewBox="0 0 48 48"><path d="M24 41C10 31 5 24 5 16.500A9.500 9.500 0 0 1 24 13a9.500 9.500 0 0 1 19 3.500C43 24 38 31 24 41Z"/><path d="M6 25h11l4-8 6 14 4-6h11"/></svg>
       <span><b>Pulsgurt</b><small></small></span><em></em>
     </button>
+    <button id="b-schaltung" class="geraet">
+      <svg viewBox="0 0 48 48"><rect x="13" y="4" width="22" height="40" rx="11"/><path d="M19 16h10M24 11v10M19 33h10"/></svg>
+      <span><b>Schaltung</b><small></small></span><em></em>
+    </button>
   </div>
   <p class="hinweis" id="g-hinweis"></p>
 
@@ -66,12 +70,14 @@
     </div>
     <div class="block">
       <h2>App</h2>
+      <div class="zeile"><span><b>Größe der Anzeige</b><small>Startseite und Leiste, nur auf diesem Gerät<u>. Während der Fahrt mit den Tasten + und −</u></small></span>
+        <span id="groesse"><button type="button" data-g="-10" aria-label="kleiner">−</button><output id="g-wert"></output><button type="button" data-g="10" aria-label="größer">+</button></span></div>
       <label><span><b>Intensität</b><small>Macht das ganze Training leichter oder härter, auch während der Fahrt mit ↑ und ↓</small></span><input data-e="intensitaet" type="number" min="50" max="130" step="5"><i>%</i></label>
       <label><span><b>Video immer an</b><small>Das Video läuft die ganze Fahrt, auch in harten Intervallen und bei hohem Puls. Die Töne vor jedem Intervall bleiben</small></span><input data-e="videoImmer" type="checkbox"></label>
       <label><span><b>Video aus ab</b><small>So harte Intervalle fährst du ganz ohne Video, bei leichteren kommt es nach 20 s zurück</small></span><input data-e="videoAus" type="number" min="50" max="200"><i>% FTP</i></label>
       <label><span><b>Video erst ab</b><small>Ist die Pause kürzer, bleibt das Video bis zum nächsten Intervall aus</small></span><input data-e="pauseMin" type="number" min="0" max="600" step="10"><i>s Pause</i></label>
-      <label><span><b>Größe der Anzeige</b><small>Schrift und Knöpfe größer oder kleiner, gilt nur auf diesem Gerät. Am Handy und Tablet auch in der Fahrt, am Rechner dort mit Strg und Plus</small></span><input data-e="skala" type="number" min="70" max="160" step="10"><i>%</i></label>
       <label><span><b>ERG-Modus</b><small>Der Trainer stellt die Zielleistung selbst ein</small></span><input data-e="erg" type="checkbox"></label>
+      <label><span><b>Virtuelle Gänge</b><small>Für Räder ohne Schaltung, zum Beispiel mit Zwift Cog. Gelten bei voller Kraft und ohne ERG-Modus, schalten mit Zwift Click, Play oder Ride oder mit ↑ und ↓</small></span><input data-e="gaenge" type="checkbox"></label>
     </div>
   </section>
 
@@ -85,7 +91,7 @@
   <div id="laengen" class="filter"></div>
   <div id="trainings"></div>
 
-  <p class="hinweis tasten"><span><kbd>Leertaste</kbd>Pause</span><span><kbd>↑</kbd><kbd>↓</kbd>Intensität</span><span><kbd>→</kbd>Abschnitt überspringen</span><span><kbd>N</kbd>Video gesehen, weiter</span><span><kbd>E</kbd>Einstellungen und Training ändern</span><span><kbd>H</kbd>Leiste aus und ein</span><span><kbd>F</kbd>Vollbild</span><span><kbd>Esc</kbd>beenden</span><span><kbd>P</kbd>Puls hoch (nur Simulator)</span></p>
+  <p class="hinweis tasten"><span><kbd>Leertaste</kbd>Pause</span><span><kbd>↑</kbd><kbd>↓</kbd>Intensität oder Gang</span><span><kbd>+</kbd><kbd>−</kbd>Größe der Anzeige</span><span><kbd>→</kbd>Abschnitt überspringen</span><span><kbd>N</kbd>Video gesehen, weiter</span><span><kbd>E</kbd>Einstellungen und Training ändern</span><span><kbd>H</kbd>Leiste aus und ein</span><span><kbd>F</kbd>Vollbild</span><span><kbd>Esc</kbd>beenden</span><span><kbd>P</kbd>Puls hoch (nur Simulator)</span></p>
 
   <div id="wahl">
     <div>
@@ -129,7 +135,7 @@
       <span class="rechts">
         <span id="regler">
           <button data-s="-5" tabindex="-1" title="leichter, Taste Pfeil runter">↓</button>
-          <span><small>Intensität</small><b id="z-intens"></b></span>
+          <span><small id="z-regelt">Intensität</small><b id="z-intens"></b></span>
           <button data-s="5" tabindex="-1" title="härter, Taste Pfeil hoch">↑</button>
         </span>
         <span id="z-gesamt"></span>

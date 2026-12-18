@@ -25,6 +25,10 @@ Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, 
 ## Was es tut
 
 - Trainer über Bluetooth FTMS (Kickr Core): Leistung und Trittfrequenz lesen, im ERG-Modus die Zielleistung setzen.
+- Virtuelle Gänge für Räder ohne Schaltung (Zwift Cog), 24 Gänge, bei voller Kraft (FTP-Tests) und ohne ERG-Modus. Schalten mit Zwift Click, Play oder Ride, mit den Pfeiltasten oder den Knöpfen in der Leiste. Im ERG-Modus ändern dieselben Tasten die Intensität.
+  - Rechnung (`js/gaenge.js`): aus Trittfrequenz und Gang folgt das Tempo auf einer gedachten Straße mit 1 % Steigung und daraus die Leistung; der Trainer bekommt die Steigung, bei der er im echten Gang genauso viel verlangt. Die echte Übersetzung misst die App aus Tempo und Trittfrequenz des Trainers.
+  - Click v2 und Play bestehen aus zwei Teilen, jeder wird einzeln verbunden. Der linke Teil des Click v2 verstummt, wenn er länger nicht mit der Zwift-App verbunden war: einmal dort verbinden (geht ohne Abo) oder nur den rechten Teil nehmen (+ hoch, B herunter).
+  - Getestet nur mit nachgebauten Geräten, noch nicht mit echten Controllern. Protokollwissen aus [BikeControl](https://github.com/OpenBikeControl/bikecontrol), [zwiftplay](https://github.com/ajchellew/zwiftplay) und [Voltonaut](https://github.com/stammkneipe-dev/voltonaut).
 - Pulsgurt über Bluetooth (Heart Rate Service).
 - Beenden (X oder Esc) hält die Fahrt an und fragt: Speichern, Verwerfen oder Weiterfahren. Verwerfen schickt nichts an das Konto und löscht lokal die zwischengespeicherte Datei in `fahrten/`; gesehene Videos und Stellen bleiben gemerkt.
 - Einstellung „Video immer an“: das Video läuft die ganze Fahrt, vor jedem Intervall kommt nur ein kurzer Hinweis, die Töne bleiben.
@@ -53,7 +57,7 @@ Server ohne fremde Pakete in `konto/server.js` (Node, SQLite), auf Fly.io. Er li
 - **Abgleich:** beim Öffnen, jede Minute der Fahrt, am Ende und bei Änderungen. Die Regeln stehen in `js/abgleich.js` und gelten im Browser und auf dem Server: gesehen bleibt gesehen, sonst gewinnt die weitere Stelle im Video, bei der Playlist das zuletzt gelaufene Video.
 - **Nur im eigenen Konto:** FTP, Gewicht und Pulsgrenze gehen mit auf alle Geräte; Freunde sehen sie nie (der Server gibt aus dem Stand anderer nur die Radfilme heraus).
 - **Nur im Browser:** Intensität, Pulsmodell und sein Verlauf.
-- **Nur auf diesem Gerät:** Größe der Anzeige (70 bis 160 %). Am Handy und Tablet über den Viewport-Zoom, also auch in der Fahrt; am Rechner über CSS-zoom für Startseite, Endseite und Fenster, in der Fahrt hilft dort Strg und Plus. Damit nichts überläuft, bleibt die Layout-Breite mindestens 360 px (zweispaltig am Rechner 740 px).
+- **Nur auf diesem Gerät:** Größe der Anzeige (70 bis 160 %, Knöpfe − und + in den Einstellungen, in der Fahrt die Tasten + und −) und virtuelle Gänge. Handy und Tablet vergrößern über den Viewport-Zoom, der Rechner über CSS-zoom; passt die Leiste dort nicht mehr in eine Zeile, bekommt sie zwei. Damit nichts überläuft, ist die Vergrößerung je nach Fensterbreite gedeckelt.
 - **Freunde:** über einen Einladungslink, sieben Tage gültig. Neue Konten gibt es nur über einen Link des Gastgebers, das ist, wer sich auf dem Server als Erster angemeldet hat; Links von anderen verbinden nur bestehende Konten. Sichtbar sind Training, Dauer, Intensität und Sterne, dazu Watt und Puls, wenn der Fahrer es im Konto erlaubt.
 - **Strava:** Upload der FIT-Datei, wenn man am Ende der Fahrt „Zu Strava hochladen“ antippt. Am Ende gibt es außerdem die FIT-Datei für Garmin und ein Bild der Fahrt (`js/bild.js`, ohne FTP, auf Wunsch mit dem Vorschaubild des Videos im Hintergrund), das man in Strava von Hand anhängt; Bilder nimmt Strava über die Schnittstelle nicht an.
 - **Spotify:** der eingebettete Player kann nicht bei einem bestimmten Lied einer Playlist anfangen. Die App merkt sich deshalb, das wievielte Lied zuletzt lief, und spult beim ersten Intervall bis zum nächsten vor (kurz hörbar, knapp 1 s je Lied, höchstens 12 Lieder je Musikstart, den Rest beim nächsten Intervall).
@@ -96,6 +100,7 @@ Bei Antritten von 15 s kommt der ERG-Modus kaum hinterher: dafür selbst kräfti
 - `js/trainings.js`: die Trainings (Abschnitte in Prozent der FTP)
 - `js/test.js`: Auswertung der FTP-Tests
 - `js/puls.js`: Pulsmodell, Vorhersage und Lernen
+- `js/gaenge.js`: virtuelle Gänge und Tasten der Zwift-Controller
 - `js/geraete.js`: Bluetooth und Simulator
 - `js/medien.js`: YouTube, Musik, Signaltöne
 - `js/fit.js`: FIT-Export

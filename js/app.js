@@ -1,5 +1,6 @@
 import { TRAININGS, STUFEN, KATEGORIEN, LAENGEN, segBei, profil, farbe } from './trainings.js';
-import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, zielSetzen, simStarten } from './geraete.js';
+import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, schaltungVerbinden, beiSchalten, zielSetzen, simStarten } from './geraete.js';
+import { GAENGE, gangWatt, gangFuer, gangSteigung, ECHT } from './gaenge.js';
 import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, angefangen, videoStand, videoStandSetzen, videoStelle, istPlaylist, auswahl, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, liedStelle, LOKAL } from './medien.js';
 import { fitDatei, kennzahlen } from './fit.js';
 import { fahrtBild } from './bild.js';
@@ -23,11 +24,11 @@ const PULS_RAND = 1, PULS_HYST = 3;         // aus erst ab Grenze + 1, wieder an
 
 // ---------- Einstellungen (bleiben im Browser, mit Konto kommen die aus APP zusätzlich auf den Server, nur ins eigene Konto) ----------
 const APP = ['quelle', 'spotify', 'videoAus', 'pauseMin', 'erg', 'videoImmer', 'ftp', 'gewicht', 'grenze'];
-const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoImmer: false, bildVideo: false, skala: 100, videoAus: 106, pauseMin: 90, film: null, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
+const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoImmer: false, bildVideo: false, skala: 100, gaenge: false, videoAus: 106, pauseMin: 90, film: null, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
 try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } catch {}
 const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
 // Größe der Anzeige, je Gerät. Handy und Tablet: fester Viewport-Zoom, dann wächst alles mit und die Umschaltpunkte im CSS stimmen.
-// Rechner (kennt keinen Viewport-Zoom): CSS-zoom über --skala für Startseite, Endseite und Fenster; die Fahrt-Leiste bleibt, dort hilft Strg und Plus.
+// Rechner (kennt keinen Viewport-Zoom): CSS-zoom über --skala für Startseite, Endseite und Fenster, über --leiste für die Fahrt.
 const skala = () => Math.min(1.6, Math.max(0.7, (+E.skala || 100) / 100));
 const VIEWPORT = document.querySelector('meta[name=viewport]').content;
 function skalieren() {
@@ -35,6 +36,11 @@ function skalieren() {
   // Rechner: die Umschaltpunkte im CSS sehen die echte Fensterbreite, daher zweispaltig mindestens 740 px, einspaltig 360 px lassen
   const w = document.documentElement.clientWidth, zr = Math.min(z, Math.max(1, w / (w > 720 ? 740 : 360)));
   document.documentElement.style.setProperty('--skala', TOUCH ? 1 : zr);
+  // Leiste in der Fahrt: passt sie vergrößert nicht mehr in eine Zeile, bekommt sie zwei. Auch die obere braucht Platz: 920 px, in der kleinen Fassung (bis 1410 px Fenster) 720
+  S.leiste = TOUCH ? 1 : Math.min(z, Math.max(1, w / (w > 1410 ? 920 : 720)));
+  document.documentElement.style.setProperty('--leiste', S.leiste);
+  $('leiste').classList.toggle('zwei', S.leiste > 1 && w / S.leiste <= 1410);
+  $('g-wert').textContent = `${Math.round(z * 100)} %`;
   if (TOUCH) {                               // Layout-Breite selbst setzen: mit device-width bliebe sie gleich und man müsste seitlich wischen
     const quer = matchMedia('(orientation: landscape)').matches, breite = quer ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
     const zz = Math.min(z, Math.max(1, breite / 360));   // die Fahrt-Leiste braucht etwa 345 px Breite: am Handy hochkant bleibt daher wenig Spielraum
@@ -42,6 +48,14 @@ function skalieren() {
   }
   if (S.W) { groessen(); zahlenWege(); }
 }
+function groesser(schritt) {
+  E.skala = Math.max(70, Math.min(160, Math.round(skala() * 100) + schritt)); sichern(); skalieren();
+}
+$('groesse').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const y = b.getBoundingClientRect().top; groesser(+b.dataset.g);
+  scrollBy(0, b.getBoundingClientRect().top - y);   // die Seite wächst: der Knopf bleibt unter dem Zeiger
+});
 
 for (const el of document.querySelectorAll('[data-e]')) {
   const k = el.dataset.e, haken = el.type === 'checkbox';
@@ -49,7 +63,7 @@ for (const el of document.querySelectorAll('[data-e]')) {
   el.addEventListener('input', () => {
     E[k] = haken ? el.checked : el.type === 'number' ? +el.value : el.value;
     if (APP.includes(k)) { E.am = Date.now(); baldAbgleichen(); }
-    sichern(); startZeigen(); if (k === 'skala') skalieren();
+    sichern(); startZeigen();
   });
 }
 function einstellen(neu, speichern = true) {  // Werte von außen übernehmen und in die Felder schreiben
@@ -161,9 +175,13 @@ function geraeteZeigen() {
   };
   kachel('b-trainer', werte.trainer, werte.erg ? ', steuert die Leistung' : ', nur Leistung', `${werte.watt ?? '·'} W`);
   kachel('b-gurt', werte.gurt, '', werte.hf ? Math.round(werte.hf) : '·');
+  kachel('b-schaltung', werte.schaltung, werte.taste ? '' : ', drücke + oder − zum Testen', werte.taste || '·');
+  if (!werte.schaltung) $('b-schaltung').querySelector('small').textContent = 'Zwift Click, Play oder Ride';
   if (werte.trainer) $('g-hinweis').textContent = '';
+  if (werte.gesperrt) $('g-hinweis').textContent = 'Zwift hat diesen Teil des Click gesperrt. Verbinde ihn einmal kurz in der Zwift-App (geht ohne Abo), schließe Zwift und verbinde ihn hier neu. Oder nimm nur den rechten Teil: + schaltet hoch, B herunter.';
+  else if (/Click|Play/.test(werte.schaltung) && !/Teile/.test(werte.schaltung)) $('g-hinweis').textContent = 'Hat dein Controller zwei Teile, tippe noch einmal auf „Schaltung“ und verbinde den zweiten.';
 }
-setInterval(() => { if (!$('start').hidden && (werte.trainer || werte.gurt)) geraeteZeigen(); }, 500);
+setInterval(() => { if (!$('start').hidden && (werte.trainer || werte.gurt || werte.schaltung)) geraeteZeigen(); }, 500);
 beiAenderung(startZeigen);
 $('b-vergessen').addEventListener('click', () => { if (confirm('Alle Videos wieder als ungesehen behandeln?')) { gesehenVergessen(); abgleichen(); startZeigen(); } });
 startZeigen(); skalieren();
@@ -176,7 +194,7 @@ if (!navigator.bluetooth) {                  // z. B. DuckDuckGo, Safari, Firefo
       ? 'Auf iPhone und iPad geht das nur in einem Browser mit Bluetooth, zum Beispiel <a href="https://apps.apple.com/de/app/id1492822055" target="_blank" rel="noopener">Bluefy</a>. Sonst nimm Chrome am Rechner oder auf einem Android-Handy.'
       : 'Öffne die Seite in Chrome oder Edge, am Rechner oder auf einem Android-Handy.') + ' Hier geht nur der Simulator.';
   $('g-hinweis').classList.add('wichtig');
-  $('b-trainer').disabled = $('b-gurt').disabled = true;
+  $('b-trainer').disabled = $('b-gurt').disabled = $('b-schaltung').disabled = true;
 }
 const geraet = (id, verbinden) => $(id).addEventListener('click', async () => {
   $(id).querySelector('em').textContent = 'Suche …';
@@ -185,6 +203,8 @@ const geraet = (id, verbinden) => $(id).addEventListener('click', async () => {
   geraeteZeigen();
 });
 geraet('b-trainer', trainerVerbinden); geraet('b-gurt', gurtVerbinden);
+geraet('b-schaltung', async () => { await schaltungVerbinden(); einstellen({ gaenge: true }); });   // wer Zwift-Controller verbindet, hat keine eigene Schaltung
+beiSchalten(r => { if (S.W && !$('fahrt').hidden && !$('schluss').open) regeln(r); });
 meldenEinrichten(() => E.training, kontoName);
 auswahlEinrichten(() => E.quelle, () => { const z = videoZeit(), f = film(); return { ...z, film: f, frei: f ? Math.max(0, z.frei - filmRest(f)) : z.frei }; }, () => { startZeigen(); baldAbgleichen(); });
 kontoEinrichten({
@@ -251,7 +271,7 @@ $('los').addEventListener('click', () => {
   const d = new Date(), zwei = n => String(n).padStart(2, '0');
   // Der Download heißt wie das Training. Im Ordner fahrten/ kommt der Zeitpunkt dazu, sonst überschriebe dieselbe Fahrt die vom letzten Mal.
   S.name = `${dateiname()} ${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())} ${zwei(d.getHours())}${zwei(d.getMinutes())}.fit`;
-  if (!werte.trainer) simStarten(() => S.pause ? 0 : S.ziel, E.ftp);
+  if (!werte.trainer) simStarten(() => S.pause ? 0 : S.gang ? gangWatt(S.gang, 85, E.gewicht + 9) : S.ziel, E.ftp);
   $('start').hidden = true; $('fahrt').hidden = false;
   if (TOUCH) document.documentElement.requestFullscreen?.().catch(() => {});   // am Handy zählt jeder Pixel; das iPhone kann das nicht
   groessen();
@@ -276,7 +296,7 @@ function weiterfahren() {
   if (E.training !== S.W.id) { trainingSetzen(); S.segK = 0; S.grenzen.push(S.punkte.length); }
   S.phasen = phasen(S.W);                    // „Video aus ab“ und „Video erst ab“ können sich geändert haben
   S.bias = document.querySelector('[data-e=intensitaet]').value / 100 || S.bias;
-  if (!E.erg) zielSetzen(null);
+  if (!E.erg && !E.gaenge) zielSetzen(null);
   $('start').hidden = true; $('fahrt').hidden = false;
   groessen(); zahlenWege();
   S.film = film() || S.film;
@@ -315,12 +335,24 @@ function takt() {
   if (!$('fahrt').hidden) zeichnen();
 }
 
+// Steigung zum Gang. Sie hängt von der Trittfrequenz ab, kleine Änderungen lohnen keinen neuen Befehl
+function widerstand() {
+  const g = gangSteigung(S.gang, Math.max(50, werte.kad || 85), E.gewicht + 9, werte.echt || ECHT);
+  if (S.steigung === null || Math.abs(g - S.steigung) >= 0.3) { S.steigung = g; zielSetzen('g' + g.toFixed(1)); }
+}
+
 function fahren(dt) {
   S.t += dt; S.zeit += dt; S.simuliert ||= werte.sim;
   if (S.t >= S.W.D) return beenden();
   const s = S.s = segBei(S.W, S.t);
   S.ziel = Math.round(E.ftp * s.pct / 100 * S.bias);
-  if (E.erg) zielSetzen(s.seg.frei ? 'frei' : S.ziel);   // mit voller Kraft: der Trainer fährt wie eine flache Straße, S.ziel ist dann nur Richtwert (Simulator)
+  if (E.gaenge && (s.seg.frei || !E.erg)) {  // virtuelle Gänge: zu Beginn der Gang, der zur Vorgabe passt, danach schaltet der Fahrer
+    if (!S.gang || (s.seg.frei && S.gangK !== s.k)) { S.gang = gangFuer(S.ziel, Math.min(100, Math.max(70, werte.kad || 85)), E.gewicht + 9); S.steigung = null; }
+    S.gangK = s.k; widerstand();
+  } else {
+    S.gang = 0;
+    if (E.erg) zielSetzen(s.seg.frei ? 'frei' : S.ziel);   // mit voller Kraft: der Trainer fährt wie eine flache Straße, S.ziel ist dann nur Richtwert (Simulator)
+  }
 
   // Tempo wie auf flacher Straße, nur für Strecke und Geschwindigkeit in der Datei
   const m = E.gewicht + 9, watt = werte.watt || 0;
@@ -374,7 +406,8 @@ function zeichnen() {
   $('z-watt').textContent = werte.watt ?? '·';
   $('z-ziel').textContent = s.seg.frei ? 'volle Kraft' : `Ziel ${S.ziel} W`;
   if ($('m-ziel')) $('m-ziel').textContent = `Ziel ${S.ziel} W`;
-  $('z-intens').textContent = `${Math.round(S.bias * 100)} %`; $('z-intens').classList.toggle('anders', Math.round(S.bias * 100) !== 100);
+  $('z-regelt').textContent = S.gang ? 'Gang' : 'Intensität';
+  $('z-intens').textContent = S.gang || `${Math.round(S.bias * 100)} %`; $('z-intens').classList.toggle('anders', !S.gang && Math.round(S.bias * 100) !== 100);
   $('z-hf').textContent = werte.hf ? Math.round(werte.hf) : '·';
   $('z-hf').classList.toggle('warn', werte.hf >= E.grenze);
   $('z-kad').textContent = werte.kad ?? '·';
@@ -444,7 +477,7 @@ function zahlenWege() {
     const b = $(gross), vorher = b.style.transform; b.style.transform = 'none';
     const a = $(klein).getBoundingClientRect(), z = b.getBoundingClientRect(); b.style.transform = vorher;
     if (!a.width) return { b, dx: 0, dy: innerHeight - z.y, s: 0.4 };   // Leiste ausgeblendet: von unten
-    return { b, dx: a.x + a.width / 2 - z.x - z.width / 2, dy: a.y + a.height / 2 - z.y - z.height / 2, s: parseFloat(getComputedStyle($(klein)).fontSize) / parseFloat(getComputedStyle(b).fontSize) };
+    return { b, dx: a.x + a.width / 2 - z.x - z.width / 2, dy: a.y + a.height / 2 - z.y - z.height / 2, s: S.leiste * parseFloat(getComputedStyle($(klein)).fontSize) / parseFloat(getComputedStyle(b).fontSize) };
   });
 }
 
@@ -536,18 +569,28 @@ function staerker(schritt) {                 // in Prozentpunkten, wirkt auf all
   melden(`Intensität <b>${Math.round(S.bias * 100)} %</b> <span id="m-ziel"></span>`, 1800);
   zeichnen();
 }
+// Regler, Pfeiltasten und Zwift-Controller tun dasselbe: schalten, wenn es Gänge gibt, sonst die Intensität ändern
+function regeln(r) {
+  if (!S.gang) return staerker(5 * r);
+  S.gang = Math.max(1, Math.min(GAENGE.length, S.gang + r)); S.steigung = null; widerstand();
+  melden(`Gang <b>${S.gang}</b> von ${GAENGE.length}`, 1200);
+  zeichnen();
+}
 function melden(html, ms) {
   $('meldung').innerHTML = html; $('meldung').classList.add('da');
   clearTimeout(S.meldung); S.meldung = setTimeout(() => $('meldung').classList.remove('da'), ms);
 }
 for (const id of ['regler', 'knoepfe']) $(id).addEventListener('mousedown', e => e.preventDefault());   // kein Fokus, sonst löst die Leertaste den Knopf aus
-$('regler').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) staerker(+b.dataset.s); });
+$('regler').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) regeln(Math.sign(b.dataset.s)); });
 
 // ---------- Tasten, am Handy dieselben Dinge als Knöpfe ----------
+const groesseMelden = s => { groesser(s); melden(`Größe der Anzeige <b>${E.skala} %</b>`, 1200); };
 const TUN = {
   ' ': () => { S.pauseHand = !S.pauseHand; },
-  ArrowUp: () => staerker(5),
-  ArrowDown: () => staerker(-5),
+  ArrowUp: () => regeln(1),
+  ArrowDown: () => regeln(-1),
+  '+': () => groesseMelden(10),
+  '-': () => groesseMelden(-10),
   ArrowRight: () => { if (S.s) S.t = S.s.seg.t0 + S.s.seg.d; },
   n: () => video.naechstes(),
   p: () => { if (werte.sim) werte.hf = E.grenze + 25; },   // nur im Simulator: Puls über die Grenze, zum Ausprobieren des Pulsmodells
@@ -557,7 +600,7 @@ const TUN = {
   Escape: schlussFragen,
 };
 addEventListener('keydown', e => {
-  if (!S.W || $('fahrt').hidden || $('schluss').open) return;   // im Fenster schließt Esc das Fenster selbst
+  if (!S.W || $('fahrt').hidden || $('schluss').open || e.metaKey || e.ctrlKey) return;   // im Fenster schließt Esc das Fenster selbst; Strg und Cmd gehören dem Browser
   const tun = TUN[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (tun) { e.preventDefault(); tun(); }
 });

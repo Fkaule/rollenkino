@@ -1,6 +1,9 @@
 // Bluetooth: Smart-Trainer (FTMS, z. B. Kickr Core) mit ERG-Vorgabe und Pulsgurt. Dazu ein Simulator zum Ausprobieren.
 
-export const werte = { watt: null, kad: null, hf: null, trainer: '', gurt: '', erg: false, sim: false };
+import { tasten, gesperrt, uebersetzung } from './gaenge.js';
+
+// echt: echte Übersetzung des Rads, geglättet aus Tempo und Trittfrequenz des Trainers; taste: zuletzt gedrückt, zum Ausprobieren
+export const werte = { watt: null, kad: null, hf: null, echt: null, trainer: '', gurt: '', schaltung: '', taste: '', gesperrt: false, erg: false, sim: false };
 const hoerer = new Set();
 export const beiAenderung = f => hoerer.add(f);
 const melde = () => hoerer.forEach(f => f());
@@ -13,10 +16,14 @@ let punkt = null, wunsch, gesendet, beschaeftigt = false, gehoert = 0;
 // Indoor Bike Data: erst ein Flag-Wort, dann nur die Felder, die die Flags ankündigen, in fester Reihenfolge
 function bikeDaten(d) {
   const f = d.getUint16(0, true);
-  let o = 2;
-  if (!(f & 0x01)) o += 2;                                  // Geschwindigkeit
+  let o = 2, kmh = null;
+  if (!(f & 0x01)) { kmh = d.getUint16(o, true) / 100; o += 2; }   // Geschwindigkeit
   if (f & 0x02) o += 2;                                     // mittlere Geschwindigkeit
-  if (f & 0x04) { werte.kad = Math.round(d.getUint16(o, true) / 2); o += 2; }
+  if (f & 0x04) {
+    werte.kad = Math.round(d.getUint16(o, true) / 2); o += 2;
+    const r = uebersetzung(kmh, werte.kad);
+    if (r) werte.echt = werte.echt ? werte.echt + (r - werte.echt) * 0.1 : r;
+  }
   if (f & 0x08) o += 2;                                     // mittlere Trittfrequenz
   if (f & 0x10) o += 3;                                     // Strecke
   if (f & 0x20) o += 2;                                     // Widerstand
@@ -54,38 +61,76 @@ async function gurtEinrichten(dev) {
   await ch.startNotifications();
 }
 
+// Zwift Click, Play und Ride: anmelden mit „RideOn“, danach melden sie ihre Tasten im Klartext. Click v2 und Play bestehen aus zwei Teilen, jeder wird einzeln verbunden.
+const ZWIFT = '00000001-19ca-4651-86e5-fa29dcdd09d1', ZWIFT_NEU = uuid(0xfc82), zwiftTeil = n => `0000000${n}-19ca-4651-86e5-fa29dcdd09d1`;
+const schalter = new Set();
+let schaltet = () => {};
+export const beiSchalten = f => { schaltet = f; };          // bekommt 1 (schwerer) oder -1 (leichter)
+
+async function schalterEinrichten(dev) {
+  const server = await dev.gatt.connect();
+  let dienst, neu = true;
+  try { dienst = await server.getPrimaryService(ZWIFT_NEU); } catch { neu = false; dienst = await server.getPrimaryService(ZWIFT); }
+  const click = /click/i.test(dev.name || ''), druck = await dienst.getCharacteristic(zwiftTeil(2)), antwort = await dienst.getCharacteristic(zwiftTeil(4));
+  let vor = { plus: false, minus: false };
+  const lesen = e => {
+    const v = e.target.value, d = new Uint8Array(v.buffer, v.byteOffset, v.byteLength), t = tasten(d, click);
+    if (gesperrt(d)) { werte.gesperrt = true; melde(); }
+    if (!t) return;
+    for (const [k, r] of [['plus', 1], ['minus', -1]]) if (t[k] && !vor[k]) { werte.taste = r > 0 ? '+' : '−'; schaltet(r); melde(); }   // gehalten kommt dieselbe Meldung immer wieder: nur der Druck zählt
+    vor = t;
+  };
+  druck.addEventListener('characteristicvaluechanged', lesen); antwort.addEventListener('characteristicvaluechanged', lesen);
+  await druck.startNotifications(); await antwort.startNotifications();
+  const gruss = [...'RideOn'].map(c => c.charCodeAt(0));
+  await (await dienst.getCharacteristic(zwiftTeil(3))).writeValueWithoutResponse(Uint8Array.from(neu && click ? [...gruss, 2, 3] : gruss));
+  werte.gesperrt = false;
+}
+
 // Gerät wählen (Fenster des Browsers), verbinden und bei Abbruch der Verbindung von selbst wieder suchen
 async function verbinden(optionen, einrichten, feld) {
   if (!navigator.bluetooth) throw new Error('Bluetooth geht nur in Chrome oder Edge.');
   const dev = await navigator.bluetooth.requestDevice(optionen);
+  const setzen = name => {
+    if (feld !== 'schaltung') { werte[feld] = name; return; }
+    name ? schalter.add(dev) : schalter.delete(dev);
+    werte.schaltung = schalter.size ? [...schalter][0].name + (schalter.size > 1 ? `, ${schalter.size} Teile` : '') : '';
+  };
+  if (schalter.has(dev)) return;             // dasselbe Teil noch einmal gewählt
   let sucht = false;
   dev.addEventListener('gattserverdisconnected', async () => {
-    werte[feld] = ''; if (feld === 'trainer') { punkt = null; werte.erg = false; }
+    setzen(''); if (feld === 'trainer') { punkt = null; werte.erg = false; }
     melde();
     if (sucht) return;
     sucht = true;
-    for (let k = 0; k < 100 && !dev.gatt.connected; k++) {
+    for (let k = 0; (k < 100 || feld === 'schaltung') && !dev.gatt.connected; k++) {   // die Controller schlafen ein und wachen erst beim nächsten Tastendruck auf
       await new Promise(r => setTimeout(r, 3000));
-      try { await einrichten(dev); werte[feld] = dev.name || 'verbunden'; } catch {}
+      try { await einrichten(dev); setzen(dev.name || 'verbunden'); } catch {}
     }
     sucht = false; melde();
   });
   await einrichten(dev);
-  werte[feld] = dev.name || 'verbunden'; melde();
+  setzen(dev.name || 'verbunden'); melde();
 }
 
 export const trainerVerbinden = () => verbinden({ filters: [{ services: [FTMS] }, { services: [LEISTUNG] }], optionalServices: [FTMS, LEISTUNG] }, trainerEinrichten, 'trainer');
 export const gurtVerbinden = () => verbinden({ filters: [{ services: ['heart_rate'] }] }, gurtEinrichten, 'gurt');
+export const schaltungVerbinden = () => verbinden({ filters: ['Zwift Click', 'Zwift Play', 'Zwift Ride', 'Zwift SF2'].map(namePrefix => ({ namePrefix })), optionalServices: [ZWIFT, ZWIFT_NEU] }, schalterEinrichten, 'schaltung');
 
 // ERG: Zielleistung in Watt, null gibt den Trainer wieder frei, 'frei' schaltet auf flache Straße (für Tests mit voller Kraft:
-// Leistung über die Gänge, die Steuerung bleibt bei uns). Es zählt immer der letzte Wunsch.
+// Leistung über die Gänge, die Steuerung bleibt bei uns), 'g3.4' ist eine Steigung in % (virtuelle Gänge). Es zählt immer der letzte Wunsch.
 async function senden() {
   if (!punkt || beschaeftigt || wunsch === gesendet || wunsch === undefined) return;
   beschaeftigt = true;
   const w = wunsch;
   // 0x11 Simulation: Wind 0, Steigung 1 % (in 0,01 %), Rollwiderstand 0,004, Luftwiderstand 0,51 kg/m
-  const befehl = w === null ? Uint8Array.of(0x01) : w === 'frei' ? Uint8Array.of(0x11, 0, 0, 100, 0, 40, 51) : Uint8Array.of(0x05, w & 0xFF, (w >> 8) & 0xFF);
-  try { await punkt.writeValueWithResponse(befehl); gesendet = w; } catch {}
+  const g = w === 'frei' ? 100 : typeof w === 'string' ? Math.round(w.slice(1) * 100) : 0;
+  const befehl = w === null ? Uint8Array.of(0x01) : typeof w === 'string' ? Uint8Array.of(0x11, 0, 0, g & 0xFF, (g >> 8) & 0xFF, 40, 51) : Uint8Array.of(0x05, w & 0xFF, (w >> 8) & 0xFF);
+  try {
+    await punkt.writeValueWithResponse(befehl);
+    if (w === null) await punkt.writeValueWithResponse(Uint8Array.of(0x00));   // das Freigeben nimmt uns die Kontrolle, für später wieder anfordern
+    gesendet = w;
+  } catch {}
   beschaeftigt = false;
   if (wunsch !== gesendet) setTimeout(senden, 500);
 }
