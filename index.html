@@ -70,7 +70,7 @@
     </div>
     <div class="block">
       <h2>App</h2>
-      <div class="zeile"><span><b>Größe der Anzeige</b><small>Startseite und Leiste, nur auf diesem Gerät<u>. Während der Fahrt mit den Tasten + und −</u></small></span>
+      <div class="zeile"><span><b>Größe der Anzeige</b><small>Startseite und Leiste, nur auf diesem Gerät<u>. Während der Fahrt unten in der Leiste oder mit den Tasten + und −</u></small></span>
         <span id="groesse"><button type="button" data-g="-10" aria-label="kleiner">−</button><output id="g-wert"></output><button type="button" data-g="10" aria-label="größer">+</button></span></div>
       <label><span><b>Intensität</b><small>Macht das ganze Training leichter oder härter, auch während der Fahrt mit ↑ und ↓</small></span><input data-e="intensitaet" type="number" min="50" max="130" step="5"><i>%</i></label>
       <label><span><b>Video immer an</b><small>Das Video läuft die ganze Fahrt, auch in harten Intervallen und bei hohem Puls. Die Töne vor jedem Intervall bleiben</small></span><input data-e="videoImmer" type="checkbox"></label>
@@ -139,6 +139,11 @@
           <button data-s="5" tabindex="-1" title="härter, Taste Pfeil hoch">↑</button>
         </span>
         <span id="z-gesamt"></span>
+        <span id="z-groesse">
+          <button data-g="-10" tabindex="-1" title="Anzeige kleiner, Taste −" aria-label="Anzeige kleiner">−</button>
+          <span><small>Größe</small><b id="z-skala"></b></span>
+          <button data-g="10" tabindex="-1" title="Anzeige größer, Taste +" aria-label="Anzeige größer">+</button>
+        </span>
       </span>
       <span id="knoepfe">
         <button data-t=" " title="Pause, Leertaste" aria-label="Pause"><svg viewBox="0 0 24 24"><path class="halten" d="M8 5v14M16 5v14"/><path class="weiter" d="M8 5l11 7-11 7Z"/></svg><small id="k-pause">Pause</small></button>

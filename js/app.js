@@ -36,11 +36,11 @@ function skalieren() {
   // Rechner: die Umschaltpunkte im CSS sehen die echte Fensterbreite, daher zweispaltig mindestens 740 px, einspaltig 360 px lassen
   const w = document.documentElement.clientWidth, zr = Math.min(z, Math.max(1, w / (w > 720 ? 740 : 360)));
   document.documentElement.style.setProperty('--skala', TOUCH ? 1 : zr);
-  // Leiste in der Fahrt: passt sie vergrößert nicht mehr in eine Zeile, bekommt sie zwei. Auch die obere braucht Platz: 920 px, in der kleinen Fassung (bis 1410 px Fenster) 720
+  // Leiste in der Fahrt: eine Zeile braucht 1700 px, in der kleinen Fassung (bis 1410 px Fenster) 1320, sonst werden es zwei. Die brauchen 920 und 720 px
   S.leiste = TOUCH ? 1 : Math.min(z, Math.max(1, w / (w > 1410 ? 920 : 720)));
   document.documentElement.style.setProperty('--leiste', S.leiste);
-  $('leiste').classList.toggle('zwei', S.leiste > 1 && w / S.leiste <= 1410);
-  $('g-wert').textContent = `${Math.round(z * 100)} %`;
+  $('leiste').classList.toggle('zwei', !TOUCH && w / S.leiste < (w > 1410 ? 1700 : 1320));
+  $('g-wert').textContent = $('z-skala').textContent = `${Math.round(z * 100)} %`;
   if (TOUCH) {                               // Layout-Breite selbst setzen: mit device-width bliebe sie gleich und man müsste seitlich wischen
     const quer = matchMedia('(orientation: landscape)').matches, breite = quer ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
     const zz = Math.min(z, Math.max(1, breite / 360));   // die Fahrt-Leiste braucht etwa 345 px Breite: am Handy hochkant bleibt daher wenig Spielraum
@@ -580,8 +580,9 @@ function melden(html, ms) {
   $('meldung').innerHTML = html; $('meldung').classList.add('da');
   clearTimeout(S.meldung); S.meldung = setTimeout(() => $('meldung').classList.remove('da'), ms);
 }
-for (const id of ['regler', 'knoepfe']) $(id).addEventListener('mousedown', e => e.preventDefault());   // kein Fokus, sonst löst die Leertaste den Knopf aus
+for (const id of ['regler', 'z-groesse', 'knoepfe']) $(id).addEventListener('mousedown', e => e.preventDefault());   // kein Fokus, sonst löst die Leertaste den Knopf aus
 $('regler').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) regeln(Math.sign(b.dataset.s)); });
+$('z-groesse').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) groesser(+b.dataset.g); });
 
 // ---------- Tasten, am Handy dieselben Dinge als Knöpfe ----------
 const groesseMelden = s => { groesser(s); melden(`Größe der Anzeige <b>${E.skala} %</b>`, 1200); };

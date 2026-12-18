@@ -111,11 +111,11 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #zahlen .rechts { display: flex; gap: 22px; justify-content: flex-end; align-items: center; }
 #zahlen { align-items: center; }
 /* Intensität: Knöpfe und Pfeiltasten tun dasselbe, jede Änderung meldet sich kurz groß im Bild */
-#regler { display: flex; align-items: center; gap: 8px; }
-#regler button { width: 46px; height: 46px; padding: 0; font-size: 23px; font-weight: 600; }
-#regler > span { display: flex; flex-direction: column; align-items: center; min-width: 84px; line-height: 1.1; }
-#regler small { font-size: 16px; }
-#regler b { font-size: 28px; }
+#regler, #z-groesse { display: flex; align-items: center; gap: 8px; }
+#regler button, #z-groesse button { width: 46px; height: 46px; padding: 0; font-size: 23px; font-weight: 600; }
+#regler > span, #z-groesse > span { display: flex; flex-direction: column; align-items: center; min-width: 84px; line-height: 1.1; }
+#regler small, #z-groesse small { font-size: 16px; }
+#regler b, #z-groesse b { font-size: 28px; }
 #regler b.anders { color: #ff8547; }
 #meldung { position: absolute; z-index: 4; left: 50%; bottom: 28px; transform: translate(-50%, 12px); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; white-space: nowrap; padding: 14px 30px; border-radius: 99px; background: rgba(11, 17, 32, .94); font-size: 24px; color: #c3cde0; }
 #meldung.da { opacity: 1; transform: translate(-50%, 0); }
@@ -358,11 +358,11 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
   #zahlen .mitte i { font-size: 14px; }
   #z-ziel, #z-gesamt { font-size: 20px; }
   #zahlen .rechts { gap: 12px; }
-  #regler { gap: 4px; }
-  #regler button { width: 34px; height: 34px; }
-  #regler > span { min-width: 62px; }
-  #regler small { font-size: 13px; }
-  #regler b { font-size: 20px; }
+  #regler, #z-groesse { gap: 4px; }
+  #regler button, #z-groesse button { width: 34px; height: 34px; }
+  #regler > span, #z-groesse > span { min-width: 62px; }
+  #regler small, #z-groesse small { font-size: 13px; }
+  #regler b, #z-groesse b { font-size: 20px; }
   #profil { height: 48px; }
 }
 
@@ -412,7 +412,7 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 html:has(#fahrt:not([hidden])) { overflow: hidden; overscroll-behavior: none; }
 button { touch-action: manipulation; }
 @media (pointer: coarse) {
-  .tasten, .zeile small u { display: none; }
+  .tasten, .zeile small u, #z-groesse { display: none; }   /* Größe am Handy in den Einstellungen: die Leiste ist dort voll */
   .filter { gap: 0 22px; }
   .chip, .chip:hover { padding: 11px 0 9px; }
   #fahrt { user-select: none; -webkit-user-select: none; }
