@@ -258,7 +258,7 @@ function einlader(ich, d) {
 }
 
 async function schnittstelle(req, url, kopf) {
-  const weg = `${req.method} ${url.pathname}`, ich = wer(req);
+  const weg = `${req.method} ${url.pathname}`; let ich = wer(req);
   if (weg === 'GET /api/konto') {
     if (ich && ich.bis < Date.now() + ANMELDUNG / 2) {      // wer regelmäßig fährt, bleibt angemeldet
       sql('UPDATE sitzung SET bis = ? WHERE hash = ?', Date.now() + ANMELDUNG, ich.hash); kopf['Set-Cookie'] = keks(KEKS, kekse(req)[KEKS], ANMELDUNG / 1000);
@@ -279,6 +279,7 @@ async function schnittstelle(req, url, kopf) {
   if (weg.includes('einladung/') && zuViele(req, 'code', 20)) throw new Fehler(429, 'zu viele Versuche');
   if (weg.endsWith('/jubel') && zuViele(req, 'jubel', 20)) throw new Fehler(429, 'Langsam, gleich wieder');
   let d; try { d = JSON.parse(await koerper(req, 5e5) || '{}'); } catch (e) { throw e instanceof Fehler ? e : new Fehler(400, 'unlesbar'); }
+  ich = wer(req); if (!ich) throw new Fehler(401, 'nicht angemeldet');   // neu lesen: solange die Daten unterwegs waren, kann ein anderes Gerät gespeichert oder gelöscht haben
   const antwort = await tun(ich, d && typeof d === 'object' ? d : {});
   if (weg.endsWith('/abmelden') || weg.endsWith('/loeschen')) kopf['Set-Cookie'] = keks(KEKS, '', 0);
   return antwort ?? { ok: true };

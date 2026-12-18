@@ -20,6 +20,11 @@ button.klein { font-size: 13px; padding: 0; background: none; color: var(--text)
 #start header { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 32px; }
 #start h1 { margin: 0; display: flex; align-items: center; gap: 16px; font-size: 34px; font-weight: 800; letter-spacing: -.028em; line-height: 1; }
 #start h1 img { height: 54px; }
+#reiter { display: flex; background: var(--flaeche); border-radius: 99px; padding: 5px; }
+#reiter button { background: none; color: var(--leise); font-size: 16px; font-weight: 600; padding: 9px 22px; }
+#reiter button:hover { color: var(--text); }
+#reiter [aria-current], #reiter [aria-current]:hover { background: var(--verlauf); color: #1d0b09; }
+#start > .unten, .angehalten #reiter { display: none; }
 #geraete { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 18px; }
 .geraet { display: flex; align-items: center; gap: 20px; text-align: left; padding: 24px 26px; border-radius: 20px; }
 .geraet svg { width: 46px; height: 46px; flex: none; fill: none; stroke: var(--leise); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: stroke .3s; }
@@ -166,15 +171,11 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #ende .karte > img { height: 64px; margin-bottom: 22px; }
 #ende h1 { margin: 0; font-size: 40px; font-weight: 800; letter-spacing: -.028em; line-height: 1.1; }
 #e-titel { color: var(--leise); margin: 4px 0 22px; }
-#e-puls { background: var(--flaeche); border-radius: 20px; padding: 22px 26px; margin-bottom: 26px; }
-#e-pulssatz { margin: 0 0 12px; line-height: 1.45; }
-#e-pulsverlauf svg { width: 100%; max-width: 600px; display: block; }
-#e-test { background: var(--flaeche); border-radius: 20px; padding: 22px 26px; margin-bottom: 26px; }
-#e-test h2, #e-puls h2 { margin: 0 0 14px; }
-#e-testwerte, #e-pulswerte { display: flex; flex-wrap: wrap; gap: 16px 36px; margin-bottom: 18px; }
-#e-testwerte div, #e-pulswerte div { display: flex; flex-direction: column; }
-#e-testwerte b, #e-pulswerte b { font-size: 26px; font-weight: 600; }
-#e-testwerte span, #e-pulswerte span { color: var(--leise); font-size: 13px; }
+#ende .kasten { margin-bottom: 26px; }
+#e-testwerte { display: flex; flex-wrap: wrap; gap: 16px 36px; margin: 14px 0 18px; }
+#e-testwerte div { display: flex; flex-direction: column; }
+#e-testwerte b { font-size: 26px; font-weight: 600; }
+#e-testwerte span { color: var(--leise); font-size: 13px; }
 #e-zahlen { display: flex; flex-wrap: wrap; gap: 20px 40px; margin-bottom: 26px; }
 #e-zahlen div { display: flex; flex-direction: column; }
 #e-zahlen b { font-size: 30px; font-weight: 600; }
@@ -186,6 +187,48 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #e-sterne button.an, #e-filmsterne button.an { color: var(--akzent); }
 #e-sterne:hover button, #e-filmsterne:hover button { color: var(--akzent); }
 #e-sterne button:hover ~ button, #e-filmsterne button:hover ~ button { color: var(--linie); }
+
+/* Analyse. Das Aussehen der Kästen gilt auch für „Heute im Vergleich“ und den FTP-Test am Ende der Fahrt */
+.kasten { background: var(--flaeche); border-radius: 20px; padding: 22px 26px; margin-bottom: 18px; }
+.kasten h2 { font-size: 21px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; margin: 0; }
+.kasten p { margin: 8px 0 0; color: var(--leise); }
+.kasten p b { color: var(--text); font-weight: 600; }
+.kasten button { margin-top: 16px; }
+.kasten button:not(.haupt) { background: var(--linie); }
+.kasten .kopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 16px; }
+.kasten .kopf b { font-size: 32px; font-weight: 700; line-height: 1.1; }
+.kasten .kopf small { color: var(--leise); font-size: 16px; margin-left: 7px; }
+.kasten svg { display: block; overflow: visible; }
+.kasten svg text { fill: var(--leise); font-size: 14px; }
+.kasten svg line { stroke: var(--linie); }
+#an-urteil { display: flex; align-items: center; gap: 22px; }
+#an-urteil h2 { font-size: 34px; font-weight: 800; letter-spacing: -.025em; }
+#an-zeichen svg { width: 64px; height: 64px; fill: none; stroke: var(--leise); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+#an-zeichen path { stroke-width: 6; }
+#an-zeichen .offen circle { stroke-dasharray: 9 7; }
+#an-zeichen .gut { stroke: #4cc38a; }
+#an-zeichen .ab { stroke: var(--warn); }
+#an-zeichen .voll circle { fill: currentcolor; stroke: none; }
+#an-zeichen .voll path { stroke: var(--grund); }
+#an-zeichen .gut.voll { color: #4cc38a; }
+#an-zeichen .ab.voll { color: var(--warn); }
+#an-bild { margin: 14px 0 0; touch-action: pan-y; }
+#an-bild polygon { fill: var(--akzent); opacity: .18; }
+#an-bild polyline { fill: none; stroke: var(--akzent); stroke-width: 2.5; stroke-linecap: round; }
+#an-bild circle { fill: var(--text); stroke: var(--flaeche); stroke-width: 2; }
+#an-bild .davor { fill: #5d6c89; }
+#an-bild .an { fill: var(--akzent); r: 8px; }
+#an-neben { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+details.kasten summary { font-size: 17px; font-weight: 600; cursor: pointer; }
+details.kasten ul { margin: 14px 0 0; padding-left: 20px; display: grid; gap: 8px; color: var(--leise); }
+details.kasten li b { color: var(--text); font-weight: 600; }
+.kasten a { color: var(--text); text-underline-offset: 3px; }
+#e-lage { margin: 14px 0 0; }
+#e-lage:empty { display: none; }
+#e-lage rect { fill: var(--linie); }
+#e-lage circle { fill: var(--leise); stroke: var(--linie); stroke-width: 1.5; }
+#e-lage circle.heute { fill: var(--akzent); stroke: var(--flaeche); stroke-width: 3; }
+#e-lage text.heute { fill: var(--text); font-weight: 600; }
 
 /* Melden */
 #start .b-melden { color: var(--leise); }
@@ -232,7 +275,7 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 .fenster:focus { outline: none; }
 #b-konto { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fenster::backdrop { background: rgba(5, 8, 15, .78); }
-.fenster h2, #freunde h2 { font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin: 0; }
+.fenster h2, #t-freunde h2 { font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin: 0; }
 .fenster h3 { font-size: 17px; margin: 26px 0 10px; }
 .fenster > .zu { float: right; width: 40px; height: 40px; padding: 0; margin: -6px -10px 0 0; font-size: 26px; line-height: 1; background: none; color: var(--leise); }
 .fenster button:not(.haupt, .klein, .zu), .fenster .knopf { background: var(--linie); }
@@ -305,7 +348,6 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #a-stand { flex: 1; color: var(--leise); font-size: 15px; }
 
 /* Zuletzt gefahren, von dir und deinen Freunden */
-#freunde { margin: 0 0 44px; }
 #f-live { display: grid; gap: 12px; margin: 0 0 24px; }
 #f-live[hidden] { display: none; }
 #f-live > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 24px; padding: 18px 22px; border-radius: 20px; background: var(--flaeche); box-shadow: inset 0 0 0 1px var(--akzent); }
@@ -318,9 +360,8 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #f-live button i { font-style: normal; }
 #f-live button:disabled { opacity: 1; color: var(--leise); }
 #e-jubel { color: #ff9a66; font-weight: 600; }
-#start #freunde header { margin: 0 0 4px; }
-#f-woche { margin: 18px 0 8px; display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px 18px; align-items: center; }
-#f-woche h3 { grid-column: 1 / -1; margin: 0; font-size: 15px; font-weight: 600; color: var(--leise); }
+#start #t-freunde header { margin: 0 0 4px; }
+#f-woche { margin: 18px 0 44px; display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px 18px; align-items: center; }
 .w-zeile { display: contents; }
 .w-name { font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .w-balken { position: relative; height: 14px; border-radius: 7px; background: var(--flaeche); }
@@ -330,8 +371,8 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 .w-zahl { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .w-zahl small, .w-vor { color: var(--leise); font-size: 14px; font-weight: 400; white-space: nowrap; }
 @media (max-width: 600px) { #f-woche { grid-template-columns: auto 1fr auto; } .w-vor { display: none; } }
-#f-liste { display: flex; gap: 14px; overflow-x: auto; margin-top: 16px; padding-bottom: 8px; scrollbar-width: thin; scrollbar-color: var(--linie) transparent; }
-.gefahren { position: relative; flex: 0 0 232px; display: flex; }
+#f-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; margin-top: 16px; }
+.gefahren { position: relative; display: flex; }
 .gefahren > button:first-child { flex: 1; min-width: 0; text-align: left; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 2px; }
 .gefahren svg { width: 100%; height: 40px; margin-bottom: 8px; }
 .gefahren small { color: #ff9a66; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 20px; }
@@ -392,6 +433,15 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
   #w-kurve { display: none; }
   #start { padding: 20px max(16px, env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
   #start header { margin-bottom: 22px; gap: 14px; }
+  #reiter { order: 1; flex: 1 0 100%; }
+  #reiter button { flex: 1; padding: 11px 8px; }
+  #start header .b-melden { display: none; }
+  #start > .unten { display: block; margin: 36px auto 0; }
+  .kasten { padding: 18px; border-radius: 16px; margin-bottom: 12px; }
+  #an-neben { grid-template-columns: 1fr; gap: 0; }
+  #an-urteil { gap: 16px; }
+  #an-urteil h2 { font-size: 27px; }
+  #an-zeichen svg { width: 48px; height: 48px; }
   #start h1 { font-size: 28px; gap: 12px; }
   #start h1 img { height: 42px; }
   #geraete { gap: 10px; }

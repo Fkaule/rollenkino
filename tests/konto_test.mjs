@@ -74,6 +74,22 @@ try {
   assert.deepEqual([st.videos[V], st.stellen.PLabcdefghijkl.zeit, st.app.quelle, st.app.ftp], [300, 300, 'PLabcdefghijkl', 250], 'FTP im eigenen Konto');
   assert.equal((await handy.ruf('stand', { app: { am: 6, ftp: 9999, gewicht: 'viel', grenze: 165 } })).app.ftp, undefined, 'Unsinn wird verworfen');
 
+  // Messungen für die Analyse: nur mit Erlaubnis im Konto, beide Geräte zusammen, Löschen gilt für alle
+  const M = (n, mehr) => ({ t: 1.8e9 + n * 86400, d: 2400, z: 180, w: 181.2, hf: 130 + n, kad: 88, st: 0.4, ...mehr }), form = async (b, f) => (await b.ruf('stand', { form: f })).form;
+  assert.deepEqual(await form(felix, { am: 0, an: false, fahrten: [M(1)] }), { am: 0, an: false, fahrten: [] }, 'ohne Erlaubnis speichert der Server nichts');
+  assert.deepEqual((await form(felix, { am: 10, an: true, fahrten: [M(1), M(3, { test: ['Rampentest', 210], gewicht: 75 }), M(4, { hf: 900 }), { t: 'x' }] })).fahrten, [M(1), M(3, { test: ['Rampentest', 210] }), { t: 1.8e9 + 4 * 86400, d: 2400, st: 0.4 }], 'nur gültige Werte');
+  assert.deepEqual((await form(handy, { am: 0, an: false, fahrten: [] })).fahrten.length, 3, 'das andere Gerät bekommt sie');
+  assert.deepEqual((await form(handy, { am: 10, an: true, fahrten: [M(2)] })).fahrten.map(x => x.hf), [131, 132, 133, undefined], 'nach Zeit sortiert');
+  assert.deepEqual((await handy.ruf('stand', {})).form.fahrten.length, 4, 'ein alter Browser ohne Analyse löscht nichts');
+  assert.deepEqual(await form(felix, { am: 20, an: false, fahrten: [] }), { am: 20, an: false, fahrten: [] });
+  assert.deepEqual(await form(handy, { am: 10, an: true, fahrten: [M(2)] }), { am: 20, an: false, fahrten: [] }, 'nach dem Löschen bringt sie kein Gerät zurück');
+  await form(felix, { am: 25, an: true, fahrten: [M(5)] });
+  let rest; const langsam = new ReadableStream({ start(c) { const t = new TextEncoder().encode(JSON.stringify({ form: { am: 25, an: true, fahrten: [M(5)] } })); c.enqueue(t.slice(0, 20)); rest = () => { c.enqueue(t.slice(20)); c.close(); }; } });
+  const spaet = handy.geh('/api/stand', { method: 'POST', duplex: 'half', headers: { origin: adresse }, body: langsam });
+  await new Promise(w => setTimeout(w, 200)); await form(felix, { am: 27, an: false, fahrten: [] }); rest(); assert.equal((await spaet).status, 200);
+  assert.deepEqual((await felix.ruf('stand', {})).form, { am: 27, an: false, fahrten: [] }, 'ein Abgleich, der schon unterwegs war, macht das Löschen nicht rückgängig');
+  assert.equal((await form(felix, { am: 30, an: true, fahrten: [M(5)] })).fahrten.length, 1);
+
   // Fahrten und Freunde
   const zeit = Math.round(Date.now() / 1000) - 3600, fahrt = { zeit, trainings: ['sweetspot37'], dauer: 2700, intensitaet: 100, watt: 180, np: 190, hf: 140, hfmax: 165 };
   assert.equal((await felix.ruf('fahrt', fahrt)).code, 200);
@@ -96,7 +112,7 @@ try {
   await felix.ruf('stand', { videos: { [X]: 'x' }, filme: { [V]: { sterne: 5, am: 1, titel: 'Ein Film', von: 'Jemand', sek: 1500 }, [X]: { sterne: 9, am: 1 } } });
   assert.deepEqual((await klaus.konto()).ich.filmtipps, [{ id: V, wer: 'Felix', sterne: 5, am: 1, titel: 'Ein Film', von: 'Jemand', sek: 1500 }], 'Filmtipps: nur gültige Radfilme, keine Playlist');
   assert.equal((await dritter.konto()).ich.filmtipps.length, 0, 'Filmtipps nur unter Freunden');
-  assert.ok(!/"(ftp|gewicht|grenze)"/.test(JSON.stringify(await klaus.konto())), 'FTP, Gewicht und Pulsgrenze sehen Freunde nie');
+  assert.ok(!/"(ftp|gewicht|grenze|form)"/.test(JSON.stringify(await klaus.konto())), 'FTP, Gewicht, Pulsgrenze und die Analyse sehen Freunde nie');
   const wk = (await klaus.konto()).ich.woche; assert.ok(wk.length >= 2 && wk.every(x => Object.keys(x).join() === 'nutzer,zeit,dauer'), 'Wochenvergleich: nur Zeit und Dauer');
 
   // Anfeuern: nur Freunde, nur während der Fahrt, jeder Zuruf kommt einmal an

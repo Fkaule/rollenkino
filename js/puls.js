@@ -10,8 +10,8 @@
 //   k        Korrektur aus dem gemessenen Puls, über 10 s gemittelt (Tagesform, Wärme, Kaffee)
 //
 // Nach jeder Fahrt passt der Browser a, b1, b2, τ und τ_lang an Puls und Leistung an (kleinste Quadrate, τ über ein Raster)
-// und hängt die Werte an den Verlauf. So zeigt sich über die Zeit, wenn sich das Verhalten Leistung zu Puls stark ändert.
-// Alles bleibt im Browser.
+// und hängt die Werte an den Verlauf. Das Modell sagt voraus, wann das Video ausgeht. Ob die Form besser wird, misst form.js.
+// Der Verlauf bleibt im Browser.
 const T_KORR = 10, AB = 1.5, MERKEN = 100;
 const RASTER = [30, 45, 60, 80, 100].flatMap(t => [300, 600, 900].map(l => [t, l]));
 const SCHLUESSEL = 'rk-pulsverlauf';
@@ -48,9 +48,6 @@ export function ueber(m, z0, leistung, t0, t1, grenze) {
   return liste;
 }
 
-// Kennwerte zum Vergleichen über die Zeit
-export const kennwerte = e => ({ bei150: e.a + (e.b1 + e.b2) * 150, je100: (e.b1 + e.b2) * 100, tau: e.tau, drift: e.b2 / (e.b1 + e.b2) });
-
 // Nach der Fahrt: Modell an Puls und Leistung anpassen und an den Verlauf hängen.
 // punkte: je Sekunde { w, hf }. Nur mit genug Puls und wechselnder Leistung, sonst null.
 export function lernen(punkte, datum = Date.now()) {
@@ -77,14 +74,6 @@ export function lernen(punkte, datum = Date.now()) {
   const v = verlauf(); v.push(best);
   localStorage.setItem(SCHLUESSEL, JSON.stringify(v.slice(-MERKEN)));
   return best;
-}
-
-// Vergleich mit den Fahrten davor: ab drei Fahrten, auffällig ab 5 Schlägen bei 150 W oder 30 % Reaktionszeit
-export function vergleich(e) {
-  const vor = verlauf().filter(x => x.datum < e.datum).slice(-10);
-  if (vor.length < 3) return null;
-  const k = kennwerte(e), mittel = f => vor.reduce((s, x) => s + kennwerte(x)[f], 0) / vor.length;
-  return { bei150: k.bei150 - mittel('bei150'), tau: k.tau / mittel('tau') - 1, fahrten: vor.length };
 }
 
 // 3 × 3 Gleichungssystem nach Gauß mit Spaltenpivot

@@ -1,6 +1,7 @@
 // Der gemerkte Stand eines Nutzers und wie zwei Stände zusammenkommen. Browser und Server (konto/server.js) benutzen dieselben Regeln.
 // { vergessen, videos: { id: 'x' | Sekunde }, stellen: { quelle: { id, zeit, titel, am, auswahl } }, bewertungen: { training: [{ datum, sterne, am }] },
-//   filme: { id: { sterne (0 = nur gesehen), am, titel, von, sek } } (Radfilme, Freunde sehen sie als Tipp), app: { …, am } }
+//   filme: { id: { sterne (0 = nur gesehen), am, titel, von, sek } } (Radfilme, Freunde sehen sie als Tipp), app: { …, am },
+//   form: { an, am, fahrten } (Messungen für die Analyse, siehe form.js; nur im eigenen Konto und nur mit Erlaubnis, sonst an: false und leer) }
 
 const zahl = (w, von, bis) => Number.isFinite(w) && w >= von && w <= bis;
 const text = (w, laenge) => typeof w === 'string' ? w.slice(0, laenge) : '';
@@ -20,7 +21,11 @@ export function saeubern(s) {
   // FTP, Gewicht und Pulsgrenze nur im eigenen Konto (Wunsch Felix 17.12.2026), Freunde bekommen sie nie; die Intensität bleibt im Browser
   const app = s.app ? { am: zahl(a.am, 0, 1e14) ? a.am : 0, quelle: text(a.quelle, 300), spotify: text(a.spotify, 300), videoAus: zahl(a.videoAus, 0, 500) ? a.videoAus : 106, pauseMin: zahl(a.pauseMin, 0, 3600) ? a.pauseMin : 90, erg: a.erg !== false, videoImmer: a.videoImmer === true,
     ...(zahl(a.ftp, 50, 600) && { ftp: Math.round(a.ftp) }), ...(zahl(a.gewicht, 30, 200) && { gewicht: Math.round(a.gewicht * 10) / 10 }), ...(zahl(a.grenze, 90, 230) && { grenze: Math.round(a.grenze) }) } : null;
-  return { vergessen: zahl(s.vergessen, 0, 1e14) ? s.vergessen : 0, videos, stellen, bewertungen, filme, app };
+  const f = o(s.form), an = f.an === true, zehntel = x => Math.round(x * 10) / 10;
+  const form = { am: zahl(f.am, 0, 1e14) ? f.am : 0, an, fahrten: !an || !Array.isArray(f.fahrten) ? [] : f.fahrten.slice(-300).filter(x => zahl(x?.t, 1e9, 1e10) && zahl(x.d, 0, 1e5)).map(x => ({ t: Math.round(x.t), d: Math.round(x.d),
+    ...(zahl(x.hf, 40, 230) && zahl(x.w, 20, 800) && zahl(x.z, 20, 800) && { z: Math.round(x.z), w: zehntel(x.w), hf: zehntel(x.hf), ...(zahl(x.kad, 20, 200) && { kad: Math.round(x.kad) }) }),
+    ...(zahl(x.st, 0.05, 2) && { st: Math.round(x.st * 1000) / 1000 }), ...(Array.isArray(x.test) && zahl(x.test[1], 50, 600) && { test: [text(x.test[0], 40), Math.round(x.test[1])] }) })) };
+  return { vergessen: zahl(s.vergessen, 0, 1e14) ? s.vergessen : 0, videos, stellen, bewertungen, filme, app, form };
 }
 
 // a: was schon da war, b: was dazukommt
@@ -39,5 +44,8 @@ export function zusammen(a, b) {
   }
   const neueste = Object.entries(stellen).sort((x, y) => y[1].am - x[1].am).slice(0, 30);
   const app = !a.app ? b.app : !b.app || b.app.am <= a.app.am ? a.app : b.app;
-  return { vergessen, videos, stellen: Object.fromEntries(neueste), bewertungen, filme, app: app || null };
+  // Messungen: der jüngere Klick auf „merken“ oder „löschen“ gilt. Nach dem Löschen bleibt auf dem Server keine zurück
+  const [fa, fb] = [a, b].map(s => s.form || { am: 0, an: false, fahrten: [] }), { am, an } = fb.am >= fa.am ? fb : fa;
+  const form = { am, an, fahrten: an ? [...new Map([...fa.fahrten, ...fb.fahrten].map(x => [x.t, x])).values()].sort((x, y) => x.t - y.t).slice(-300) : [] };
+  return { vergessen, videos, stellen: Object.fromEntries(neueste), bewertungen, filme, app: app || null, form };
 }

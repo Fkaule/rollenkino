@@ -100,6 +100,7 @@ async function verbinden(optionen, einrichten, feld) {
   let sucht = false;
   dev.addEventListener('gattserverdisconnected', async () => {
     setzen(''); if (feld === 'trainer') { punkt = null; werte.erg = false; }
+    if (feld === 'gurt') werte.hf = null;    // sonst bliebe die letzte Zahl stehen und zählte weiter
     melde();
     if (sucht) return;
     sucht = true;

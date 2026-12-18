@@ -14,7 +14,7 @@ Drei Wege, Bluetooth geht jeweils nur in Chrome oder Edge (Rechner oder Android)
 
 Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, getrennt je Adresse.
 
-**Am Handy und Tablet:** quer und hochkant, mit Knöpfen statt Tasten. Am Handy quer blendet der Pfeil nach unten die Leiste aus, dann füllt das Video den Schirm. Auf Android in Chrome mit Trainer und Pulsgurt. Auf iPhone und iPad kann kein üblicher Browser Bluetooth, dort braucht es einen eigenen wie [Bluefy](https://apps.apple.com/de/app/id1492822055) (nicht ausprobiert). Startet das Video nicht von selbst, einmal darauf tippen. Während der Fahrt in der Seite bleiben: im Hintergrund hält das Handy sie an.
+**Am Handy und Tablet:** quer und hochkant, mit Knöpfen statt Tasten. Am Handy quer blendet der Pfeil nach unten die Leiste aus, dann füllt das Video den Schirm. Auf Android in Chrome mit Trainer und Pulsgurt. Auf iPhone und iPad kann kein üblicher Browser Bluetooth, dort braucht es einen eigenen wie [Bluefy](https://apps.apple.com/de/app/id1492822055), das Trainer und Pulsgurt verbindet. Startet das Video nicht von selbst, einmal darauf tippen. Während der Fahrt in der Seite bleiben: im Hintergrund hält das Handy sie an.
 
 1. Adresse einer YouTube-Playlist einfügen. Sie geht bei dem Video weiter, das zuletzt lief, an der gemerkten Stelle. Gesehene Videos werden übersprungen (gemerkt in Rollenkino, nicht im YouTube-Konto). Über „Videos auswählen“ lassen sich aus den noch offenen Videos welche aussuchen, sie laufen in der Reihenfolge des Antippens, danach geht es mit den übrigen weiter (YouTube nennt höchstens die ersten 200 einer Playlist). Bei jedem Video steht, ob es in die Zeit passt, in der das gewählte Training Video zeigt. Andere angefangene Playlists stehen darunter zum Antippen. Das Häkchen an einem Video heißt: schon gesehen (den Verlauf von YouTube kann keine App lesen).
 - Radfilme: nach „Filme zeigen“ schlägt die Startseite Filme vor, die in die Zeit ohne Intervalle passen: eine feste Auswahl (`js/filme.js`), dazu einmal am Tag das Neueste ab 15 min aus drei Kanälen. Der gewählte Film läuft zuerst, danach die eigene Playlist.
@@ -37,8 +37,12 @@ Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, 
 - Pulsmodell (`js/puls.js`): hoher Puls ist kein Problem, nur wer lange über der Grenze fährt, kann sich nicht mehr auf das Video konzentrieren. Das Modell rechnet jede Sekunde mit dem kommenden Leistungsprofil voraus und schaltet das Video nur aus, wenn der Puls voraussichtlich mindestens 1 min über der Grenze bleibt (aus ab Grenze + 1, wieder an unter Grenze − 3, damit es nicht flackert). Kein Hinweis, die Ansicht zeigt das Intervall oder den laufenden Abschnitt.
   - Aufbau: Pulskinetik als lineares System erster Ordnung, angetrieben von der Leistung, mit einem schnellen Anteil (Zeitkonstante τ, beim Abfall 1,5 τ) und einem langsamen für die kardiovaskuläre Drift (τ_lang): Puls = a + b1·x1 + b2·x2, dx/dt = (P − x)/τ. Dazu eine Korrektur aus dem gemessenen Puls (10 s gemittelt) für Tagesform und Wärme.
   - Lernen: nach jeder Fahrt mit Puls (ab 15 min) passt der Browser a, b1, b2 per kleinster Quadrate an, τ und τ_lang über ein Raster, und hängt die Werte an den Verlauf. Die Vorhersage mittelt die letzten fünf Fahrten. An zwei echten Fahrten lag der Puls zwei bis drei Minuten voraus im Mittel 3 bis 4 Schläge daneben (ohne Modell 9 bis 15).
-  - Endseite „Puls und Leistung“: Dauerpuls bei 150 W, Schläge je 100 W, Reaktionszeit, Anteil der Drift und der Verlauf über die Fahrten. Weicht der Dauerpuls bei 150 W um 5 Schläge oder mehr vom Mittel der Fahrten davor ab (ab drei Fahrten), steht es dort.
   - Grundlagen: [Mazzoleni u. a. 2016](https://doi.org/10.1007/s12283-015-0193-3) (Pulsdynamik beim Radfahren, angetrieben von der Leistung), [Coyle und González-Alonso 2001](https://pubmed.ncbi.nlm.nih.gov/11337829/) (kardiovaskuläre Drift).
+- Analyse (Reiter „Analyse“ und der Kasten „Heute im Vergleich“ am Ende der Fahrt, `js/form.js`): wird die Ausdauer besser?
+  - Messung: jedes Training beginnt mit denselben 7 min, 2 min ansteigend und 5 min bei 80 % der FTP. Der mittlere Puls der letzten 2 min zählt, umgerechnet auf gleiche Watt und die gewohnte Trittfrequenz. Immer zum selben Zeitpunkt, weil der Puls bei gleicher Leistung im Lauf einer Fahrt von selbst steigt. Mit Pulsgurt folgt dieser Teil nicht der eingestellten Intensität; wer sie währenddessen ändert, ändert ihn um denselben Anteil.
+  - Urteil: eine Gerade durch die letzten 12 Wochen, Ausreißer zählen weniger. Frühestens nach 8 Fahrten und 4 Wochen, und nur, wenn die Änderung klar größer ist als das, was von Tag zu Tag ohnehin schwankt (etwa 3,5 Schläge). Nachgerechnet mit zwei Fahrten je Woche: ohne echte Änderung meldet ein halbes Jahr in weniger als 10 % der Fälle fälschlich eine, ein Rückgang um 5 Schläge in 8 Wochen ist nach 12 Wochen in gut der Hälfte der Fälle erkannt, einer um 8 Schläge in 95 %. Davor gibt es die Hinweise „eher besser“ und „eher schlechter“, sie erscheinen ohne echte Änderung in etwa jedem dritten Halbjahr. Sonst steht dort „Etwa gleich“ oder „Noch offen“.
+  - Dazu die FTP aus Tests (verglichen werden nur gleiche Tests, Fehler 3,7 %) und der Umfang der letzten 4 Wochen.
+  - Grundlagen: [Buchheit 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC3936188/) und [Shushan u. a. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10039193/) (Puls bei fester Leistung: Messfehler und Zusammenhang mit der Ausdauer), [Bennett u. a. 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8639084/) (auf der eigenen Rolle nach 3 Wochen 3 bis 5 Schläge weniger), [Scharhag-Rosenberger u. a. 2009](https://pubmed.ncbi.nlm.nih.gov/19346973/) (nach etwa 3 Monaten sinkt er kaum noch, deshalb zusätzlich Tests), [Moore u. a. 2008](https://pubmed.ncbi.nlm.nih.gov/17960509/) (Trittfrequenz), [Matta u. a. 2022](https://pubmed.ncbi.nlm.nih.gov/35537457/) (Fehler eines 20-min-Tests zu Hause), [Montero und Lundby 2017](https://pubmed.ncbi.nlm.nih.gov/28133739/) (Umfang).
 - Musik: eine Spotify-Playlist (Adresse auf der Startseite; ganze Lieder nur, wenn man im selben Browser bei Spotify angemeldet ist, sonst kurze Ausschnitte), sonst Dateien im Ordner `musik/` (mp3, m4a, ogg, wav, flac), sonst ein einfacher Takt aus dem Rechner.
 - Am Ende Sterne für das Training vergeben; die Karten zeigen den Schnitt, der Filter „Bewertet“ die besten zuerst (bleibt im Browser).
 - Aufzeichnung als FIT-Datei in `fahrten/`, jede Minute zwischengespeichert, eine Runde je Abschnitt. Der Download heißt `Rollenkino - Name des Trainings.fit`, in `fahrten/` kommen Datum und Uhrzeit dazu.
@@ -56,7 +60,8 @@ Server ohne fremde Pakete in `konto/server.js` (Node, SQLite), auf Fly.io. Er li
 - **Anmeldung:** Google, nur die Kennnummer (`openid`), kein Name, keine Mail.
 - **Abgleich:** beim Öffnen, jede Minute der Fahrt, am Ende und bei Änderungen. Die Regeln stehen in `js/abgleich.js` und gelten im Browser und auf dem Server: gesehen bleibt gesehen, sonst gewinnt die weitere Stelle im Video, bei der Playlist das zuletzt gelaufene Video.
 - **Nur im eigenen Konto:** FTP, Gewicht und Pulsgrenze gehen mit auf alle Geräte; Freunde sehen sie nie (der Server gibt aus dem Stand anderer nur die Radfilme heraus).
-- **Nur im Browser:** Intensität, Pulsmodell und sein Verlauf.
+- **Nur auf Wunsch im eigenen Konto:** die Messungen der Analyse, nach einem Klick auf „Im Konto merken“. „Vom Server löschen“ gilt für alle Geräte, in den Browsern bleiben sie. Mit „Konto löschen“ verschwinden sie auch aus dem Browser.
+- **Nur im Browser:** Intensität, Pulsmodell und sein Verlauf (zu einer gemerkten Messung gehören auch die Schläge je Watt). Wechseln sich zwei Konten in einem Browser ab, behält jedes seinen Verlauf.
 - **Nur auf diesem Gerät:** Größe der Anzeige (70 bis 160 %, Knöpfe − und + in den Einstellungen und am Rechner in der Leiste der Fahrt, dort auch die Tasten + und −) und virtuelle Gänge. Handy und Tablet vergrößern über den Viewport-Zoom, der Rechner über CSS-zoom; passt die Leiste dort nicht mehr in eine Zeile, bekommt sie zwei. Damit nichts überläuft, ist die Vergrößerung je nach Fensterbreite gedeckelt.
 - **Freunde:** über einen Einladungslink, sieben Tage gültig. Neue Konten gibt es nur über einen Link des Gastgebers, das ist, wer sich auf dem Server als Erster angemeldet hat; Links von anderen verbinden nur bestehende Konten. Sichtbar sind Training, Dauer, Intensität und Sterne, dazu Watt und Puls, wenn der Fahrer es im Konto erlaubt.
 - **Anfeuern:** Freunde sehen auf der Startseite, wer gerade fährt (Training und Restzeit), und rufen ihm etwas zu: Blitz, Daumen, Herz oder Zielflagge. Beim Fahrer steigt das Symbol mit dem Namen am rechten Rand auf, ohne Ton. Der Fahrer meldet sich alle 15 s, der Server hält das nur im Arbeitsspeicher und vergisst es nach 90 s. Abschalten im Konto, je Gerät.
@@ -69,7 +74,7 @@ Geheimnisse bei Fly: `GOOGLE_ID`, `GOOGLE_SECRET`, `STRAVA_ID`, `STRAVA_SECRET`,
 
 ## Trainings
 
-Vorgaben in Prozent der FTP, Bereiche nach Coggan. Die Stufe ist eine Einschätzung.
+Vorgaben in Prozent der FTP, Bereiche nach Coggan. Die Stufe ist eine Einschätzung. Die ersten 7 min sind in jedem Training gleich, für die Pulsmessung (siehe Analyse).
 
 24 Trainings folgen im Aufbau (Anzahl, Dauer, meist auch Pausen) einer Quelle, die unten auf der Startseite beim gewählten Training verlinkt ist. Die übrigen sind selbst zusammengestellt aus den üblichen Bausteinen des Radtrainings.
 
@@ -101,6 +106,7 @@ Bei Antritten von 15 s kommt der ERG-Modus kaum hinterher: dafür selbst kräfti
 - `js/trainings.js`: die Trainings (Abschnitte in Prozent der FTP)
 - `js/test.js`: Auswertung der FTP-Tests
 - `js/puls.js`: Pulsmodell, Vorhersage und Lernen
+- `js/form.js`: Messung im Einfahren, Verlauf und Urteil; `js/analyse.js`: wie das aussieht
 - `js/gaenge.js`: virtuelle Gänge und Tasten der Zwift-Controller
 - `js/geraete.js`: Bluetooth und Simulator
 - `js/medien.js`: YouTube, Musik, Signaltöne
@@ -108,6 +114,6 @@ Bei Antritten von 15 s kommt der ERG-Modus kaum hinterher: dafür selbst kräfti
 - `js/melden.js`: Fenster „Fehler oder Wunsch melden“, ohne Anmeldung
 - `meldungen/`: der Empfänger dazu (kleiner Dienst auf Fly.io, speichert nur die Meldung, keine IP-Adressen); `meldungen/holen.sh` holt und zeigt die Meldungen
 - `server.py`: lokaler Server (nur 127.0.0.1), listet die Musik, speichert die Fahrten
-- `tests/fit_test.mjs`: prüft den FIT-Export mit Garmins Leser (`npm install`, dann `npm test`)
+- `tests/`: `npm install`, dann `npm test`. `fit_test.mjs` prüft den FIT-Export mit Garmins Leser, `form_test.mjs` das Urteil der Analyse an ausgedachten Fahrten, `konto_test.mjs` den Server
 
 Ansatz für Bluetooth nach [golden-hour-ride](https://github.com/jamiemarsland/golden-hour-ride) (MIT).

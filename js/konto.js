@@ -19,15 +19,16 @@ async function ruf(weg, daten = {}, mehr = {}) {
 
 // ---------- Abgleich ----------
 let unterwegs = false, nochmal = false, uhr = 0;
+export async function abgleichenJetzt() {      // wirft, wenn der Server es nicht bestätigt
+  const eigen = app.stand(), text = JSON.stringify(eigen);
+  const r = await ruf('stand', eigen, { keepalive: text.length < 6e4 });   // geht auch noch raus, wenn die Seite gerade geschlossen wird
+  app.setzen(zusammen(r, app.stand()));      // inzwischen kann sich hier etwas geändert haben
+}
 export async function abgleichen() {
   if (!ich?.name) return;
   if (unterwegs) { nochmal = true; return; }
   unterwegs = true;
-  try {
-    const eigen = app.stand(), text = JSON.stringify(eigen);
-    const r = await ruf('stand', eigen, { keepalive: text.length < 6e4 });   // geht auch noch raus, wenn die Seite gerade geschlossen wird
-    app.setzen(zusammen(r, app.stand()));      // inzwischen kann sich hier etwas geändert haben
-  } catch {} finally { unterwegs = false; }
+  try { await abgleichenJetzt(); } catch {} finally { unterwegs = false; }
   if (nochmal) { nochmal = false; abgleichen(); }
 }
 export const baldAbgleichen = () => { clearTimeout(uhr); uhr = setTimeout(abgleichen, 1500); };
@@ -114,7 +115,7 @@ function zeigen() {
   $('b-konto').textContent = ich ? ich.name || 'Konto' : KONTO ? 'Anmelden' : 'Mit Konto nutzen';
   $('b-konto').classList.toggle('haupt', !ich);
   $('k-rein').hidden = !!ich; $('k-form').hidden = !ich; $('k-mehr').hidden = !ich?.name; $('k-fertig').hidden = !!ich?.name;
-  $('freunde').hidden = !ich?.name;
+  document.querySelector('[data-r=freunde]').hidden = !ich?.name; if (!ich?.name && !$('t-freunde').hidden) { history.replaceState(null, '', location.pathname); app.reiter('training', false); }
   if (!ich) return;
   $('k-titel').textContent = ich.name ? 'Dein Konto' : 'Willkommen';
   if (document.activeElement !== $('k-form').wer) $('k-form').wer.value = ich.name || $('k-form').wer.value;
@@ -131,7 +132,7 @@ function zeigen() {
   const leute = new Map([[ich.id, { name: 'Du', n: 0, s: 0, vor: 0 }], ...ich.freunde.map(f => [f.id, { name: f.name, n: 0, s: 0, vor: 0 }])]);
   for (const f of ich.woche) { const w = leute.get(f.nutzer); if (!w) continue; if (f.zeit * 1000 >= montag) { w.n++; w.s += f.dauer; } else if (f.zeit * 1000 >= vorher) w.vor += f.dauer; }
   const alle = [...leute.values()].sort((a, b) => b.s - a.s || b.vor - a.vor), oben = Math.max(1800, ...alle.flatMap(w => [w.s, w.vor]));
-  $('f-woche').innerHTML = `<h3>Diese Woche</h3>` + alle.map(w => `<div class="w-zeile${w.name === 'Du' ? ' du' : ''}"><span class="w-name">${sicher(w.name)}</span>
+  $('f-woche').innerHTML = alle.map(w => `<div class="w-zeile${w.name === 'Du' ? ' du' : ''}"><span class="w-name">${sicher(w.name)}</span>
     <span class="w-balken"><i style="width:${w.s / oben * 100}%"></i>${w.vor ? `<b style="left:${w.vor / oben * 100}%" title="Vorwoche"></b>` : ''}</span>
     <span class="w-zahl">${w.n ? `${minuten(w.s)} <small>${w.n} ${w.n === 1 ? 'Fahrt' : 'Fahrten'}</small>` : '<small>noch nicht</small>'}</span>
     <span class="w-vor">${w.vor ? `Vorwoche ${minuten(w.vor)}` : ''}</span></div>`).join('');
@@ -149,6 +150,18 @@ function zeigen() {
 async function laden() {
   try { const r = await (await fetch('/api/konto')).json(); ich = r.ich; zeigen.google = r.google; app?.tipps?.(ich?.filmtipps || []); } catch {}
   zeigen();
+}
+
+// ---------- Mehrere Konten in einem Browser ----------
+// Was nur hier liegt und zur Person gehört, wartet unter ihrer Kennung, bis sie sich wieder anmeldet
+const PERSOENLICH = ['rk-form', 'rk-pulsverlauf'];
+function tauschen(alt, neu) {
+  for (const k of PERSOENLICH) {
+    const hier = localStorage.getItem(k), dort = localStorage.getItem(`${k}-${neu}`);
+    if (hier) localStorage.setItem(`${k}-${alt}`, hier);
+    dort ? localStorage.setItem(k, dort) : localStorage.removeItem(k);
+    localStorage.removeItem(`${k}-${neu}`);
+  }
 }
 
 // ---------- Einrichten ----------
@@ -191,11 +204,12 @@ export async function kontoEinrichten(schnitt) {
     for (const o of ANDERE) window.opener.postMessage('rk-umzug', o);
   }
 
-  const marke = location.hash.slice(1); if (marke) history.replaceState(null, '', location.pathname);
+  const marke = location.hash.slice(1); if (marke && !$('t-' + marke)) history.replaceState(null, '', location.pathname);
   if (marke.startsWith('freund=')) sessionStorage.setItem('rk-freund', marke.slice(7));
   await laden();
-  if (ich && localStorage.getItem('rk-nutzer') !== ich.id) {           // ein anderes Konto als zuletzt in diesem Browser: nichts vermischen
-    if (localStorage.getItem('rk-nutzer')) app.leeren();
+  const zuletzt = localStorage.getItem('rk-nutzer');
+  if (ich && zuletzt !== ich.id) {           // ein anderes Konto als zuletzt in diesem Browser: nichts vermischen
+    if (zuletzt) { tauschen(zuletzt, ich.id); app.leeren(); }
     localStorage.setItem('rk-nutzer', ich.id);
   }
 
@@ -210,8 +224,8 @@ export async function kontoEinrichten(schnitt) {
   $('k-strava-aus').addEventListener('click', tun(() => ruf('strava/trennen'), 'Strava ist getrennt.'));
   $('k-raus').addEventListener('click', tun(async () => { await abgleichen(); await ruf('abmelden'); location.reload(); }));
   $('k-loeschen').addEventListener('click', tun(async () => {
-    if (!confirm('Konto löschen? Gespeicherte Stellen, Fahrten und Freunde verschwinden vom Server, das lässt sich nicht rückgängig machen. Was in Strava liegt, bleibt dort.')) return;
-    await ruf('konto/loeschen'); localStorage.removeItem('rk-nutzer'); localStorage.removeItem('rk-fahrten'); location.reload();
+    if (!confirm('Konto löschen? Gespeicherte Stellen, Fahrten und Freunde verschwinden vom Server, die Messungen der Analyse auch aus diesem Browser. Das lässt sich nicht rückgängig machen. Was in Strava liegt, bleibt dort.')) return;
+    await ruf('konto/loeschen'); for (const k of ['rk-fahrten', ...PERSOENLICH]) localStorage.removeItem(k); location.reload();   // rk-nutzer bleibt: so fängt das nächste Konto hier leer an
   }));
   $('k-freunde').addEventListener('click', e => { const b = e.target.closest('[data-weg]'); if (b && confirm(`${b.dataset.name} entfernen? Ihr seht dann gegenseitig keine Fahrten mehr.`)) tun(() => ruf('freund/weg', { id: b.dataset.weg }))(); });
   for (const b of document.querySelectorAll('.b-einladen')) b.addEventListener('click', tun(async () => {

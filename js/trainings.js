@@ -5,9 +5,12 @@
 const sek = m => Math.round(m * 60);
 const i = (m, pct) => ({ d: sek(m), a: pct, b: pct, art: 'i' });
 const p = (m, pct = 50) => ({ d: sek(m), a: pct, b: pct, art: 'p' });
-const ein = m => ({ d: sek(m), a: 45, b: 75, art: 'w' });
-// Einfahren vor sehr harten Intervallen, 10 min: zwei kurze Belastungen bis zur Schwelle, damit der erste harte Abschnitt nicht kalt trifft
-const einhart = [ein(6), { d: 30, a: 95, b: 95, art: 'w' }, { d: 60, a: 55, b: 55, art: 'w' }, { d: 30, a: 100, b: 100, art: 'w' }, { d: 120, a: 55, b: 55, art: 'w' }];
+export const MESS = 80;                      // % der FTP im Messabschnitt: so hoch, wie es zum Einfahren passt, denn weiter oben schwankt der Puls weniger von Tag zu Tag
+// Einfahren: die ersten 7 min sind in jedem Training gleich, 2 min ansteigend und 5 min gleichmäßig, und folgen nicht der Intensität (fest).
+// So lässt sich der Puls am Ende (mess) von Fahrt zu Fahrt vergleichen, siehe js/form.js. Wer länger einfährt, rollt danach locker weiter.
+const ein = (m = 7) => [{ d: 120, a: 45, b: MESS, art: 'w', fest: true }, { d: 300, a: MESS, b: MESS, art: 'w', fest: true, mess: 'puls' }, { d: sek(m - 7), a: 65, b: 65, art: 'w' }];
+// Einfahren vor sehr harten Intervallen, 11 min: danach zwei kurze Belastungen bis zur Schwelle, damit der erste harte Abschnitt nicht kalt trifft
+const einhart = [ein(), { d: 30, a: 95, b: 95, art: 'w' }, { d: 60, a: 55, b: 55, art: 'w' }, { d: 30, a: 100, b: 100, art: 'w' }, { d: 120, a: 55, b: 55, art: 'w' }];
 const aus = m => ({ d: sek(m), a: 60, b: 40, art: 'c' });
 const voll = (m, pct, mess) => ({ d: sek(m), a: pct, b: pct, art: 'i', frei: true, mess });
 // n-mal Arbeit, dazwischen Pause (nach dem letzten Mal keine)
@@ -45,32 +48,32 @@ const QUELLEN = {
 const LISTE = [
   // Grundlage
   { id: 'locker', kat: 'Grundlage', name: 'Locker rollen', stufe: 1, text: '3 mal 5 min Grundlage',
-    seg: [ein(5), ...serie(3, i(5, 72), p(2, 55)), aus(6)] },
+    seg: [ein(), ...serie(3, i(5, 72), p(2, 55)), aus(6)] },
   { id: 'gleichmaessig', kat: 'Grundlage', name: 'Grundlage am Stück', stufe: 1, text: '30 min gleichmäßig',
-    seg: [ein(5), i(30, 68), aus(5)] },
+    seg: [ein(), i(30, 68), aus(5)] },
   { id: 'wellen', kat: 'Grundlage', name: 'Grundlage in Wellen', stufe: 2, text: '4 mal 4 min am oberen Rand der Grundlage',
-    seg: [ein(5), ...serie(4, i(4, 75), p(3, 62)), aus(5)] },
+    seg: [ein(), ...serie(4, i(4, 75), p(3, 62)), aus(5)] },
   { id: 'sprints', kat: 'Grundlage', name: 'Grundlage mit Sprints', stufe: 2, text: '5 Antritte von 15 s, sonst ruhig',
-    seg: [ein(5), ...serie(5, [p(3.5, 68), i(.25, 150)], p(.5, 50)), p(2, 65), aus(5)] },
+    seg: [ein(), ...serie(5, [p(3.5, 68), i(.25, 150)], p(.5, 50)), p(2, 65), aus(5)] },
 
-  { id: 'grundlage60', kat: 'Grundlage', name: 'Grundlage 1 Stunde', stufe: 2, text: '50 min gleichmäßig',
-    seg: [ein(5), i(50, 68), aus(5)] },
+  { id: 'grundlage60', kat: 'Grundlage', name: 'Grundlage 1 Stunde', stufe: 2, text: '48 min gleichmäßig',
+    seg: [ein(), i(48, 68), aus(5)] },
   { id: 'trittwechsel', kat: 'Grundlage', name: 'Trittfrequenz-Wechsel', stufe: 2, text: '2 mal 28 min, dabei reihum 3 min langsam, 3 min normal, 1 min schnell treten', nach: 'ctsz2',
-    seg: [ein(5), ...serie(2, mal(4, i(3, 70), i(3, 69), i(1, 68)), p(5, 48)), aus(5)] },
+    seg: [ein(), ...serie(2, mal(4, i(3, 70), i(3, 69), i(1, 68)), p(5, 48)), aus(5)] },
   { id: 'grundlage90', kat: 'Grundlage', name: 'Grundlage 90 Minuten', stufe: 2, text: '4 Wellen, je 15 min ruhig und 5 min zügiger',
-    seg: [ein(5), ...mal(4, i(15, 65), i(5, 75)), aus(5)] },
+    seg: [ein(), ...mal(4, i(15, 65), i(5, 75)), aus(3)] },
   { id: 'spielfilm', kat: 'Grundlage', name: 'Grundlage 2 Stunden', stufe: 3, text: 'Spielfilmlänge, alle 20 min 1 min zum Durchbewegen',
-    seg: [ein(5), ...serie(5, i(20, 66), i(1, 85)), i(5, 62), aus(6)] },
+    seg: [ein(), ...serie(5, i(20, 66), i(1, 85)), i(3, 62), aus(6)] },
 
   // Tempo
   { id: 'tempo', kat: 'Tempo', name: 'Tempo 3 mal 6', stufe: 2, text: '3 mal 6 min zügig',
-    seg: [ein(6), ...serie(3, i(6, 82), p(2.5, 55)), aus(6)] },
+    seg: [ein(), ...serie(3, i(6, 82), p(2.5, 55)), aus(6)] },
   { id: 'tempo20', kat: 'Tempo', name: 'Tempo am Stück', stufe: 2, text: '20 min zügig durchfahren',
-    seg: [ein(7), i(20, 82), aus(5)] },
+    seg: [ein(), i(20, 82), aus(5)] },
   { id: 'tempo212', kat: 'Tempo', name: 'Tempo 2 mal 12', stufe: 2, text: '2 lange Blöcke zügig',
-    seg: [ein(6), ...serie(2, i(12, 80), p(3, 55)), aus(5)] },
+    seg: [ein(), ...serie(2, i(12, 80), p(3, 55)), aus(5)] },
   { id: 'tempotreppe', kat: 'Tempo', name: 'Tempo-Treppe', stufe: 3, text: '2 Treppen von 76 auf 88 %, jede Stufe 3:30',
-    seg: [ein(6), ...serie(2, [i(3.5, 76), i(3.5, 80), i(3.5, 84), i(3.5, 88)], p(4, 55)), aus(5)] },
+    seg: [ein(), ...serie(2, [i(3.5, 76), i(3.5, 80), i(3.5, 84), i(3.5, 88)], p(4, 55)), aus(5)] },
 
   { id: 'tempo220', kat: 'Tempo', name: 'Tempo 2 mal 20', stufe: 3, text: '2 mal 20 min, gern mit 70 bis 80 U/min', nach: 'cts',
     seg: [ein(8), ...serie(2, i(20, 84), p(5)), aus(6)] },
@@ -87,13 +90,13 @@ const LISTE = [
   { id: 'sweetspot20', kat: 'Sweet Spot', name: 'Sweet Spot am Stück', stufe: 3, text: '20 min knapp unter der Schwelle',
     seg: [ein(8), i(20, 88), aus(5)] },
   { id: 'sweetspot37', kat: 'Sweet Spot', name: 'Sweet Spot 3 mal 7', stufe: 3, text: '3 mal 7 min knapp unter der Schwelle',
-    seg: [ein(7), ...serie(3, i(7, 90), p(3, 55)), aus(6)] },
+    seg: [ein(), ...serie(3, i(7, 90), p(3, 55)), aus(6)] },
   { id: 'sweetspot212', kat: 'Sweet Spot', name: 'Sweet Spot 2 mal 12', stufe: 3, text: '2 lange Blöcke knapp unter der Schwelle',
-    seg: [ein(7), ...serie(2, i(12, 90), p(4, 55)), aus(5)] },
+    seg: [ein(), ...serie(2, i(12, 90), p(4, 55)), aus(5)] },
   { id: 'sweetspot46', kat: 'Sweet Spot', name: 'Sweet Spot 4 mal 6', stufe: 3, text: '4 mal 6 min, kurze Pausen',
-    seg: [ein(7), ...serie(4, i(6, 92), p(2.5, 55)), aus(5)] },
+    seg: [ein(), ...serie(4, i(6, 92), p(2.5, 55)), aus(5)] },
   { id: 'spitzen', kat: 'Sweet Spot', name: 'Sweet Spot mit Spitzen', stufe: 4, text: '3 mal 8 min, alle 2 min ein Antritt von 15 s',
-    seg: [ein(7), ...serie(3, mal(4, i(1.75, 88), i(.25, 130)), p(3, 55)), aus(5)] },
+    seg: [ein(), ...serie(3, mal(4, i(1.75, 88), i(.25, 130)), p(3, 55)), aus(5)] },
 
   { id: 'sweetspot220', kat: 'Sweet Spot', name: 'Sweet Spot 2 mal 20', stufe: 4, text: '2 mal 20 min knapp unter der Schwelle', nach: 'rouvy',
     seg: [ein(9), ...serie(2, i(20, 90), p(5)), aus(6)] },
@@ -108,15 +111,15 @@ const LISTE = [
 
   // Schwelle
   { id: 'schwellentreppe', kat: 'Schwelle', name: 'Schwellen-Treppe', stufe: 4, text: '3 Treppen: je 2 min bei 92, 98 und 104 %',
-    seg: [ein(7), ...serie(3, [i(2, 92), i(2, 98), i(2, 104)], p(3.5)), aus(5)] },
+    seg: [ein(), ...serie(3, [i(2, 92), i(2, 98), i(2, 104)], p(3.5)), aus(5)] },
   { id: 'schwelle210', kat: 'Schwelle', name: 'Schwelle 2 mal 10', stufe: 4, text: '2 mal 10 min knapp an der Schwelle',
-    seg: [ein(7), ...serie(2, i(10, 98), p(5)), aus(5)] },
+    seg: [ein(), ...serie(2, i(10, 98), p(5)), aus(5)] },
   { id: 'schwelle', kat: 'Schwelle', name: 'Schwelle 4 mal 5', stufe: 4, text: '4 mal 5 min an der Schwelle',
-    seg: [ein(7), ...serie(4, i(5, 100), p(3)), aus(5)] },
+    seg: [ein(), ...serie(4, i(5, 100), p(3)), aus(5)] },
   { id: 'ueberunter', kat: 'Schwelle', name: 'Über und unter', stufe: 4, text: '3 Blöcke, 9 min im Wechsel 95 und 105 %',
-    seg: [ein(7), ...serie(3, mal(3, i(2, 95), i(1, 105)), p(3)), aus(5)] },
+    seg: [ein(), ...serie(3, mal(3, i(2, 95), i(1, 105)), p(3)), aus(5)] },
   { id: 'schwelle38', kat: 'Schwelle', name: 'Schwelle 3 mal 8', stufe: 4, text: '3 mal 8 min an der Schwelle',
-    seg: [ein(7), ...serie(3, i(8, 100), p(4)), aus(5)] },
+    seg: [ein(), ...serie(3, i(8, 100), p(4)), aus(5)] },
 
   { id: 'seiler48', kat: 'Schwelle', name: 'Schwelle 4 mal 8', stufe: 5, text: '4 mal 8 min, so hart, wie alle vier gehen', nach: 'seiler',   // Pause 2 min nur aus zweiter Hand belegt
     seg: [ein(12), ...serie(4, i(8, 103), p(2)), aus(6)] },
@@ -167,13 +170,13 @@ const LISTE = [
 
   // Gemischt
   { id: 'pyramide', kat: 'Gemischt', name: 'Pyramide', stufe: 4, text: '1, 2, 3, 4, 3, 2, 1 min, kurz ist hart',
-    seg: [ein(7), i(1, 118), p(1), i(2, 108), p(2), i(3, 100), p(3), i(4, 94), p(3), i(3, 100), p(3), i(2, 108), p(2), i(1, 118), aus(5)] },
+    seg: [ein(), i(1, 118), p(1), i(2, 108), p(2), i(3, 100), p(3), i(4, 94), p(3), i(3, 100), p(3), i(2, 108), p(2), i(1, 118), aus(5)] },
   { id: 'leiter', kat: 'Gemischt', name: 'Leiter', stufe: 4, text: '1 bis 5 min, je länger, desto ruhiger',
-    seg: [ein(7), i(1, 120), p(1.5), i(2, 110), p(2), i(3, 104), p(2.5), i(4, 98), p(3), i(5, 92), aus(5)] },
+    seg: [ein(), i(1, 120), p(1.5), i(2, 110), p(2), i(3, 104), p(2.5), i(4, 98), p(3), i(5, 92), aus(5)] },
   { id: 'abwaerts', kat: 'Gemischt', name: 'Abwärts', stufe: 4, text: 'das Härteste zuerst: 3, 5, 8, 6 min',
     seg: [ein(10), i(3, 112), p(3), i(5, 100), p(3), i(8, 90), p(2), i(6, 80), aus(5)] },
   { id: 'allesdabei', kat: 'Gemischt', name: 'Von allem etwas', stufe: 4, text: 'Tempo, Sweet Spot, Schwelle, VO2max, Sprint',
-    seg: [ein(7), i(8, 82), p(3), i(5, 92), p(3), i(3, 102), p(3), i(2, 112), p(3), i(.5, 150), aus(5)] },
+    seg: [ein(), i(8, 82), p(3), i(5, 92), p(3), i(3, 102), p(3), i(2, 112), p(3), i(.5, 150), aus(5)] },
   { id: 'rundreise', kat: 'Gemischt', name: 'Rundreise', stufe: 4, text: 'Grundlage, Tempo, Sweet Spot, Schwelle und zurück',
     seg: [ein(8), i(10, 70), i(8, 82), p(3, 55), i(8, 90), p(3, 55), i(5, 100), p(4, 55), i(8, 82), i(8, 70), aus(5)] },
   { id: 'bergtour', kat: 'Gemischt', name: 'Bergtour', stufe: 4, text: '3 Anstiege von 12 min mit zügigem Schluss, dazwischen Grundlage',
@@ -181,7 +184,7 @@ const LISTE = [
 
   // Test: am Ende steht die neue FTP, ein Klick übernimmt sie
   { id: 'rampe', kat: 'Test', name: 'Rampentest', stufe: 5, text: 'jede Minute 6 % mehr, bis es nicht mehr geht. FTP = 75 % der besten Minute',
-    seg: [ein(5), { d: 120, a: 50, b: 50, art: 'w' }, { d: sek(20), a: 50, b: 170, art: 'i', mess: 'rampe' }, aus(8)] },
+    seg: [ein(), { d: 120, a: 50, b: 50, art: 'w' }, { d: sek(20), a: 50, b: 170, art: 'i', mess: 'rampe' }, aus(8)] },
   { id: 'test8', kat: 'Test', name: 'Test 2 mal 8 Minuten', stufe: 5, text: '2 mal 8 min mit voller Kraft. FTP = 90 % des Mittels',
     seg: [...einhart, p(3, 55), voll(8, 105, '8a'), p(10, 50), voll(8, 105, '8b'), aus(8)] },
   { id: 'test20', kat: 'Test', name: '20-Minuten-Test', stufe: 5, text: '20 min mit voller Kraft. FTP = 95 % davon',
@@ -192,7 +195,7 @@ const LISTE = [
 
 // Rechnet Startzeiten, Intervallnummern und die Läufe aus (ein Lauf = aufeinanderfolgende Intervall-Abschnitte).
 function vorbereiten(w) {
-  const seg = w.seg.filter(s => s.d > 0).map(s => ({ ...s }));
+  const seg = w.seg.flat().filter(s => s.d > 0).map(s => ({ ...s }));
   const laeufe = [];
   let t = 0;
   seg.forEach((s, k) => {
@@ -219,6 +222,8 @@ export function segBei(w, t) {
 
 export const farbe = pct => pct < 60 ? '#33425f' : pct < 76 ? '#5f7bb0' : pct < 88 ? '#f2b596' : pct < 106 ? '#ff8547' : '#ff4747';   // von ruhig (Blau) bis hart (Korallrot), wie im Logo
 
+export const segFarbe = s => farbe(s.fest ? 70 : (s.a + s.b) / 2);   // das gleiche Einfahren bleibt blau, es ist kein Intervall
+
 // Profil als SVG-Inhalt (viewBox 0 0 D 160, y nach unten)
 export const profil = w => w.seg.map(s =>
-  `<polygon fill="${farbe((s.a + s.b) / 2)}" points="${s.t0},160 ${s.t0},${160 - s.a} ${s.t0 + s.d},${160 - s.b} ${s.t0 + s.d},160"/>`).join('');
+  `<polygon fill="${segFarbe(s)}" points="${s.t0},160 ${s.t0},${160 - s.a} ${s.t0 + s.d},${160 - s.b} ${s.t0 + s.d},160"/>`).join('');

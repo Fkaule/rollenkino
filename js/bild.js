@@ -32,10 +32,12 @@ export async function fahrtBild({ titel, art, datum, punkte, ftp, k, video }) {
   const Y0 = 760, Y1 = 410, n = punkte.length, mitSoll = punkte.some(p => p.soll);
   const oben = Math.max(1, ...punkte.map(p => Math.max(p.w || 0, p.soll || 0))) * 1.08;
   const x = s => L + (R - L) * s / n, y = w => Y0 - (Y0 - Y1) * w / oben;
+  const ein = punkte.findIndex((p, i) => p.m === 'puls' && punkte[i + 1]?.m !== 'puls');   // Ende des gleichen Einfahrens, es bleibt blau wie in der App
+  const ton = i => farbe(Math.min(i <= ein ? 70 : 999, (punkte[i].soll || 0) / ftp * 100));
   if (mitSoll) for (let a = 0; a < n;) {          // gleiche Farbe am Stück als eine Fläche, sonst blitzen Fugen
-    const f = farbe((punkte[a].soll || 0) / ftp * 100); let e = a;
+    const f = ton(a); let e = a;
     g.beginPath(); g.moveTo(x(a), Y0);
-    while (e < n && farbe((punkte[e].soll || 0) / ftp * 100) === f) { g.lineTo(x(e), y(punkte[e].soll || 0)); g.lineTo(x(e + 1), y(punkte[e].soll || 0)); e++; }
+    while (e < n && ton(e) === f) { g.lineTo(x(e), y(punkte[e].soll || 0)); g.lineTo(x(e + 1), y(punkte[e].soll || 0)); e++; }
     g.lineTo(x(e), Y0); g.globalAlpha = .8; g.fillStyle = f; g.fill(); g.globalAlpha = 1; a = e;
   }
   const glatt = punkte.map((_, i) => { const st = punkte.slice(Math.max(0, i - 4), i + 1); return st.reduce((s, p) => s + (p.w || 0), 0) / st.length; });   // über 5 s
