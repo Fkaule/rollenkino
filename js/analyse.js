@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id), TAG = 86400;
 const tag = t => new Date(t * 1000).toLocaleDateString('de', { day: 'numeric', month: 'long' });
 const schlaege = x => { const n = Math.round(Math.abs(x)); return `${n} ${n === 1 ? 'Schlag' : 'Schläge'}`; };
 const vz = x => (Math.round(x) > 0 ? '+' : Math.round(x) < 0 ? '−' : '±') + Math.abs(Math.round(x));
-const fest = t => t.replace(/(\d) (?=\D)/g, '$1\u00a0');   // Zahl und Einheit nicht auf zwei Zeilen
+const fest = t => t.replace(/(\d\.?) (?=\D)/g, '$1\u00a0');   // Zahl und Einheit, Tag und Monat nicht auf zwei Zeilen
 const stunden = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h`; };
 
 // Zeichen zum Urteil: gefüllt = sicher, nur umrandet = Tendenz, gestrichelt = offen
