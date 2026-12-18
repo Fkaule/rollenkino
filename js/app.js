@@ -23,9 +23,25 @@ const PULS_RAND = 1, PULS_HYST = 3;         // aus erst ab Grenze + 1, wieder an
 
 // ---------- Einstellungen (bleiben im Browser, mit Konto kommen die aus APP zusätzlich auf den Server, nur ins eigene Konto) ----------
 const APP = ['quelle', 'spotify', 'videoAus', 'pauseMin', 'erg', 'videoImmer', 'ftp', 'gewicht', 'grenze'];
-const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoImmer: false, bildVideo: false, videoAus: 106, pauseMin: 90, film: null, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
+const E = { quelle: '', spotify: '', ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100, erg: true, videoImmer: false, bildVideo: false, skala: 100, videoAus: 106, pauseMin: 90, film: null, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
 try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } catch {}
 const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
+// Größe der Anzeige, je Gerät. Handy und Tablet: fester Viewport-Zoom, dann wächst alles mit und die Umschaltpunkte im CSS stimmen.
+// Rechner (kennt keinen Viewport-Zoom): CSS-zoom über --skala für Startseite, Endseite und Fenster; die Fahrt-Leiste bleibt, dort hilft Strg und Plus.
+const skala = () => Math.min(1.6, Math.max(0.7, (+E.skala || 100) / 100));
+const VIEWPORT = document.querySelector('meta[name=viewport]').content;
+function skalieren() {
+  const z = skala();
+  // Rechner: die Umschaltpunkte im CSS sehen die echte Fensterbreite, daher zweispaltig mindestens 740 px, einspaltig 360 px lassen
+  const w = document.documentElement.clientWidth, zr = Math.min(z, Math.max(1, w / (w > 720 ? 740 : 360)));
+  document.documentElement.style.setProperty('--skala', TOUCH ? 1 : zr);
+  if (TOUCH) {                               // Layout-Breite selbst setzen: mit device-width bliebe sie gleich und man müsste seitlich wischen
+    const quer = matchMedia('(orientation: landscape)').matches, breite = quer ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    const zz = Math.min(z, Math.max(1, breite / 360));   // die Fahrt-Leiste braucht etwa 345 px Breite: am Handy hochkant bleibt daher wenig Spielraum
+    document.querySelector('meta[name=viewport]').content = zz === 1 ? VIEWPORT : `width=${Math.round(breite / zz)}, initial-scale=${zz}, minimum-scale=${zz}, maximum-scale=${zz}, viewport-fit=cover`;
+  }
+  if (S.W) { groessen(); zahlenWege(); }
+}
 
 for (const el of document.querySelectorAll('[data-e]')) {
   const k = el.dataset.e, haken = el.type === 'checkbox';
@@ -33,7 +49,7 @@ for (const el of document.querySelectorAll('[data-e]')) {
   el.addEventListener('input', () => {
     E[k] = haken ? el.checked : el.type === 'number' ? +el.value : el.value;
     if (APP.includes(k)) { E.am = Date.now(); baldAbgleichen(); }
-    sichern(); startZeigen();
+    sichern(); startZeigen(); if (k === 'skala') skalieren();
   });
 }
 function einstellen(neu, speichern = true) {  // Werte von außen übernehmen und in die Felder schreiben
@@ -45,7 +61,7 @@ function einstellen(neu, speichern = true) {  // Werte von außen übernehmen un
 addEventListener('storage', e => {
   if (!e.newValue) return;
   try {
-    if (e.key === 'rk-einstellungen') { einstellen(JSON.parse(e.newValue), false); startZeigen(); }
+    if (e.key === 'rk-einstellungen') { einstellen(JSON.parse(e.newValue), false); startZeigen(); skalieren(); }
     if (e.key === 'rk-bewertungen') bewertungen = JSON.parse(e.newValue);
     if (e.key === 'rk-filmnoten') filmnoten = JSON.parse(e.newValue);
   } catch {}
@@ -150,7 +166,8 @@ function geraeteZeigen() {
 setInterval(() => { if (!$('start').hidden && (werte.trainer || werte.gurt)) geraeteZeigen(); }, 500);
 beiAenderung(startZeigen);
 $('b-vergessen').addEventListener('click', () => { if (confirm('Alle Videos wieder als ungesehen behandeln?')) { gesehenVergessen(); abgleichen(); startZeigen(); } });
-startZeigen();
+startZeigen(); skalieren();
+if (TOUCH) matchMedia('(orientation: landscape)').addEventListener('change', skalieren);   // gedreht: Layout-Breite neu
 
 $('g-hinweis').textContent = 'Ohne Trainer startet ein Simulator zum Ausprobieren.';
 if (!navigator.bluetooth) {                  // z. B. DuckDuckGo, Safari, Firefox und alle Browser auf iPhone und iPad
@@ -415,10 +432,11 @@ let wege = [], davor = 0;
 
 function groessen() {                        // Zeichenflächen vorab anlegen, sonst stockt das erste Bild
   const k = $('kurve'), w = $('wellen'), d = Math.min(2, devicePixelRatio);
-  k.width = Math.round(k.clientWidth * d); k.height = Math.round(k.clientHeight * d);
+  const z = d * (TOUCH ? visualViewport?.scale || 1 : 1);   // am Handy vergrößert der Viewport-Zoom auch die Zeichenfläche
+  k.width = Math.round(k.clientWidth * z); k.height = Math.round(k.clientHeight * z);
   w.width = w.height = Math.round(w.clientWidth * Math.min(1.5, d));
 }
-addEventListener('resize', () => { if (S.W) { groessen(); zahlenWege(); } });
+addEventListener('resize', () => { if (!TOUCH) skalieren(); else if (S.W) { groessen(); zahlenWege(); } });
 
 // Watt und Puls: Weg von der Stelle in der Leiste zur großen Zahl
 function zahlenWege() {

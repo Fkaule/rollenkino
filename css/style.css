@@ -178,7 +178,7 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 /* Melden */
 #start .b-melden { color: var(--leise); }
 #start .b-melden:hover { color: var(--text); }
-#melden { width: min(560px, calc(100vw - 32px)); border: 0; border-radius: 20px; padding: 28px 30px; background: var(--flaeche); color: var(--text); }
+#melden { width: min(560px, calc((100vw - 32px) / var(--skala, 1))); border: 0; border-radius: 20px; padding: 28px 30px; background: var(--flaeche); color: var(--text); }
 #melden::backdrop { background: rgba(5, 8, 15, .78); }
 #melden h2 { font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin: 0 0 18px; }
 #m-form { display: flex; flex-direction: column; gap: 14px; }
@@ -216,7 +216,7 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 @media (max-width: 720px) { #tor { grid-template-columns: 1fr; align-content: start; padding: 28px 18px; } #tor h1 { font-size: 30px; } #tor h1 img { height: 48px; } }
 
 /* Konto */
-.fenster { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border: 0; border-radius: 20px; padding: 28px 30px; background: var(--flaeche); color: var(--text); }
+.fenster { width: min(520px, calc((100vw - 32px) / var(--skala, 1))); max-height: calc((100dvh - 32px) / var(--skala, 1)); border: 0; border-radius: 20px; padding: 28px 30px; background: var(--flaeche); color: var(--text); }
 .fenster:focus { outline: none; }
 #b-konto { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fenster::backdrop { background: rgba(5, 8, 15, .78); }
@@ -257,7 +257,7 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 /* Videos auswählen */
 #b-auswahl { align-self: flex-start; }
 .unsichtbar { position: fixed; left: -400px; top: 0; width: 200px; height: 200px; visibility: hidden; }
-#auswahl { width: min(1040px, calc(100vw - 32px)); padding-bottom: 0; }
+#auswahl { width: min(1040px, calc((100vw - 32px) / var(--skala, 1))); padding-bottom: 0; }
 #a-text { margin: 8px 0 18px; font-size: 15px; }
 .kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 18px 14px; align-items: start; }
 #a-liste { min-height: 120px; }
@@ -536,3 +536,6 @@ button { touch-action: manipulation; }
 #b-verwerfen { color: var(--warn); }
 #e-bildvorschau { width: 100%; max-width: 220px; aspect-ratio: 1; border-radius: 12px; display: block; margin: 0 0 10px; }
 #e-bildvideo-zeile { margin-bottom: 10px; }
+
+/* Größe der Anzeige am Rechner (Einstellung, je Gerät): alles in px, daher CSS-zoom; am Handy übernimmt der Viewport (app.js skalieren) */
+#start, #ende, .fenster, #melden, #auswahl { zoom: var(--skala, 1); }
