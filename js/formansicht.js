@@ -13,20 +13,35 @@ const stunden = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` 
 const zeichen = (art, weg) => `<svg class="${art}" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="${weg}"/></svg>`;
 const AUF = 'M32 46V19M20 31l12-12 12 12', AB = 'M32 18v27M20 33l12 12 12-12', QUER = 'M20 32h24';
 
-function urteil(a) {
+const URTEIL = { besser: [zeichen('gut voll', AUF), 'Es wird besser'], schlechter: [zeichen('ab voll', AB), 'Es wird schlechter'], 'eher besser': [zeichen('gut', AUF), 'Eher besser'], 'eher schlechter': [zeichen('ab', AB), 'Eher schlechter'], gleich: [zeichen('', QUER), 'Etwa gleich'] }, OFFEN = [zeichen('offen', QUER), 'Noch offen'];
+
+function urteil(a) { return [...(URTEIL[a.urteil] || OFFEN), urteilText(a)]; }
+function urteilText(a) {
   const n = a.neu.length, wochen = Math.round(a.tage / 7), z = a.z, spanne = `${Math.round(Math.min(Math.abs(a.von), Math.abs(a.bis)))} bis ${schlaege(Math.max(Math.abs(a.von), Math.abs(a.bis)))}`, watt = Math.round(Math.abs(a.d) / a.st);
   switch (a.urteil) {
-    case 'besser': return [zeichen('gut voll', AUF), 'Es wird besser', `Dein Puls bei ${z} W ist in ${wochen} Wochen um etwa ${schlaege(a.d)} gesunken, sehr wahrscheinlich um ${spanne}. Das sind etwa ${watt} W mehr bei gleichem Puls.`];
-    case 'schlechter': return [zeichen('ab voll', AB), 'Es wird schlechter', `Dein Puls bei ${z} W ist in ${wochen} Wochen um etwa ${schlaege(a.d)} gestiegen, sehr wahrscheinlich um ${spanne}. Oft steckt eine Pause, Müdigkeit, ein Infekt oder Hitze dahinter.`];
-    case 'eher besser': return [zeichen('gut', AUF), 'Eher besser', `Dein Puls bei ${z} W ist in ${wochen} Wochen um etwa ${schlaege(a.d)} gesunken. Das kann noch Zufall sein, mit jeder Fahrt wird es klarer.`];
-    case 'eher schlechter': return [zeichen('ab', AB), 'Eher schlechter', `Dein Puls bei ${z} W ist in ${wochen} Wochen um etwa ${schlaege(a.d)} gestiegen. Das kann noch Zufall sein, mit jeder Fahrt wird es klarer.`];
-    case 'gleich': return [zeichen('', QUER), 'Etwa gleich', `Dein Puls bei ${z} W hat sich in ${wochen} Wochen kaum verändert (${vz(a.d)[0]}${schlaege(a.d)}). Du hältst deine Form.`];
-    case 'offen': return [zeichen('offen', QUER), 'Noch offen', `Dein Puls bei ${z} W hat sich in ${wochen} Wochen irgendwo zwischen ${vz(a.von)} und ${vz(a.bis)} Schlägen verändert. Für ein Urteil ist das noch zu ungenau.`];
-    case 'alt': return [zeichen('offen', QUER), 'Noch offen', `Die letzte Messung ist vom ${tag(a.neu.at(-1).t)}. Nach der nächsten Fahrt geht es hier weiter.`];
+    case 'besser': return `Dein Puls bei ${z} W ist in ${wochen} Wochen um etwa ${schlaege(a.d)} gesunken, sehr wahrscheinlich um ${spanne}. Das sind etwa ${watt} W mehr bei gleichem Puls.`;
+    case 'schlechter': return `Dein Puls bei ${z} W ist in ${wochen} Wochen um etwa ${schlaege(a.d)} gestiegen, sehr wahrscheinlich um ${spanne}. Oft steckt eine Pause, Müdigkeit, ein Infekt oder Hitze dahinter.`;
+    case 'eher besser': return `Dein Puls bei ${z} W ist in ${wochen} Wochen um etwa ${schlaege(a.d)} gesunken. Das kann noch Zufall sein, mit jeder Fahrt wird es klarer.`;
+    case 'eher schlechter': return `Dein Puls bei ${z} W ist in ${wochen} Wochen um etwa ${schlaege(a.d)} gestiegen. Das kann noch Zufall sein, mit jeder Fahrt wird es klarer.`;
+    case 'gleich': return `Dein Puls bei ${z} W hat sich in ${wochen} Wochen kaum verändert (${vz(a.d)[0]}${schlaege(a.d)}). Du hältst deine Form.`;
+    case 'offen': return `Dein Puls bei ${z} W hat sich in ${wochen} Wochen irgendwo zwischen ${vz(a.von)} und ${vz(a.bis)} Schlägen verändert. Für ein Urteil ist das noch zu ungenau.`;
+    case 'alt': return `Die letzte Messung ist vom ${tag(a.neu.at(-1).t)}. Nach der nächsten Fahrt geht es hier weiter.`;
   }
-  return [zeichen('offen', QUER), 'Noch offen', !n ? 'Verbinde beim Fahren den Pulsgurt. Jedes Training beginnt mit denselben 7 Minuten, der Puls an ihrem Ende ist die Messung.'
+  return !n ? 'Verbinde beim Fahren den Pulsgurt. Jedes Training außer den FTP-Tests beginnt mit denselben 7 Minuten, der Puls an ihrem Ende ist die Messung.'
     : a.fehlen ? `${n} von 8 Fahrten ${n === 1 ? 'ist' : 'sind'} gemessen. ${a.fehlen === 1 ? 'Nach der nächsten' : `Nach ${a.fehlen} weiteren`} gibt es das erste Urteil${a.tage < 28 ? ', frühestens vier Wochen nach der ersten' : ''}.`
-    : `Das erste Urteil gibt es vier Wochen nach der ersten Messung, also ab dem ${tag(a.neu[0].t + 28 * TAG)}.`];
+    : `Das erste Urteil gibt es vier Wochen nach der ersten Messung, also ab dem ${tag(a.neu[0].t + 28 * TAG)}.`;
+}
+
+// Fitness auf dem Blatt einer Fahrt (fitness() in form.js), für den Fahrer und für Freunde gleich
+export function fitnessHtml(r, eigen) {
+  if (!r?.n && !eigen) return '';
+  const [bildchen, titel] = URTEIL[r?.urteil] || OFFEN;
+  const verlauf = !r?.n ? 'In dieser Fahrt wurde nicht gemessen. Das geht mit Pulsgurt in den ersten 7 min jedes Trainings, außer bei FTP-Tests.'
+    : r.urteil === 'warten' ? `Gemessen ${r.n === 1 ? 'ist 1 Fahrt' : `sind ${r.n} Fahrten`}. Ein Urteil gibt es ab 8 Fahrten und 4 Wochen.`
+    : r.urteil === 'alt' ? 'Die letzte Messung davor war zu lange her.'
+    : `Puls bei gleicher Leistung: ${r.d ? `${schlaege(r.d)} ${r.d < 0 ? 'weniger' : 'mehr'}` : 'unverändert'} in ${r.wochen} Wochen.`;
+  const heute = { tief: `In dieser Fahrt lag der Puls ${schlaege(r?.heute)} unter dem Üblichen, ein guter Tag.`, hoch: `In dieser Fahrt lag der Puls ${schlaege(r?.heute)} über dem Üblichen, oft Müdigkeit oder Wärme.`, normal: 'In dieser Fahrt war der Puls wie üblich.' }[r?.lage] || '';
+  return `<span class="zeichen">${bildchen}</span><div><h3>Fitness: ${titel}</h3><p>${fest(`${verlauf} ${heute}`)}</p></div>`;
 }
 
 // Verlauf: je Fahrt ein Punkt, dazu die Gerade der letzten 12 Wochen mit dem Bereich, in dem sie zu 90 % liegt

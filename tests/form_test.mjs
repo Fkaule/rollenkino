@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import { TRAININGS, MESS, segBei } from '../js/trainings.js';
 globalThis.localStorage = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } };
-const { messung, messWatt, jeWatt, gerade, auswertung, vergleich, fahrtMerken, form, formSichern, formStand, formSetzen } = await import('../js/form.js'), { schritt, puls, zustand } = await import('../js/puls.js');
+const { messung, messWatt, jeWatt, gerade, auswertung, vergleich, fitness, fahrtMerken, form, formSichern, formStand, formSetzen } = await import('../js/form.js'), { schritt, puls, zustand } = await import('../js/puls.js');
 
-// Jedes Training beginnt mit denselben 7 min, und nur dort wird der Puls gemessen
+// Jedes Training beginnt mit denselben 7 min, und nur dort wird der Puls gemessen. Die FTP-Tests bleiben, wie sie gedacht sind.
 for (const w of TRAININGS) {
+  if (w.kat === 'Test') { assert.ok(w.seg.every(s => !s.fest && s.mess !== 'puls') && w.seg[0].b <= 75, w.id); continue; }
   assert.deepEqual(w.seg.slice(0, 2).map(s => [s.d, s.a, s.b, s.fest, s.mess]), [[120, 45, MESS, true, undefined], [300, MESS, MESS, true, 'puls']], w.id);
   assert.ok(w.seg.slice(2).every(s => !s.fest && s.mess !== 'puls'), w.id);
 }
@@ -14,7 +15,7 @@ for (const w of TRAININGS) {
 const W = TRAININGS.find(w => w.id === 'schwelle'), Z = 180;
 const fahrt = (puls = s => 130 + s % 3 - 1, watt = Z, luecke = 0, wann = 300) => Array.from({ length: 900 }, (_, s) => { const q = segBei(W, s + 0.5); return { t: 1.8e9 + s + (s > wann ? luecke : 0), w: watt * q.pct / MESS, hf: puls(s), kad: 88, ...(q.seg.mess && { m: q.seg.mess }) }; });
 assert.deepEqual(messung(fahrt(), Z), { z: 180, w: 180, hf: 130, kad: 88 });
-assert.equal(messung(fahrt(() => null), Z), null, 'ohne Pulsgurt keine Messung');
+assert.equal(messung(fahrt(() => null), Z), null, 'ohne Pulsgurt keine Messung'); assert.equal(messung(fahrt(), 0), null, 'bei einem FTP-Test auch nicht');
 assert.match(messung(fahrt(() => 80), Z).grund, /Pulsgurt/, 'ein hängender Gurt zählt nicht');
 assert.equal(messung(fahrt(s => s < 400 ? 141 : 140), Z).hf, 140.8, 'ein sehr ruhiger Puls zählt');
 assert.match(messung(fahrt(s => s > 400 ? null : 130 + s % 3), Z).grund, /Pulsgurt/, 'Puls fehlt am Ende');
@@ -75,6 +76,9 @@ assert.ok(pulsBei(195) - pulsBei(160) > 8 && Math.abs(wechsel[0].y - wechsel[1].
 // Vergleich nach der Fahrt: erst ab drei Fahrten davor, der Bereich wird mit mehr Fahrten enger
 for (const e of l) fahrtMerken(e);
 const heute = { t: l.at(-1).t + 3 * 86400, z: 180, w: 180, hf: 131, kad: 85 };
+// Fitness für das Blatt unter Freunde: Stand am Tag der Fahrt, spätere Fahrten zählen nicht, und weder Watt noch Puls selbst stehen darin
+assert.deepEqual(JSON.parse(JSON.stringify(fitness(225, l.at(-1).t))), { urteil: 'gleich', n: 16, wochen: 7, d: 0, lage: 'normal', heute: 0 });
+assert.deepEqual([fitness(225, l[2].t).urteil, fitness(225, l[2].t).n, fitness(225, l[2].t).lage, fitness(225, 12345)], ['warten', 3, null, null]);
 assert.equal(vergleich(225, heute).lage, 'normal'); assert.equal(vergleich(225, { ...heute, hf: 142 }).lage, 'hoch'); assert.equal(vergleich(225, { ...heute, hf: 118 }).lage, 'tief');
 assert.equal(vergleich(225, l[2]).lage, undefined); const eng = vergleich(225, heute), weit = vergleich(225, l[3]); assert.ok(eng.bis - eng.von < weit.bis - weit.von);
 console.log(`Form in Ordnung: Fehlalarm "besser" in einem halben Jahr ${Math.round(falsch * 100)} %, in 12 Wochen erkannt: 5 Schläge je 8 Wochen ${Math.round(fuenf * 100)} %, 8 Schläge ${Math.round(acht * 100)} %; üblicher Bereich ± ${((weit.bis - weit.von) / 2).toFixed(1)} auf ± ${((eng.bis - eng.von) / 2).toFixed(1)} Schläge`);

@@ -7,7 +7,8 @@ import { gzipSync } from 'node:zlib';
 import { extname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { saeubern, zusammen } from '../js/abgleich.js';
-import { TRAININGS } from '../js/trainings.js';
+import { TRAININGS, segBei } from '../js/trainings.js';
+import { kennzahlen } from '../js/fit.js';
 
 const U = process.env;
 const ADRESSE = U.ADRESSE || 'http://localhost:8930', SICHER = ADRESSE.startsWith('https:');
@@ -27,6 +28,16 @@ CREATE TABLE IF NOT EXISTS fahrt (nutzer TEXT NOT NULL REFERENCES nutzer ON DELE
 CREATE TABLE IF NOT EXISTS freund (a TEXT NOT NULL REFERENCES nutzer ON DELETE CASCADE, b TEXT NOT NULL REFERENCES nutzer ON DELETE CASCADE, PRIMARY KEY (a, b));`);
 const fragen = {};
 const sql = (text, ...werte) => (fragen[text] ||= db.prepare(text)).all(...werte);
+
+// Belastung aus dem Plan, wenn der Browser keine gemessene mitschickt
+function geplant(trainings, dauer, intensitaet) {
+  const plan = trainings.map(id => TRAININGS.find(w => w.id === id)).filter(Boolean).flatMap(w => Array.from({ length: w.D }, (_, t) => ({ w: segBei(w, t).pct * intensitaet / 100 }))).slice(0, dauer);
+  return plan.length ? Math.round(kennzahlen(plan, 100).belastung) : 0;
+}
+// Spalten, die seit dem 18.12.2026 dazugekommen sind
+const spalten = sql('PRAGMA table_info(fahrt)').map(s => s.name);
+for (const [name, art] of [['belastung', 'INTEGER'], ['fitness', 'TEXT'], ['kurve', 'TEXT']]) if (!spalten.includes(name)) db.exec(`ALTER TABLE fahrt ADD COLUMN ${name} ${art}`);
+for (const f of sql('SELECT nutzer, zeit, trainings, dauer, intensitaet FROM fahrt WHERE belastung IS NULL')) sql('UPDATE fahrt SET belastung = ? WHERE nutzer = ? AND zeit = ?', geplant(f.trainings.split(' '), f.dauer, f.intensitaet), f.nutzer, f.zeit);
 
 const zufall = () => randomBytes(32).toString('base64url');
 const hash = t => createHash('sha256').update(t).digest('base64url');
@@ -175,15 +186,25 @@ async function stravaHoch(ich, name, zeit, datei) {
 // ---------- Schnittstelle der Seite ----------
 const ganz = (w, von, bis) => Number.isInteger(w) && w >= von && w <= bis ? w : null;
 const KENNUNGEN = new Set(TRAININGS.map(t => t.id));
+// Was Freunde von einer Fahrt zu sehen bekommen, kommt aus einem fremden Browser: nur Zahlen in engen Grenzen (Aufbau siehe js/fahrtblatt.js und fitness() in js/form.js)
+function kurvePruefen(k) {
+  const n = k?.w?.length, reihe = (a, bis) => Array.isArray(a) && a.length === n && a.every(x => ganz(x, 0, bis) !== null);
+  return n && n <= 400 && ganz(k.s, 1, 120) && reihe(k.w, 2000) && reihe(k.h, 250) && typeof k.z === 'string' && k.z.length === n && /^[0-4]+$/.test(k.z)
+    && Array.isArray(k.b) && k.b.length === 5 && k.b.every(x => ganz(x, 0, 36000) !== null) ? JSON.stringify({ s: k.s, w: k.w, h: k.h, z: k.z, b: k.b }) : null;
+}
+function fitnessPruefen(f) {
+  const zahlen = f && [ganz(f.n, 0, 999), ganz(f.wochen, 0, 99), ganz(f.d, -99, 99), ganz(f.heute, -99, 99)];
+  return zahlen && !zahlen.includes(null) && ['besser', 'schlechter', 'eher besser', 'eher schlechter', 'gleich', 'offen', 'alt', 'warten'].includes(f.urteil) && ['tief', 'normal', 'hoch', null].includes(f.lage) ? JSON.stringify({ urteil: f.urteil, n: f.n, wochen: f.wochen, d: f.d, lage: f.lage, heute: f.heute }) : null;
+}
 const freunde = id => sql('SELECT n.id, n.name FROM freund f JOIN nutzer n ON n.id = f.b WHERE f.a = ? ORDER BY n.name', id);
 const uebersicht = ich => ({
   google: GOOGLE_DA, ich: ich && {
-    id: ich.id, name: ich.name, gastgeber: ich.id === gastgeber(), werte: !!ich.werte, freunde: freunde(ich.id), strava: { da: STRAVA_DA, verbunden: !!ich.strava, hochladen: !!ich.hochladen },
-    fahrten: sql(`SELECT f.nutzer, n.name, f.zeit, f.trainings, f.dauer, f.intensitaet, f.sterne, f.watt, f.np, f.hf, f.hfmax, CASE WHEN f.nutzer = ? THEN f.strava END AS strava FROM fahrt f JOIN nutzer n ON n.id = f.nutzer
-      WHERE f.nutzer = ? OR f.nutzer IN (SELECT b FROM freund WHERE a = ?) ORDER BY f.zeit DESC LIMIT 40`, ich.id, ich.id, ich.id).map(f => ({ ...f, trainings: f.trainings.split(' ') })),
+    id: ich.id, name: ich.name, gastgeber: ich.id === gastgeber(), werte: ich.werte, freunde: freunde(ich.id), strava: { da: STRAVA_DA, verbunden: !!ich.strava, hochladen: !!ich.hochladen },
+    fahrten: sql(`SELECT f.nutzer, n.name, f.zeit, f.trainings, f.dauer, f.intensitaet, f.belastung, f.sterne, f.watt, f.np, f.hf, f.hfmax, f.fitness, f.kurve IS NOT NULL AS verlauf, CASE WHEN f.nutzer = ? THEN f.strava END AS strava FROM fahrt f JOIN nutzer n ON n.id = f.nutzer
+      WHERE f.nutzer = ? OR f.nutzer IN (SELECT b FROM freund WHERE a = ?) ORDER BY f.zeit DESC LIMIT 40`, ich.id, ich.id, ich.id).map(f => ({ ...f, trainings: f.trainings.split(' '), fitness: JSON.parse(f.fitness) })),
     filmtipps: sql('SELECT n.name, n.stand FROM freund f JOIN nutzer n ON n.id = f.b WHERE f.a = ?', ich.id)   // Radfilme der Freunde, nicht ihre eigenen Playlists
       .flatMap(f => Object.entries(saeubern(JSON.parse(f.stand)).filme).map(([id, x]) => ({ id, wer: f.name, ...x }))),
-    woche: sql(`SELECT nutzer, zeit, dauer FROM fahrt WHERE zeit > ? AND (nutzer = ? OR nutzer IN (SELECT b FROM freund WHERE a = ?))`, Date.now() / 1000 - 16 * 86400, ich.id, ich.id),   // für den Wochenvergleich, die Woche beginnt im Browser
+    woche: sql(`SELECT nutzer, zeit, dauer, belastung FROM fahrt WHERE zeit > ? AND (nutzer = ? OR nutzer IN (SELECT b FROM freund WHERE a = ?))`, Date.now() / 1000 - 16 * 86400, ich.id, ich.id),   // für den Wochenvergleich, die Woche beginnt im Browser
   },
 });
 
@@ -208,17 +229,24 @@ const API = {
   'POST /api/ich': (ich, d) => {
     const name = typeof d.name === 'string' ? d.name.replace(/\s+/g, ' ').trim().slice(0, 30) : ich.name;
     if (!name) throw new Fehler(400, 'Bitte einen Namen eintragen');
-    const werte = d.werte ?? !!ich.werte, hochladen = d.hochladen ?? !!ich.hochladen;
-    sql('UPDATE nutzer SET name = ?, werte = ?, hochladen = ? WHERE id = ?', name, werte === true ? 1 : 0, hochladen === true ? 1 : 0, ich.id);
-    if (werte !== true) sql('UPDATE fahrt SET watt = NULL, np = NULL, hf = NULL, hfmax = NULL WHERE nutzer = ?', ich.id);
+    // Was Freunde sehen: 0 keine Werte, 1 Mittelwerte und Höchstpuls (Erlaubnis von vor dem 18.12.2026, alte Fassungen schicken true), 2 dazu Verlauf und Fitness
+    const werte = d.werte === undefined ? ich.werte : d.werte === true ? Math.max(1, ich.werte) : ganz(d.werte, 0, 2) ?? 0, hochladen = d.hochladen ?? !!ich.hochladen;
+    sql('UPDATE nutzer SET name = ?, werte = ?, hochladen = ? WHERE id = ?', name, werte, hochladen === true ? 1 : 0, ich.id);
+    if (!werte) sql('UPDATE fahrt SET watt = NULL, np = NULL, hf = NULL, hfmax = NULL, fitness = NULL, kurve = NULL WHERE nutzer = ?', ich.id);
   },
   'POST /api/fahrt': (ich, d) => {
     const zeit = ganz(d.zeit, 1.6e9, Date.now() / 1000 + 600), dauer = ganz(d.dauer, 30, 36000), intensitaet = ganz(d.intensitaet, 10, 200);
     const trainings = Array.isArray(d.trainings) ? d.trainings.filter(t => KENNUNGEN.has(t)).slice(0, 10) : [];
     if (!zeit || !dauer || !intensitaet || !trainings.length) throw new Fehler(400, 'unvollständig');
     const w = ich.werte ? [ganz(d.watt, 0, 2000), ganz(d.np, 0, 2000), ganz(d.hf, 20, 250), ganz(d.hfmax, 20, 250)] : [null, null, null, null];
-    sql(`INSERT INTO fahrt (nutzer, zeit, trainings, dauer, intensitaet, sterne, watt, np, hf, hfmax) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT DO UPDATE SET sterne = excluded.sterne`, ich.id, zeit, trainings.join(' '), dauer, intensitaet, ganz(d.sterne, 1, 5), ...w);
+    if (ich.werte > 1) w.push(fitnessPruefen(d.fitness), kurvePruefen(d.kurve)); else w.push(null, null);
+    sql(`INSERT INTO fahrt (nutzer, zeit, trainings, dauer, intensitaet, belastung, sterne, watt, np, hf, hfmax, fitness, kurve) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT DO UPDATE SET sterne = excluded.sterne`, ich.id, zeit, trainings.join(' '), dauer, intensitaet, ganz(d.belastung, 0, 2000) ?? geplant(trainings, dauer, intensitaet), ganz(d.sterne, 1, 5), ...w);
+  },
+  'POST /api/fahrt/zeigen': (ich, d) => {    // der Verlauf kommt erst, wenn jemand die Fahrt öffnet
+    const [f] = sql('SELECT kurve FROM fahrt WHERE nutzer = ? AND zeit = ? AND (nutzer = ? OR nutzer IN (SELECT b FROM freund WHERE a = ?))', String(d.nutzer), ganz(d.zeit, 1, 1e11) || 0, ich.id, ich.id);
+    if (!f) throw new Fehler(404, 'Diese Fahrt gibt es nicht mehr');
+    return { kurve: JSON.parse(f.kurve) };
   },
   'POST /api/live': (ich, d) => {             // alle 15 s von dem, der fährt; zurück kommt, was Freunde seitdem zugerufen haben
     aktiv = Date.now();

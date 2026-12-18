@@ -3,6 +3,8 @@
 import { KONTO } from './medien.js';
 import { saeubern, zusammen } from './abgleich.js';
 import { TRAININGS, profil } from './trainings.js';
+import { blattEinrichten, blattZeigen, minuten } from './fahrtblatt.js';
+import { fitnessHtml } from './formansicht.js';
 
 const FLY = 'https://rollenkino.fly.dev', ANDERE = ['https://fkaule.github.io', 'http://localhost:8925', 'http://127.0.0.1:8925'];
 const OFFEN = true;                          // zeigt auf Pages und lokal den Weg zur Fassung mit Konto
@@ -42,6 +44,9 @@ async function senden() {
     wartelisteSetzen(warteliste().filter(x => JSON.stringify(x) !== JSON.stringify(f)));
   }
 }
+// Watt, Puls, Verlauf und Fitness der eigenen Fahrten bleiben in diesem Browser, zum Server geht nur, was Freunde sehen dürfen
+const eigeneWerte = () => { try { return JSON.parse(localStorage.getItem('rk-fahrtwerte')) || {}; } catch { return {}; } };
+const eigeneWerteSetzen = w => { try { localStorage.setItem('rk-fahrtwerte', JSON.stringify(Object.fromEntries(Object.entries(w).sort((a, b) => b[0] - a[0]).slice(0, 30)))); } catch {} };   // voll: dann eben ohne
 let letzte = null;
 function ablegen() { wartelisteSetzen([...warteliste().filter(f => f.zeit !== letzte.zeit), letzte]); return senden(); }
 export const kontoName = () => ich?.name || '';
@@ -51,7 +56,11 @@ export function bewertet(sterne) { if (letzte) { letzte.sterne = sterne; ablegen
 export async function fahrtFertig(f, werte, echt, name, datei) {
   if (!ich?.name) return;
   abgleichen();
-  if (echt) { letzte = { ...f, ...(ich.werte && werte), nutzer: ich.id }; await ablegen(); }
+  if (echt) {
+    const { kurve, fitness, ...zahlen } = werte;
+    eigeneWerteSetzen({ ...eigeneWerte(), [f.zeit]: werte });
+    letzte = { ...f, ...(ich.werte && zahlen), ...(ich.werte > 1 && { kurve, fitness }), nutzer: ich.id }; await ablegen();
+  }
   if (!ich?.strava.verbunden) return;
   const feld = $('e-strava'), knopf = $('e-strava-los');
   $('e-strava-hand').hidden = $('e-strava-tipp').hidden = true;
@@ -105,7 +114,6 @@ function anfeuernEinrichten() {
 }
 
 // ---------- Anzeige ----------
-const minuten = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h`; };
 function wann(zeit) {
   const d = new Date(zeit * 1000), tag = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), n = Math.round((tag(new Date()) - tag(d)) / 864e5);
   return n === 0 ? 'heute' : n === 1 ? 'gestern' : n < 7 ? d.toLocaleDateString('de', { weekday: 'long' }) : d.toLocaleDateString('de', { day: 'numeric', month: 'long' });
@@ -119,33 +127,42 @@ function zeigen() {
   if (!ich) return;
   $('k-titel').textContent = ich.name ? 'Dein Konto' : 'Willkommen';
   if (document.activeElement !== $('k-form').wer) $('k-form').wer.value = ich.name || $('k-form').wer.value;
-  if (ich.name) $('k-form').werte.checked = ich.werte;
+  if (ich.name) $('k-form').werte.checked = !!ich.werte;
   $('k-form').live.checked = sichtbar();
   const s = ich.strava;
   $('k-strava').hidden = !s.da; $('k-strava-an').hidden = s.verbunden; $('k-strava-aus').hidden = !s.verbunden;
   $('k-freunde').innerHTML = ich.freunde.map(f => `<li><b>${sicher(f.name)}</b><button type="button" class="klein" data-weg="${sicher(f.id)}" data-name="${sicher(f.name)}">Entfernen</button></li>`).join('') || '<li class="hinweis">Noch niemand. Schick den Link zum Beispiel per Nachricht.</li>';
 
   // Fahrten: die eigenen und die der Freunde, neueste zuerst
-  // Wochenvergleich: alle ab Montag, der Strich zeigt die Vorwoche
+  // Wochenvergleich nach Belastung: alle ab Montag, der Strich zeigt die Vorwoche
   const montag = new Date(); montag.setHours(0, 0, 0, 0); montag.setDate(montag.getDate() - (montag.getDay() + 6) % 7);
   const vorher = new Date(montag); vorher.setDate(vorher.getDate() - 7);
-  const leute = new Map([[ich.id, { name: 'Du', n: 0, s: 0, vor: 0 }], ...ich.freunde.map(f => [f.id, { name: f.name, n: 0, s: 0, vor: 0 }])]);
-  for (const f of ich.woche) { const w = leute.get(f.nutzer); if (!w) continue; if (f.zeit * 1000 >= montag) { w.n++; w.s += f.dauer; } else if (f.zeit * 1000 >= vorher) w.vor += f.dauer; }
-  const alle = [...leute.values()].sort((a, b) => b.s - a.s || b.vor - a.vor), oben = Math.max(1800, ...alle.flatMap(w => [w.s, w.vor]));
+  const leute = new Map([[ich.id, { name: 'Du', n: 0, s: 0, p: 0, vor: 0 }], ...ich.freunde.map(f => [f.id, { name: f.name, n: 0, s: 0, p: 0, vor: 0 }])]);
+  for (const f of ich.woche) { const w = leute.get(f.nutzer); if (!w) continue; if (f.zeit * 1000 >= montag) { w.n++; w.s += f.dauer; w.p += f.belastung; } else if (f.zeit * 1000 >= vorher) w.vor += f.belastung; }
+  const alle = [...leute.values()].sort((a, b) => b.p - a.p || b.vor - a.vor), oben = Math.max(50, ...alle.flatMap(w => [w.p, w.vor]));
   $('f-woche').innerHTML = alle.map(w => `<div class="w-zeile${w.name === 'Du' ? ' du' : ''}"><span class="w-name">${sicher(w.name)}</span>
-    <span class="w-balken"><i style="width:${w.s / oben * 100}%"></i>${w.vor ? `<b style="left:${w.vor / oben * 100}%" title="Vorwoche"></b>` : ''}</span>
-    <span class="w-zahl">${w.n ? `${minuten(w.s)} <small>${w.n} ${w.n === 1 ? 'Fahrt' : 'Fahrten'}</small>` : '<small>noch nicht</small>'}</span>
-    <span class="w-vor">${w.vor ? `Vorwoche ${minuten(w.vor)}` : ''}</span></div>`).join('');
+    <span class="w-balken"><i style="width:${w.p / oben * 100}%"></i>${w.vor ? `<b style="left:${w.vor / oben * 100}%" title="Vorwoche"></b>` : ''}</span>
+    <span class="w-zahl">${w.n ? `${w.p} Punkte <small>${minuten(w.s)}, ${w.n} ${w.n === 1 ? 'Fahrt' : 'Fahrten'}</small>` : '<small>noch nicht</small>'}</span>
+    <span class="w-vor">${w.vor ? `Vorwoche ${w.vor}` : ''}</span></div>`).join('');
   $('f-liste').innerHTML = ich.fahrten.slice(0, 20).map(f => {
     const ws = f.trainings.map(id => TRAININGS.find(w => w.id === id)).filter(Boolean), w = ws[0], eigen = f.nutzer === ich.id;
     if (!w) return '';
-    return `<div class="gefahren"><button type="button" data-training="${w.id}" title="Dieses Training wählen">
+    return `<div class="gefahren"><button type="button" data-blatt="${f.zeit}" data-nutzer="${sicher(f.nutzer)}" title="Fahrt ansehen">
       <svg viewBox="0 -15 ${w.D} 175" preserveAspectRatio="none">${profil(w)}</svg>
       <small>${eigen ? 'Du' : sicher(f.name)}, ${wann(f.zeit)}</small><b>${ws.map(x => x.name).join(' + ')}</b>
       <span>${minuten(f.dauer)} bei ${f.intensitaet} %${f.sterne ? ` · <span class="note">★ ${f.sterne}</span>` : ''}</span>
-      ${f.watt !== null || f.hf !== null ? `<span>${[f.watt !== null && `${f.watt} W`, f.np !== null && `NP ${f.np} W`, f.hf !== null && `Puls ${f.hf}`].filter(Boolean).join(' · ')}</span>` : ''}</button>
+      <span>${[`${f.belastung} Punkte`, f.watt !== null && `${f.watt} W`, f.hf !== null && `Puls ${f.hf}`].filter(Boolean).join(' · ')}</span></button>
       ${eigen ? `<button type="button" class="zu" data-fahrt="${f.zeit}" aria-label="Fahrt aus der Liste nehmen" title="Aus der Liste nehmen">×</button>` : ''}</div>`;
   }).join('') || '<p class="hinweis">Hier stehen deine Fahrten und die deiner Freunde, ab der nächsten Fahrt.</p>';
+}
+// Eine Fahrt ansehen, die eigene oder die eines Freundes
+function blatt(nutzer, zeit) {
+  const f = ich.fahrten.find(f => f.nutzer === nutzer && f.zeit === zeit), eigen = nutzer === ich.id, d = { ...f, ...(eigen && eigeneWerte()[zeit]) };
+  // Darunter bei eigenen Fahrten, was Freunde davon sehen, und der Weg zu mehr
+  const zeigt = !eigen || !ich.freunde.length ? '' : f.verlauf ? 'Deine Freunde sehen das auch.' : f.watt !== null ? 'Deine Freunde sehen davon die Mittelwerte, aber weder Verlauf noch Fitness.' : 'Deine Freunde sehen davon Training, Dauer, Intensität, Belastung und Sterne.';
+  $('bl-sicht').textContent = zeigt; $('bl-fuss').hidden = !zeigt; $('bl-zeigen').hidden = ich.werte > 1;
+  $('bl-zeigen').textContent = ich.werte ? 'Ab der nächsten Fahrt auch Verlauf und Fitness zeigen' : 'Ab der nächsten Fahrt auch Watt, Puls, Verlauf und Fitness zeigen';
+  blattZeigen(d, { kopf: `${eigen ? 'Du' : f.name}, ${wann(zeit)} um ${new Date(zeit * 1000).toLocaleTimeString('de', { hour: 'numeric', minute: '2-digit' })}`, fitness: fitnessHtml(d.fitness, eigen), holen: async () => (await ruf('fahrt/zeigen', { nutzer, zeit })).kurve });
 }
 async function laden() {
   try { const r = await (await fetch('/api/konto')).json(); ich = r.ich; zeigen.google = r.google; app?.tipps?.(ich?.filmtipps || []); } catch {}
@@ -154,7 +171,7 @@ async function laden() {
 
 // ---------- Mehrere Konten in einem Browser ----------
 // Was nur hier liegt und zur Person gehört, wartet unter ihrer Kennung, bis sie sich wieder anmeldet
-const PERSOENLICH = ['rk-form', 'rk-pulsverlauf'];
+const PERSOENLICH = ['rk-form', 'rk-pulsverlauf', 'rk-fahrtwerte'];
 function tauschen(alt, neu) {
   for (const k of PERSOENLICH) {
     const hier = localStorage.getItem(k), dort = localStorage.getItem(`${k}-${neu}`);
@@ -213,13 +230,14 @@ export async function kontoEinrichten(schnitt) {
     localStorage.setItem('rk-nutzer', ich.id);
   }
 
+  const erlaubt = () => form.werte.checked ? ich.werte || 2 : 0;       // eine Erlaubnis von früher (1) bleibt, wie sie ist
   $('b-konto').addEventListener('click', () => { sagen(''); oeffnen(); });
-  form.addEventListener('submit', e => { e.preventDefault(); tun(async () => { await ruf('ich', { name: form.wer.value, werte: form.werte.checked }); await laden(); await abgleichen(); einladung(); if (!sessionStorage.getItem('rk-freund')) fenster.close(); })(); });
+  form.addEventListener('submit', e => { e.preventDefault(); tun(async () => { await ruf('ich', { name: form.wer.value, werte: erlaubt() }); await laden(); await abgleichen(); einladung(); if (!sessionStorage.getItem('rk-freund')) fenster.close(); })(); });
   form.addEventListener('change', e => {
     if (e.target === form.live) { localStorage.setItem('rk-live', form.live.checked ? '1' : '0'); return; }
     if (!ich?.name) return;                  // beim ersten Mal erst mit dem Knopf
-    if (e.target === form.werte && !form.werte.checked && !confirm('Deine Watt- und Pulswerte aller Fahrten werden vom Server gelöscht. Freunde sehen sie dann nicht mehr.')) { form.werte.checked = true; return; }
-    tun(() => ruf('ich', { name: form.wer.value, werte: form.werte.checked }), e.target.type === 'text' ? 'Name gespeichert.' : '')();
+    if (e.target === form.werte && !form.werte.checked && !confirm('Watt, Puls, Verlauf und Fitness aller Fahrten werden vom Server gelöscht. Freunde sehen sie dann nicht mehr.')) { form.werte.checked = true; return; }
+    tun(() => ruf('ich', { name: form.wer.value, werte: erlaubt() }), e.target.type === 'text' ? 'Name gespeichert.' : '')();
   });
   $('k-strava-aus').addEventListener('click', tun(() => ruf('strava/trennen'), 'Strava ist getrennt.'));
   $('k-raus').addEventListener('click', tun(async () => { await abgleichen(); await ruf('abmelden'); location.reload(); }));
@@ -236,9 +254,15 @@ export async function kontoEinrichten(schnitt) {
     else await navigator.clipboard.writeText(link).then(() => setTimeout(() => sagen('Link kopiert, er gilt sieben Tage' + (ich.gastgeber ? '.' : ', für alle, die schon ein Konto haben.'))), () => {});
   }));
   $('f-liste').addEventListener('click', e => {
-    const t = e.target.closest('[data-training]'), w = e.target.closest('[data-fahrt]');
-    if (t) app.waehlen(t.dataset.training);
-    if (w && confirm('Diese Fahrt aus der Liste nehmen? In Strava bleibt sie.')) tun(() => ruf('fahrt/weg', { zeit: +w.dataset.fahrt }))();
+    const b = e.target.closest('[data-blatt]'), w = e.target.closest('[data-fahrt]');
+    if (b) blatt(b.dataset.nutzer, +b.dataset.blatt);
+    if (w && confirm('Diese Fahrt aus der Liste nehmen? In Strava bleibt sie.')) tun(async () => { await ruf('fahrt/weg', { zeit: +w.dataset.fahrt }); const { [w.dataset.fahrt]: _, ...rest } = eigeneWerte(); eigeneWerteSetzen(rest); })();
+  });
+  blattEinrichten(app.waehlen);
+  $('bl-zeigen').addEventListener('click', async () => {
+    const knopf = $('bl-zeigen'); knopf.disabled = true;
+    try { await ruf('ich', { name: ich.name, werte: 2 }); await laden(); $('bl-sicht').textContent = 'Gespeichert. Ab der nächsten Fahrt sehen deine Freunde alles auf diesem Blatt. Abschalten kannst du es im Konto.'; knopf.hidden = true; } catch (e) { $('bl-sicht').textContent = e.message + '.'; }
+    knopf.disabled = false;
   });
 
   // Jemand kam über einen Einladungslink

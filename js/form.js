@@ -1,4 +1,4 @@
-// Form: wird die Ausdauer besser? Jede Fahrt beginnt mit denselben 7 min (ein() in trainings.js): 2 min ansteigend, 5 min bei festen Watt.
+// Form: wird die Ausdauer besser? Jedes Training außer den FTP-Tests beginnt mit denselben 7 min (ein() in trainings.js): 2 min ansteigend, 5 min bei festen Watt.
 // Der mittlere Puls der letzten 2 min davon ist die Messung: gleiche Leistung, gleicher Zeitpunkt, gleiche Vorgeschichte. So stört es nicht,
 // dass der Puls in langen und harten Fahrten weiter steigt. Sinkt er über Wochen bei gleichen Watt, ist die Ausdauer besser.
 // Von allen Kennzahlen aus Puls und Watt hat diese das beste Verhältnis von Trainingseffekt zu Messfehler (Buchheit 2014, Shushan u. a. 2023).
@@ -47,10 +47,10 @@ export function messWatt(ftp) {
 const mittel = l => l.reduce((s, x) => s + x, 0) / l.length;
 const median = l => { const s = [...l].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 
-// Messung aus der Aufzeichnung (je Sekunde { t, w, hf, kad, m }). null: ohne Pulsgurt. { grund }: heute nicht zu werten.
+// Messung aus der Aufzeichnung (je Sekunde { t, w, hf, kad, m }). null: ohne Pulsgurt oder FTP-Test (z = 0). { grund }: heute nicht zu werten.
 export function messung(p, z) {
   const a = p.findIndex(x => x.m === 'puls'); let b = a; while (p[b + 1]?.m === 'puls') b++;
-  if (!p.some(x => x.hf)) return null;
+  if (!z || !p.some(x => x.hf)) return null;
   if (a < 100 || a > 200 || b - a < 290 || p[b].t - p[a].t - (b - a) > 15) return { grund: 'das Einfahren war unterbrochen' };
   const hf = p.slice(b - 119, b + 1).map(x => x.hf).filter(Boolean), w = mittel(p.slice(b - 179, b + 1).map(x => x.w || 0)), kad = p.slice(b - 179, b + 1).map(x => x.kad).filter(Boolean);
   if (hf.length < 110 || new Set(hf).size < 2) return { grund: 'der Pulsgurt lieferte keine brauchbaren Werte' };   // ein Gurt, der hängt, sendet immer dieselbe Zahl
@@ -84,6 +84,15 @@ export function auswertung(ftp, jetzt = Date.now() / 1000, fahrten = form().fahr
   const { m, fehler, t90 } = a.g, t = -m / fehler;
   return { ...a, d: m * tage, von: (m - HINWEIS * fehler) * tage, bis: (m + HINWEIS * fehler) * tage,   // so breit wie die Schwelle: bei „noch offen“ liegt die Null immer darin
     urteil: t > SICHER ? 'besser' : t < -SICHER ? 'schlechter' : t > HINWEIS ? 'eher besser' : t < -HINWEIS ? 'eher schlechter' : (Math.abs(m) + t90 * fehler) * 56 < EGAL ? 'gleich' : 'offen' };
+}
+
+// Fitness zum Zeitpunkt einer Fahrt, für das Blatt unter Freunde (js/fahrtblatt.js): wie auswertung() und vergleich(), aber ohne Watt und ohne den Puls selbst,
+// denn aus den Watt der Messung ließe sich die FTP ablesen. null: von dieser Fahrt weiß dieser Browser nichts.
+export function fitness(ftp, zeit) {
+  const l = form().fahrten.filter(x => x.t <= zeit), e = l.at(-1);
+  if (e?.t !== zeit) return null;
+  const a = auswertung(ftp, zeit, l), v = e.hf ? vergleich(ftp, e) : {};
+  return { urteil: a.urteil, n: a.neu.length, wochen: Math.round(a.tage / 7), d: Math.round(a.d || 0), lage: v.lage || null, heute: Math.round(v.d || 0) };
 }
 
 // Wo die Messung dieser Fahrt gegenüber den Fahrten der 12 Wochen davor liegt. Der übliche Bereich enthält 9 von 10 Fahrten.

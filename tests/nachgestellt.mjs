@@ -6,7 +6,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
 export const strava = { uploads: [], getrennt: 0, erneuert: 0, art: 'gut' };
-export async function starten(port) {
+export async function starten(port, vorher) {          // vorher: bereitet die Datenbank vor, bevor der Server startet
   const basis = `http://localhost:${port + 1}`, body = async req => { const t = []; for await (const x of req) t.push(x); return Buffer.concat(t); };
   const fremd = createServer(async (req, res) => {
     const u = new URL(req.url, basis), q = u.searchParams, json = (d, c = 200) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(d)); };
@@ -33,7 +33,7 @@ export async function starten(port) {
     if (u.pathname === '/api/v3/uploads/77') return json(strava.art === 'doppelt' ? { id: 77, error: 'fahrt.fit duplicate of <a href="/activities/987654321">x</a>' } : strava.art === 'kaputt' ? { id: 77, error: 'malformed' } : { id: 77, error: null, activity_id: 123456789 });
     json({}, 404);
   }).listen(port + 1);
-  const ordner = mkdtempSync(tmpdir() + '/rollenkino-'), datei = ordner + '/test.sqlite';
+  const ordner = mkdtempSync(tmpdir() + '/rollenkino-'), datei = ordner + '/test.sqlite'; vorher?.(datei);
   const kind = spawn(process.execPath, ['--no-warnings', 'konto/server.js'], {
     cwd: new URL('..', import.meta.url), stdio: ['ignore', 'pipe', 'inherit'],
     env: { PORT: port, ADRESSE: `http://localhost:${port}`, DATEI: datei, GOOGLE_ID: 'g-id', GOOGLE_SECRET: 'g-geheim', GOOGLE_AN: basis + '/google', GOOGLE_TAUSCH: basis + '/google/tausch', STRAVA: basis, STRAVA_ID: '1', STRAVA_SECRET: 's-geheim', SCHLUESSEL: 'test' },

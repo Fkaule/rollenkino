@@ -6,11 +6,13 @@ const sek = m => Math.round(m * 60);
 const i = (m, pct) => ({ d: sek(m), a: pct, b: pct, art: 'i' });
 const p = (m, pct = 50) => ({ d: sek(m), a: pct, b: pct, art: 'p' });
 export const MESS = 80;                      // % der FTP im Messabschnitt: so hoch, wie es zum Einfahren passt, denn weiter oben schwankt der Puls weniger von Tag zu Tag
-// Einfahren: die ersten 7 min sind in jedem Training gleich, 2 min ansteigend und 5 min gleichmäßig, und folgen nicht der Intensität (fest).
+// Einfahren: die ersten 7 min sind in jedem Training außer den Tests gleich, 2 min ansteigend und 5 min gleichmäßig, und folgen nicht der Intensität (fest).
 // So lässt sich der Puls am Ende (mess) von Fahrt zu Fahrt vergleichen, siehe js/form.js. Wer länger einfährt, rollt danach locker weiter.
 const ein = (m = 7) => [{ d: 120, a: 45, b: MESS, art: 'w', fest: true }, { d: 300, a: MESS, b: MESS, art: 'w', fest: true, mess: 'puls' }, { d: sek(m - 7), a: 65, b: 65, art: 'w' }];
 // Einfahren vor sehr harten Intervallen, 11 min: danach zwei kurze Belastungen bis zur Schwelle, damit der erste harte Abschnitt nicht kalt trifft
-const einhart = [ein(), { d: 30, a: 95, b: 95, art: 'w' }, { d: 60, a: 55, b: 55, art: 'w' }, { d: 30, a: 100, b: 100, art: 'w' }, { d: 120, a: 55, b: 55, art: 'w' }];
+const antippen = [{ d: 30, a: 95, b: 95, art: 'w' }, { d: 60, a: 55, b: 55, art: 'w' }, { d: 30, a: 100, b: 100, art: 'w' }, { d: 120, a: 55, b: 55, art: 'w' }], einhart = [ein(), ...antippen];
+// Tests fahren sich nur ansteigend ein, ohne Pulsmessung: was davor kommt, kann das Ergebnis verschieben, und eine Messung alle 6 bis 8 Wochen fehlt der Analyse nicht
+const eintest = m => ({ d: sek(m), a: 45, b: 75, art: 'w' });
 const aus = m => ({ d: sek(m), a: 60, b: 40, art: 'c' });
 const voll = (m, pct, mess) => ({ d: sek(m), a: pct, b: pct, art: 'i', frei: true, mess });
 // n-mal Arbeit, dazwischen Pause (nach dem letzten Mal keine)
@@ -184,13 +186,13 @@ const LISTE = [
 
   // Test: am Ende steht die neue FTP, ein Klick übernimmt sie
   { id: 'rampe', kat: 'Test', name: 'Rampentest', stufe: 5, text: 'jede Minute 6 % mehr, bis es nicht mehr geht. FTP = 75 % der besten Minute',
-    seg: [ein(), { d: 120, a: 50, b: 50, art: 'w' }, { d: sek(20), a: 50, b: 170, art: 'i', mess: 'rampe' }, aus(8)] },
+    seg: [eintest(5), { d: 120, a: 50, b: 50, art: 'w' }, { d: sek(20), a: 50, b: 170, art: 'i', mess: 'rampe' }, aus(8)] },
   { id: 'test8', kat: 'Test', name: 'Test 2 mal 8 Minuten', stufe: 5, text: '2 mal 8 min mit voller Kraft. FTP = 90 % des Mittels',
-    seg: [...einhart, p(3, 55), voll(8, 105, '8a'), p(10, 50), voll(8, 105, '8b'), aus(8)] },
+    seg: [eintest(6), ...antippen, p(3, 55), voll(8, 105, '8a'), p(10, 50), voll(8, 105, '8b'), aus(8)] },
   { id: 'test20', kat: 'Test', name: '20-Minuten-Test', stufe: 5, text: '20 min mit voller Kraft. FTP = 95 % davon',
-    seg: [...einhart, p(5, 55), voll(20, 100, '20'), aus(10)] },
+    seg: [eintest(6), ...antippen, p(5, 55), voll(20, 100, '20'), aus(10)] },
   { id: 'vierwerte', kat: 'Test', name: 'Vier-Werte-Test', stufe: 5, text: 'Sprint, 5 min, 20 min und 1 min mit voller Kraft, ergibt vier Werte samt FTP', nach: 'wahoo',
-    seg: [...einhart, voll(5 / 60, 180, 'sprint'), p(3, 50), voll(5 / 60, 180, 'sprint'), p(5, 55), voll(5, 118, '5'), p(8, 50), voll(20, 100, '20'), p(8, 50), voll(1, 140, '1'), aus(6)] },
+    seg: [eintest(6), ...antippen, voll(5 / 60, 180, 'sprint'), p(3, 50), voll(5 / 60, 180, 'sprint'), p(5, 55), voll(5, 118, '5'), p(8, 50), voll(20, 100, '20'), p(8, 50), voll(1, 140, '1'), aus(6)] },
 ];
 
 // Rechnet Startzeiten, Intervallnummern und die Läufe aus (ein Lauf = aufeinanderfolgende Intervall-Abschnitte).
@@ -220,7 +222,10 @@ export function segBei(w, t) {
   return { k, seg: s, rest: s.t0 + s.d - t, pct: s.a + (s.b - s.a) * x };
 }
 
-export const farbe = pct => pct < 60 ? '#33425f' : pct < 76 ? '#5f7bb0' : pct < 88 ? '#f2b596' : pct < 106 ? '#ff8547' : '#ff4747';   // von ruhig (Blau) bis hart (Korallrot), wie im Logo
+// Bereiche: bis unter % der FTP, Farbe von ruhig (Blau) bis hart (Korallrot) wie im Logo, Name
+export const BEREICHE = [[60, '#33425f', 'locker'], [76, '#5f7bb0', 'Grundlage'], [88, '#f2b596', 'Tempo'], [106, '#ff8547', 'Schwelle'], [Infinity, '#ff4747', 'über der Schwelle']];
+export const bereich = pct => BEREICHE.findIndex(b => pct < b[0]);
+export const farbe = pct => BEREICHE[bereich(pct)][1];
 
 export const segFarbe = s => farbe(s.fest ? 70 : (s.a + s.b) / 2);   // das gleiche Einfahren bleibt blau, es ist kein Intervall
 

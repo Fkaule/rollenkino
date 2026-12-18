@@ -176,10 +176,10 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #e-testwerte div { display: flex; flex-direction: column; }
 #e-testwerte b { font-size: 26px; font-weight: 600; }
 #e-testwerte span { color: var(--leise); font-size: 13px; }
-#e-zahlen { display: flex; flex-wrap: wrap; gap: 20px 40px; margin-bottom: 26px; }
-#e-zahlen div { display: flex; flex-direction: column; }
-#e-zahlen b { font-size: 30px; font-weight: 600; }
-#e-zahlen span { color: var(--leise); font-size: 13px; }
+.kennzahlen { display: flex; flex-wrap: wrap; gap: 20px 40px; margin-bottom: 26px; }
+.kennzahlen div { display: flex; flex-direction: column; }
+.kennzahlen b { font-size: 30px; font-weight: 600; }
+.kennzahlen span { color: var(--leise); font-size: 13px; }
 #e-datei { margin-bottom: 16px; word-break: break-all; }
 #e-datei:empty { display: none; }
 #e-bewertung, #e-film { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; color: var(--leise); }
@@ -203,15 +203,15 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 .kasten svg line { stroke: var(--linie); }
 #an-urteil { display: flex; align-items: center; gap: 22px; }
 #an-urteil h2 { font-size: 34px; font-weight: 800; letter-spacing: -.025em; }
-#an-zeichen svg { width: 64px; height: 64px; fill: none; stroke: var(--leise); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-#an-zeichen path { stroke-width: 6; }
-#an-zeichen .offen circle { stroke-dasharray: 9 7; }
-#an-zeichen .gut { stroke: #4cc38a; }
-#an-zeichen .ab { stroke: var(--warn); }
-#an-zeichen .voll circle { fill: currentcolor; stroke: none; }
-#an-zeichen .voll path { stroke: var(--grund); }
-#an-zeichen .gut.voll { color: #4cc38a; }
-#an-zeichen .ab.voll { color: var(--warn); }
+.zeichen svg { width: 64px; height: 64px; fill: none; stroke: var(--leise); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.zeichen path { stroke-width: 6; }
+.zeichen .offen circle { stroke-dasharray: 9 7; }
+.zeichen .gut { stroke: #4cc38a; }
+.zeichen .ab { stroke: var(--warn); }
+.zeichen .voll circle { fill: currentcolor; stroke: none; }
+.zeichen .voll path { stroke: var(--grund); }
+.zeichen .gut.voll { color: #4cc38a; }
+.zeichen .ab.voll { color: var(--warn); }
 #an-bild { margin: 14px 0 0; touch-action: pan-y; }
 #an-bild polygon { fill: var(--akzent); opacity: .18; }
 #an-bild polyline { fill: none; stroke: var(--akzent); stroke-width: 2.5; stroke-linecap: round; }
@@ -381,6 +381,44 @@ details.kasten li b { color: var(--text); font-weight: 600; }
 .gefahren .note { color: #ff9a66; }
 .gefahren .zu, .gefahren .zu:hover { position: absolute; right: 6px; top: 56px; width: 32px; height: 32px; padding: 0; background: none; color: var(--leise); font-size: 20px; line-height: 1; }
 .gefahren .zu:hover { color: var(--text); }
+
+/* Blatt zu einer Fahrt */
+#blatt { width: min(760px, calc((100vw - 32px) / var(--skala, 1))); scrollbar-width: thin; scrollbar-color: var(--linie) transparent; }
+#blatt > * + * { margin-top: 18px; }
+#bl-wer, #bl-art { margin: 0; }
+#bl-wer { color: #ff9a66; }
+#blatt #bl-name, #blatt #bl-art { margin-top: 2px; }
+#bl-art { font-size: 15px; }
+#bl-art .note { color: #ff9a66; }
+#bl-zahlen { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 14px 24px; margin-bottom: 0; }
+#bl-zahlen b { font-size: 25px; }
+#bl-bild { touch-action: pan-y; }
+#bl-bild.laedt { min-height: 292px; }
+#bl-bild svg { display: block; width: 100%; overflow: visible; }
+#bl-bild.plan svg { height: 90px; }
+#bl-bild text { fill: var(--leise); font-size: 14px; }
+#bl-bild line { stroke: var(--linie); }
+#bl-bild .puls { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+#bl-bild .zeiger { stroke: var(--text); stroke-width: 1.5; opacity: .7; }
+#blatt #bl-punkt { margin-top: 8px; font-size: 15px; }
+#bl-bereiche:empty, #bl-fitness:empty { display: none; }
+#bl-bereiche > div { display: flex; gap: 2px; }
+#bl-bereiche > div i { height: 12px; min-width: 3px; }
+#bl-bereiche > div i:first-child { border-radius: 6px 0 0 6px; }
+#bl-bereiche > div i:last-child { border-radius: 0 6px 6px 0; }
+#bl-bereiche ul { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 10px 0 0; padding: 0; color: var(--leise); font-size: 15px; }
+#bl-bereiche li i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 7px; }
+#bl-bereiche b { color: var(--text); font-weight: 600; }
+#bl-fitness { display: flex; align-items: center; gap: 18px; background: var(--grund); border-radius: 16px; padding: 16px 20px; }
+#bl-fitness .zeichen { flex: none; }
+#bl-fitness svg { display: block; width: 46px; height: 46px; }
+#bl-fitness h3 { margin: 0; }
+#bl-fitness p { margin: 3px 0 0; color: var(--leise); font-size: 15px; }
+@media (max-width: 600px) {
+  #bl-zahlen { grid-template-columns: repeat(2, auto); }
+  #bl-punkt { min-height: 2.8em; }   /* sonst springt beim Antippen alles darunter */
+  .w-zahl small { display: block; }
+}
 #weiter .klein { margin-right: 14px; text-align: left; color: var(--leise); }
 #weiter .klein:hover { color: var(--text); }
 #e-strava { margin: 0 0 18px; }
@@ -441,7 +479,7 @@ details.kasten li b { color: var(--text); font-weight: 600; }
   #an-neben { grid-template-columns: 1fr; gap: 0; }
   #an-urteil { gap: 16px; }
   #an-urteil h2 { font-size: 27px; }
-  #an-zeichen svg { width: 48px; height: 48px; }
+  .zeichen svg { width: 48px; height: 48px; }
   #start h1 { font-size: 28px; gap: 12px; }
   #start h1 img { height: 42px; }
   #geraete { gap: 10px; }
@@ -469,7 +507,7 @@ details.kasten li b { color: var(--text); font-weight: 600; }
   #a-fuss { margin: 18px -18px 0; padding: 12px 18px; gap: 12px; }
   #ende { padding: 24px 16px; }
   #ende h1 { font-size: 32px; }
-  #e-zahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .kennzahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   #e-bewertung, #e-film { flex-direction: column; align-items: flex-start; gap: 6px; }
   #e-sterne button, #e-sterne button:hover, #e-filmsterne button, #e-filmsterne button:hover { font-size: 42px; }   /* mit :hover, sonst gewinnt oben die kleinere Größe */
   #ende .reihe { flex-direction: column; }

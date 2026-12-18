@@ -1,6 +1,7 @@
 // Prüft Konto, Abgleich, Freunde und Strava gegen ein nachgestelltes Google und Strava
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { starten, strava } from './nachgestellt.mjs';
 import { zusammen, saeubern } from '../js/abgleich.js';
 
@@ -91,7 +92,8 @@ try {
   assert.equal((await form(felix, { am: 30, an: true, fahrten: [M(5)] })).fahrten.length, 1);
 
   // Fahrten und Freunde
-  const zeit = Math.round(Date.now() / 1000) - 3600, fahrt = { zeit, trainings: ['sweetspot37'], dauer: 2700, intensitaet: 100, watt: 180, np: 190, hf: 140, hfmax: 165 };
+  const kurve = { s: 7, w: [100, 180, 0], h: [98, 0, 140], z: '024', b: [900, 0, 600, 1200, 0] }, fitness = { urteil: 'besser', n: 12, wochen: 8, d: -4, lage: 'tief', heute: -5 };
+  const zeit = Math.round(Date.now() / 1000) - 3600, fahrt = { zeit, trainings: ['sweetspot37'], dauer: 2700, intensitaet: 100, belastung: 51, watt: 180, np: 190, hf: 140, hfmax: 165, kurve, fitness };
   assert.equal((await felix.ruf('fahrt', fahrt)).code, 200);
   assert.equal((await klaus.ruf('fahrt', { ...fahrt, zeit: zeit + 60 })).code, 200);
   assert.equal((await felix.ruf('fahrt', { ...fahrt, trainings: ['gibtsnicht'] })).code, 400);
@@ -113,7 +115,23 @@ try {
   assert.deepEqual((await klaus.konto()).ich.filmtipps, [{ id: V, wer: 'Felix', sterne: 5, am: 1, titel: 'Ein Film', von: 'Jemand', sek: 1500 }], 'Filmtipps: nur gültige Radfilme, keine Playlist');
   assert.equal((await dritter.konto()).ich.filmtipps.length, 0, 'Filmtipps nur unter Freunden');
   assert.ok(!/"(ftp|gewicht|grenze|form)"/.test(JSON.stringify(await klaus.konto())), 'FTP, Gewicht, Pulsgrenze und die Analyse sehen Freunde nie');
-  const wk = (await klaus.konto()).ich.woche; assert.ok(wk.length >= 2 && wk.every(x => Object.keys(x).join() === 'nutzer,zeit,dauer'), 'Wochenvergleich: nur Zeit und Dauer');
+  const wk = (await klaus.konto()).ich.woche; assert.ok(wk.length >= 2 && wk.every(x => Object.keys(x).join() === 'nutzer,zeit,dauer,belastung'), 'Wochenvergleich: nur Zeit, Dauer und Belastung');
+
+  // Belastung: gemessen, sonst aus dem Plan (Browser mit alter Fassung)
+  const punkte = async (z, mehr) => { await klaus.ruf('fahrt', { ...fahrt, zeit: z, belastung: undefined, ...mehr }); return (await klaus.konto()).ich.fahrten.find(x => x.zeit === z).belastung; };
+  assert.equal(f.belastung, 51); const ganz = await punkte(zeit - 60), halb = await punkte(zeit - 120, { dauer: 1200 }), mehr = await punkte(zeit - 180, { intensitaet: 110 });
+  assert.ok(ganz > 35 && ganz < 50 && halb < ganz * 0.6 && mehr > ganz * 1.1 && mehr < ganz * 1.25, `aus dem Plan: ${ganz}, ${halb}, ${mehr}`);
+  assert.equal(await punkte(zeit - 240, { belastung: 9999 }), ganz, 'Unsinn zählt nicht'); for (const n of [60, 120, 180, 240]) await klaus.ruf('fahrt/weg', { zeit: zeit - n });
+
+  // Verlauf und Fitness: die alte Erlaubnis (werte: true) umfasst sie nicht, die neue (2) gilt ab der nächsten Fahrt. Nur Freunde sehen sie.
+  const felixId = f.nutzer, blatt = async (b, z) => { const a = await b.ruf('fahrt/zeigen', { nutzer: felixId, zeit: z }); return a.code === 200 ? a.kurve : a.code; }, von = async (b, z) => (await b.konto()).ich.fahrten.find(x => x.zeit === z);
+  assert.deepEqual([f.verlauf, f.fitness, await blatt(klaus, zeit)], [0, null, null], 'die alte Erlaubnis gilt nur für Mittelwerte');
+  await felix.ruf('ich', { werte: 2 }); await felix.ruf('ich', { werte: true }); assert.equal((await felix.konto()).ich.werte, 2, 'eine alte Fassung in einem anderen Tab nimmt nichts zurück');
+  await felix.ruf('fahrt', { ...fahrt, zeit: zeit + 5 });
+  assert.deepEqual([(await von(klaus, zeit + 5)).verlauf, (await von(klaus, zeit + 5)).fitness, await blatt(klaus, zeit + 5), await blatt(felix, zeit + 5)], [1, fitness, kurve, kurve]);
+  assert.deepEqual([await blatt(dritter, zeit + 5), await blatt(klaus, 5)], [404, 404], 'Fremde sehen den Verlauf nicht');
+  const falsch = [{ w: ['<b>', 1, 1] }, { h: [1] }, { z: '029' }, { z: ['0', '2', '4'] }, { s: 0 }, { b: [1, 2] }, { b: [1, 2, 3, 4, '5'] }, { w: Array(401).fill(1), h: Array(401).fill(1), z: '0'.repeat(401) }, { w: [], h: [], z: '' }].map(x => ({ ...kurve, ...x })).concat('x', null);
+  for (const [i, k] of falsch.entries()) { await felix.ruf('fahrt', { ...fahrt, zeit: zeit + 10 + i, kurve: k, fitness: { ...fitness, urteil: '<b>' } }); const x = await von(klaus, zeit + 10 + i); assert.deepEqual([x.verlauf, x.fitness], [0, null], `Unsinn ${i}`); await felix.ruf('fahrt/weg', { zeit: zeit + 10 + i }); }
 
   // Anfeuern: nur Freunde, nur während der Fahrt, jeder Zuruf kommt einmal an
   const klausId = (await klaus.konto()).ich.id, wer = async b => (await b.ruf('live/freunde')).faehrt;
@@ -126,7 +144,8 @@ try {
   await klaus.ruf('live'); assert.deepEqual([await wer(felix), (await felix.ruf('live/jubel', { id: klausId, was: 1 })).code], [[], 404], 'nach der Fahrt ist niemand mehr da');
 
   await felix.ruf('ich', { werte: false });
-  assert.deepEqual((await klaus.konto()).ich.fahrten.filter(x => x.name === 'Felix').map(x => [x.watt, x.hf]), [[null, null]], 'Freigabe zurückgenommen: Werte gelöscht');
+  assert.deepEqual((await klaus.konto()).ich.fahrten.filter(x => x.name === 'Felix').map(x => [x.watt, x.hf, x.verlauf, x.fitness, x.belastung]), [[null, null, 0, null, 51], [null, null, 0, null, 51]], 'Freigabe zurückgenommen: Werte gelöscht');
+  assert.equal(await blatt(klaus, zeit + 5), null); await felix.ruf('fahrt/weg', { zeit: zeit + 5 });
   await dritter.ruf('freund/weg', { id: ersteId }); await dritter.ruf('fahrt/weg', { zeit });
   assert.equal((await klaus.konto()).ich.fahrten.length, 2, 'ein Dritter kann nichts davon entfernen');
 
@@ -158,7 +177,22 @@ try {
   await klaus.ruf('freund/weg', { id: ersteId }); assert.equal((await felix.konto()).ich.freunde.length, 0, 'gilt für beide');
   await handy.ruf('abmelden'); assert.equal((await handy.konto()).ich, null); assert.ok((await felix.konto()).ich);
   assert.equal((await felix.ruf('konto/loeschen')).code, 200); assert.equal(strava.getrennt, 1); assert.equal((await felix.konto()).ich, null);
-  const { DatabaseSync } = await import('node:sqlite'); const db = new DatabaseSync(datei, { readOnly: true });
+  const db = new DatabaseSync(datei, { readOnly: true });
   for (const [t, sp] of [['nutzer', 'id'], ['fahrt', 'nutzer'], ['sitzung', 'nutzer'], ['freund', 'a']]) assert.equal(db.prepare(`SELECT count(*) AS n FROM ${t} WHERE ${sp} = ?`).get(ersteId).n, 0, t + ' ist leer');
-  console.log('Konto, Abgleich, Freunde und Strava: alles in Ordnung');
 } finally { ende(); }
+
+// ---------- Datenbank von vor der Belastung: die Spalten kommen dazu, alte Fahrten bekommen den Wert aus dem Plan ----------
+const alt = await starten(8944, datei => {
+  const d = new DatabaseSync(datei);
+  d.exec(`CREATE TABLE nutzer (id TEXT PRIMARY KEY, google TEXT UNIQUE NOT NULL, name TEXT NOT NULL DEFAULT '', werte INTEGER NOT NULL DEFAULT 0, stand TEXT NOT NULL DEFAULT '{}', strava TEXT, hochladen INTEGER NOT NULL DEFAULT 1, einladung TEXT UNIQUE, einladung_bis INTEGER, seit INTEGER NOT NULL);
+    CREATE TABLE fahrt (nutzer TEXT NOT NULL REFERENCES nutzer ON DELETE CASCADE, zeit INTEGER NOT NULL, trainings TEXT NOT NULL, dauer INTEGER NOT NULL, intensitaet INTEGER NOT NULL, sterne INTEGER, watt INTEGER, np INTEGER, hf INTEGER, hfmax INTEGER, strava TEXT, PRIMARY KEY (nutzer, zeit));
+    INSERT INTO nutzer (id, google, name, werte, seit) VALUES ('a', 'x', 'Felix', 1, 0);
+    INSERT INTO fahrt VALUES ('a', 1797000000, 'sweetspot37', 2400, 100, 4, 170, 180, 140, 165, '77'), ('a', 1797100000, 'gibtsnichtmehr', 2400, 100, NULL, NULL, NULL, NULL, NULL, NULL);`);
+  d.close();
+});
+try {
+  const [a, b] = new DatabaseSync(alt.datei, { readOnly: true }).prepare('SELECT * FROM fahrt ORDER BY zeit').all();
+  assert.ok(a.belastung > 35 && a.belastung < 50 && b.belastung === 0, `nachgerechnet: ${a.belastung}, ${b.belastung}`);
+  assert.deepEqual([a.sterne, a.watt, a.hfmax, a.strava, a.kurve, a.fitness], [4, 170, 165, '77', null, null], 'alles Übrige bleibt');
+} finally { alt.ende(); }
+console.log('Konto, Abgleich, Freunde und Strava: alles in Ordnung');

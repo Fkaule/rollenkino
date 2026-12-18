@@ -35,6 +35,7 @@ export function kennzahlen(punkte, ftp) {
     hf: mittel(hf), hfMax: max(hf), kad: mittel(kad), kadMax: max(kad),
     v: strecke / punkte.length, vMax: max(punkte.map(p => p.v)),
     anteil: ftp ? np / ftp : null,        // Intensitätsfaktor
+    belastung: ftp ? w.length / 36 * (np / ftp) ** 2 : null,   // Training Stress Score: 1 h an der FTP = 100
   };
 }
 
@@ -77,7 +78,7 @@ export function fitDatei(punkte, grenzen, ftp) {
     [11, 'u16', alles.kj], [14, 'u16', alles.v * 1000], [15, 'u16', alles.vMax * 1000],
     [16, 'u8', alles.hf], [17, 'u8', alles.hfMax], [18, 'u8', alles.kad], [19, 'u8', alles.kadMax],
     [20, 'u16', alles.watt], [21, 'u16', alles.wattMax], [34, 'u16', alles.np], [48, 'u32', alles.kj * 1000],
-    [35, 'u16', ftp ? alles.sekunden / 36 * alles.anteil ** 2 * 10 : null], [36, 'u16', ftp ? alles.anteil * 1000 : null], [45, 'u16', ftp],
+    [35, 'u16', ftp ? alles.belastung * 10 : null], [36, 'u16', ftp ? alles.anteil * 1000 : null], [45, 'u16', ftp],
     [25, 'u16', 0], [26, 'u16', starts.length]]);
   msg(34, [[253, 'u32', zeit(alles.ende)], [0, 'u32', alles.sekunden * 1000], [1, 'u16', 1], [2, 'enum', 0], [3, 'enum', 26], [4, 'enum', 1]]);
 

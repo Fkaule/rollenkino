@@ -6,8 +6,9 @@ import { fitDatei, kennzahlen } from './fit.js';
 import { fahrtBild } from './bild.js';
 import { auswerten } from './test.js';
 import { modell, zustand, schritt, messen, ueber, lernen } from './puls.js';
-import { formStand, formSetzen, fahrtMerken, jeWatt, messWatt, messung, auswertung } from './form.js';
+import { formStand, formSetzen, fahrtMerken, fitness, jeWatt, messWatt, messung, auswertung } from './form.js';
 import { analyseEinrichten, analyseZeigen, heuteZeigen } from './formansicht.js';
+import { kurve as gefahreneKurve } from './fahrtblatt.js';
 import { meldenEinrichten, fehlerMerken } from './melden.js';
 import { auswahlEinrichten } from './auswahl.js';
 import { filmeEinrichten, filmRest } from './filme.js';
@@ -285,7 +286,7 @@ function trainingSetzen() {
   S.W = TRAININGS.find(w => w.id === E.training);
   S.t = 0; S.sek = -1; S.s = S.phase = S.puls = null; S.pulsSek = -1;
   S.plan = Array.from({ length: S.W.D }, (_, t) => segBei(S.W, t));   // je Sekunde, für das Pulsmodell
-  if (S.punkte.length < 80) S.messZ = messWatt(E.ftp);   // bleibt, auch wenn unterwegs die FTP geändert wird
+  if (S.punkte.length < 80) S.messZ = S.W.seg[0].fest ? messWatt(E.ftp) : 0;   // bleibt, auch wenn unterwegs die FTP geändert wird; 0 bei den FTP-Tests
   S.mess = werte.gurt && S.punkte.length < 80 ? S.messZ : 0;   // Pulsmessung im Einfahren, nur zu Beginn der Fahrt (js/form.js)
   S.hoehe = Math.max(...S.W.seg.map(s => Math.max(s.a, s.b))) + 8;   // die Kurve nutzt ihre ganze Höhe bis zur stärksten Vorgabe
   S.von = S.vonZiel = 0; S.bis = S.bisZiel = S.W.D;
@@ -750,8 +751,8 @@ async function beenden() {
   $('e-bildvideo').onchange = () => { einstellen({ bildVideo: $('e-bildvideo').checked }); bildMachen(); };   // die Wahl bleibt für die nächste Fahrt
   bildMachen();
   const rund = x => x ? Math.round(x) : null;
-  fahrtFertig({ zeit: S.punkte[0].t, trainings: S.namen.map(n => TRAININGS.find(w => w.name === n).id), dauer: rund(k.sekunden), intensitaet: Math.round(S.bias * 100) },
-    { watt: rund(k.watt), np: rund(k.np), hf: rund(k.hf), hfmax: rund(k.hfMax) }, !S.simuliert && S.punkte.length >= 300, dateiname(), fit);
+  fahrtFertig({ zeit: S.punkte[0].t, trainings: S.namen.map(n => TRAININGS.find(w => w.name === n).id), dauer: rund(k.sekunden), intensitaet: Math.round(S.bias * 100), belastung: Math.round(k.belastung) },
+    { watt: rund(k.watt), np: rund(k.np), hf: rund(k.hf), hfmax: rund(k.hfMax), kurve: gefahreneKurve(S.punkte, E.ftp), fitness: fitness(E.ftp, S.punkte[0].t) }, !S.simuliert && S.punkte.length >= 300, dateiname(), fit);
 }
 
 // FTP-Test: Werte in Watt und Watt je kg, die FTP übernimmt erst ein Klick
