@@ -10,7 +10,7 @@ import { meldenEinrichten, fehlerMerken } from './melden.js';
 import { auswahlEinrichten } from './auswahl.js';
 import { filmeEinrichten, filmRest } from './filme.js';
 import { zusammen } from './abgleich.js';
-import { kontoEinrichten, abgleichen, baldAbgleichen, fahrtFertig, bewertet, kontoName } from './konto.js';
+import { kontoEinrichten, abgleichen, baldAbgleichen, fahrtFertig, bewertet, kontoName, liveMelden, RUFE, sicher } from './konto.js';
 
 const $ = id => document.getElementById(id);
 const uhr = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -88,6 +88,7 @@ const note = id => { const b = bewertungen[id] || []; return b.length ? b.reduce
 
 // ---------- Stand der Fahrt ----------
 const S = {
+  jubel: [], jubelBis: 0, rufer: new Set(),   // Zurufe von Freunden
   W: null, t: 0, zeit: 0, zuletzt: 0, uhr: 0, sek: -1, segK: 0, s: null,
   bias: 1, ziel: 0, v: 0, dist: 0, punkte: [], grenzen: [],
   still: 0, pauseHand: false, pause: false, phasen: [], phase: null,
@@ -323,6 +324,7 @@ function takt() {
   S.pause = S.pauseHand || S.still > 4;
   if (!S.pause) fahren(dt);
   if (!S.W) return;                          // die Fahrt ist gerade zu Ende gegangen
+  anfeuern(jetzt);
 
   // Video aus bei Pause, in den Phasen rund um die Intervalle und solange der Puls länger über der Grenze bleibt; Musik läuft bei den letzten beiden
   const laut = !S.pause && !!S.phase, halt = S.pause || laut;
@@ -333,6 +335,33 @@ function takt() {
     zahlenWege(); anstossen();
   } else if (halt && S.p === 1) video.halt();   // ein Video, das erst jetzt fertig geladen hat, bleibt auch stehen
   if (!$('fahrt').hidden) zeichnen();
+}
+
+// Freunden zeigen, dass gerade jemand fährt, und ihre Zurufe nacheinander einblenden. Nach 10 min Pause gilt die Fahrt als verlassen.
+function anfeuern(jetzt) {
+  if (!S.pause) S.getreten = jetzt;
+  if (!werte.sim && S.getreten && jetzt - S.getreten < 6e5 && !(jetzt - S.live < 15000)) {
+    S.live = jetzt; const fahrt = S.W;
+    liveMelden(S.W.id, Math.round(S.W.D - S.t)).then(l => { if (S.W === fahrt) S.jubel.push(...l); });
+  }
+  if (!S.jubel.length || jetzt < S.jubelBis) return;
+  const { von, was } = S.jubel.shift(); S.jubelBis = jetzt + 1200; S.rufer.add(von);
+  steigen(was, von, 0);
+  for (let i = 1; i <= 5; i++) steigen(was, '', i * 160 + Math.random() * 120);
+}
+// Ein Symbol steigt am rechten Rand auf und verblasst, das große mit dem Namen, die kleinen daneben. Ohne Ton, der Film läuft weiter.
+function steigen(was, name, warten) {
+  const f = document.createElement('div'), h = $('rufe').clientHeight, quer = (name ? 10 : 40) * (Math.random() - 0.5);
+  f.className = name ? 'ruf' : 'ruf klein'; f.innerHTML = RUFE[was][1] + (name && `<b>${sicher(name)}</b>`);
+  if (!name) f.style.setProperty('--x', (5 * Math.random() - 2).toFixed(1));
+  $('rufe').append(f);
+  const weg = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : h * (name ? 0.6 : 0.45 + 0.3 * Math.random()), x = p => `${(quer * p).toFixed(1)}px`;
+  f.animate([
+    { transform: `translate(0, 0) scale(.5)`, opacity: 0 },
+    { transform: `translate(${x(1)}, ${-0.14 * weg}px) scale(1)`, opacity: name ? 1 : 0.8, offset: 0.12 },
+    { transform: `translate(${x(-1.500)}, ${-0.6 * weg}px) scale(1)`, opacity: name ? 1 : 0.6, offset: 0.6 },
+    { transform: `translate(${x(1)}, ${-weg}px) scale(.9)`, opacity: 0 },
+  ], { duration: name ? 4200 : 3200, delay: warten, easing: 'linear', fill: 'both' }).onfinish = () => f.remove();
 }
 
 // Steigung zum Gang. Sie hängt von der Trittfrequenz ab, kleine Änderungen lohnen keinen neuen Befehl
@@ -623,6 +652,7 @@ $('b-speichern').addEventListener('click', () => { S.schluss = true; $('schluss'
 $('b-verwerfen').addEventListener('click', async () => {
   S.schluss = true; $('schluss').close(); clearInterval(S.uhr); S.W = null;
   if (E.erg) zielSetzen(null);
+  if (S.live) liveMelden();
   musik.aus(); video.merken(); video.halt();
   if (document.fullscreenElement) document.exitFullscreen();
   if (LOKAL) { await S.sichert; await fetch('/api/verwerfen?name=' + encodeURIComponent(S.name), { method: 'POST' }).catch(() => {}); }   // die zwischengespeicherte Datei
@@ -645,6 +675,8 @@ async function beenden() {
   musik.aus(); video.merken(); video.halt();
   if (document.fullscreenElement) document.exitFullscreen();
   $('fahrt').hidden = true; $('ende').hidden = false;
+  if (S.live) liveMelden();
+  $('e-jubel').textContent = S.rufer.size ? `Angefeuert von ${new Intl.ListFormat('de').format(S.rufer)}` : '';
   $('e-titel').textContent = `${S.namen.join(' + ')} · ${Math.round(S.bias * 100)} %`;
   if (S.punkte.length < 30) { $('e-zahlen').textContent = 'Zu kurz zum Speichern (unter 30 Sekunden).'; $('e-sichern').hidden = true; return; }
   const k = kennzahlen(S.punkte, E.ftp), zahl = (wert, name) => `<div><b>${wert}</b><span>${name}</span></div>`;

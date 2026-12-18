@@ -7,7 +7,7 @@ import { TRAININGS, profil } from './trainings.js';
 const FLY = 'https://rollenkino.fly.dev', ANDERE = ['https://fkaule.github.io', 'http://localhost:8925', 'http://127.0.0.1:8925'];
 const OFFEN = true;                          // zeigt auf Pages und lokal den Weg zur Fassung mit Konto
 const $ = id => document.getElementById(id);
-const sicher = t => String(t).replace(/[&<>"']/g, z => `&#${z.charCodeAt(0)};`);   // Namen stammen von anderen Nutzern
+export const sicher = t => String(t).replace(/[&<>"']/g, z => `&#${z.charCodeAt(0)};`);   // Namen stammen von anderen Nutzern
 let ich = null, app = null;                  // app: { stand(), setzen(stand), leeren(), waehlen(training) }
 
 async function ruf(weg, daten = {}, mehr = {}) {
@@ -67,6 +67,42 @@ export async function fahrtFertig(f, werte, echt, name, datei) {
   knopf.textContent = 'Zu Strava hochladen'; knopf.hidden = false;   // ob die Fahrt zu Strava geht, entscheidet man am Ende selbst
 }
 
+// ---------- Anfeuern: Freunde sehen, wer gerade fährt, und rufen ihm etwas zu ----------
+// Nur feste Zurufe, der Server kennt ihre Nummern. Wer fährt, sieht das Symbol mit dem Namen aufsteigen.
+const symbol = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+export const RUFE = [
+  ['Los geht’s', symbol('M14 1.500 4 13.500h6.500L9 22.500l11-13h-7z')],
+  ['Stark', symbol('M2 10.500h4V21H2zM8 10.500 12.300 2c1.900 0 3.200 1.400 2.800 3.300L14.300 9H20a2 2 0 0 1 2 2.400l-1.500 8a2 2 0 0 1-2 1.600H8z')],
+  ['Durchhalten', symbol('M12 21C5 16 2.500 12 2.500 8.300A4.800 4.800 0 0 1 12 6.500a4.800 4.800 0 0 1 9.500 1.800C21.500 12 19 16 12 21Z')],
+  ['Gleich geschafft', symbol('M3 2h2v20H3zM6 3h4v3.500H6zM14 3h4v3.500h-4zM10 6.500h4V10h-4zM18 6.500h4V10h-4zM6 10h4v3.500H6zM14 10h4v3.500h-4z')],
+];
+const sichtbar = () => localStorage.getItem('rk-live') !== '0';
+// Während der Fahrt alle 15 s, ohne training ist sie zu Ende. Zurück kommen die Zurufe seit dem letzten Mal: [{ von, was }]
+export async function liveMelden(training, rest) {
+  if (!ich?.name || !ich.freunde.length || !sichtbar()) return [];
+  try { return (await ruf('live', training ? { training, rest } : {}, { keepalive: true })).jubel; } catch { return []; }
+}
+let regung = Date.now();                     // sieht längere Zeit niemand hin, fragt die Seite nicht weiter, dann darf der Server schlafen
+for (const art of ['pointerdown', 'pointermove', 'keydown', 'scroll']) addEventListener(art, () => { const lange = Date.now() - regung > 6e5; regung = Date.now(); if (lange) nachsehen(); }, { passive: true });
+async function nachsehen() {
+  if (!ich?.name || !ich.freunde.length || document.hidden || $('start').hidden) return;
+  let liste = [];
+  if (Date.now() - regung < 6e5) try { liste = (await ruf('live/freunde')).faehrt; } catch {}
+  $('f-live').hidden = !liste.length;
+  $('f-live').innerHTML = liste.map(f => `<div data-id="${sicher(f.id)}"><p><b>${sicher(f.name)} fährt gerade</b><span>${sicher(TRAININGS.find(t => t.id === f.training)?.name || '')}, noch ${Math.ceil(f.rest / 60)} min</span></p>
+    <p class="rufe">${RUFE.map(([name, bild], i) => `<button type="button" data-was="${i}">${bild}<i>${name}</i></button>`).join('')}</p></div>`).join('');
+}
+function anfeuernEinrichten() {
+  $('f-live').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const text = b.querySelector('i'); b.disabled = true;
+    try { await ruf('live/jubel', { id: b.closest('[data-id]').dataset.id, was: +b.dataset.was }); text.textContent = 'Zugerufen'; } catch (e) { text.textContent = e.message; }
+    setTimeout(() => { text.textContent = RUFE[b.dataset.was][0]; b.disabled = false; }, 3000);
+  });
+  document.addEventListener('visibilitychange', nachsehen);
+  setInterval(nachsehen, 30000); nachsehen();
+}
+
 // ---------- Anzeige ----------
 const minuten = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h`; };
 function wann(zeit) {
@@ -83,6 +119,7 @@ function zeigen() {
   $('k-titel').textContent = ich.name ? 'Dein Konto' : 'Willkommen';
   if (document.activeElement !== $('k-form').wer) $('k-form').wer.value = ich.name || $('k-form').wer.value;
   if (ich.name) $('k-form').werte.checked = ich.werte;
+  $('k-form').live.checked = sichtbar();
   const s = ich.strava;
   $('k-strava').hidden = !s.da; $('k-strava-an').hidden = s.verbunden; $('k-strava-aus').hidden = !s.verbunden;
   $('k-freunde').innerHTML = ich.freunde.map(f => `<li><b>${sicher(f.name)}</b><button type="button" class="klein" data-weg="${sicher(f.id)}" data-name="${sicher(f.name)}">Entfernen</button></li>`).join('') || '<li class="hinweis">Noch niemand. Schick den Link zum Beispiel per Nachricht.</li>';
@@ -165,6 +202,7 @@ export async function kontoEinrichten(schnitt) {
   $('b-konto').addEventListener('click', () => { sagen(''); oeffnen(); });
   form.addEventListener('submit', e => { e.preventDefault(); tun(async () => { await ruf('ich', { name: form.wer.value, werte: form.werte.checked }); await laden(); await abgleichen(); einladung(); if (!sessionStorage.getItem('rk-freund')) fenster.close(); })(); });
   form.addEventListener('change', e => {
+    if (e.target === form.live) { localStorage.setItem('rk-live', form.live.checked ? '1' : '0'); return; }
     if (!ich?.name) return;                  // beim ersten Mal erst mit dem Knopf
     if (e.target === form.werte && !form.werte.checked && !confirm('Deine Watt- und Pulswerte aller Fahrten werden vom Server gelöscht. Freunde sehen sie dann nicht mehr.')) { form.werte.checked = true; return; }
     tun(() => ruf('ich', { name: form.wer.value, werte: form.werte.checked }), e.target.type === 'text' ? 'Name gespeichert.' : '')();
@@ -202,5 +240,6 @@ export async function kontoEinrichten(schnitt) {
   if (MELDUNG[marke]) { sagen(MELDUNG[marke]); oeffnen(); }
   else if (ich && !ich.name) oeffnen();
   await abgleichen(); await senden(); await einladung();
+  anfeuernEinrichten();
   if (warteliste().length === 0 && ich) laden();
 }

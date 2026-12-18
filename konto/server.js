@@ -55,7 +55,7 @@ for (const pfad of ['index.html', 'konto/tor.html', 'konto/tor.js', 'datenschutz
 }
 const KOPF = {                               // Skripte nur von hier, YouTube und Spotify, nichts Eingeschleustes; Spotifys Player braucht eval
   'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-eval' https://www.youtube.com https://s.ytimg.com https://open.spotify.com https://embed-cdn.spotifycdn.com; "
-    + "style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; font-src 'self'; manifest-src 'self'; connect-src 'self' https://rollenkino-meldungen.fly.dev https://www.youtube.com; "
+    + "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com; font-src 'self'; manifest-src 'self'; connect-src 'self' https://rollenkino-meldungen.fly.dev https://www.youtube.com; "
     + "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',      // YouTube verlangt die Herkunft, sonst startet kein Video
@@ -187,7 +187,15 @@ const uebersicht = ich => ({
   },
 });
 
-let aktiv = Date.now();                      // letzter Abgleich: während einer Fahrt kommt jede Minute einer, siehe deploy.sh
+// Wer gerade fährt und was ihm zugerufen wurde: nur im Speicher, nach 90 s ohne Meldung vergessen
+const live = new Map();                      // Nutzer → { training, rest, am, jubel: [{ von, was }] }
+function faehrt(id) {
+  const l = live.get(id);
+  if (l && Date.now() - l.am > 9e4) { live.delete(id); return null; }
+  return l || null;
+}
+
+let aktiv = Date.now();                      // letzte Meldung eines Nutzers: während einer Fahrt kommt mindestens jede Minute eine, siehe deploy.sh
 
 // alle außer GET /api/konto und /api/ruhe brauchen eine Anmeldung; d: was der Browser schickt
 const API = {
@@ -212,6 +220,20 @@ const API = {
     sql(`INSERT INTO fahrt (nutzer, zeit, trainings, dauer, intensitaet, sterne, watt, np, hf, hfmax) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT DO UPDATE SET sterne = excluded.sterne`, ich.id, zeit, trainings.join(' '), dauer, intensitaet, ganz(d.sterne, 1, 5), ...w);
   },
+  'POST /api/live': (ich, d) => {             // alle 15 s von dem, der fährt; zurück kommt, was Freunde seitdem zugerufen haben
+    aktiv = Date.now();
+    const jubel = faehrt(ich.id)?.jubel || [], rest = ganz(d.rest, 0, 36000);
+    live.delete(ich.id);
+    if (KENNUNGEN.has(d.training) && rest !== null) live.set(ich.id, { training: d.training, rest, am: Date.now(), jubel: [] });
+    return { jubel };
+  },
+  'POST /api/live/freunde': ich => ({ faehrt: freunde(ich.id).flatMap(f => { const l = faehrt(f.id); return l ? [{ ...f, training: l.training, rest: Math.max(0, l.rest - Math.round((Date.now() - l.am) / 1000)) }] : []; }) }),
+  'POST /api/live/jubel': (ich, d) => {
+    const l = freunde(ich.id).some(f => f.id === d.id) && faehrt(d.id), was = ganz(d.was, 0, 3);
+    if (!l) throw new Fehler(404, 'Die Fahrt ist gerade zu Ende gegangen');
+    if (was === null) throw new Fehler(400, 'unbekannt');
+    if (l.jubel.length < 10) l.jubel.push({ von: ich.name, was });
+  },
   'POST /api/fahrt/weg': (ich, d) => { sql('DELETE FROM fahrt WHERE nutzer = ? AND zeit = ?', ich.id, ganz(d.zeit, 1, 1e11) || 0); },
   'POST /api/einladung': ich => {            // ein Link gilt sieben Tage, auch für mehrere Freunde
     let code = ich.einladung;
@@ -225,7 +247,7 @@ const API = {
   },
   'POST /api/freund/weg': (ich, d) => { sql('DELETE FROM freund WHERE (a = ? AND b = ?) OR (b = ? AND a = ?)', ich.id, String(d.id), ich.id, String(d.id)); },
   'POST /api/strava/trennen': async ich => { await stravaTrennen(ich); },
-  'POST /api/konto/loeschen': async ich => { await stravaTrennen(ich); sql('DELETE FROM nutzer WHERE id = ?', ich.id); },
+  'POST /api/konto/loeschen': async ich => { await stravaTrennen(ich); live.delete(ich.id); sql('DELETE FROM nutzer WHERE id = ?', ich.id); },
   'POST /api/abmelden': ich => { sql('DELETE FROM sitzung WHERE hash = ?', ich.hash); },
 };
 function einlader(ich, d) {
@@ -255,6 +277,7 @@ async function schnittstelle(req, url, kopf) {
   }
   const tun = Object.hasOwn(API, weg) && API[weg]; if (!tun) throw new Fehler(404, 'unbekannt');
   if (weg.includes('einladung/') && zuViele(req, 'code', 20)) throw new Fehler(429, 'zu viele Versuche');
+  if (weg.endsWith('/jubel') && zuViele(req, 'jubel', 20)) throw new Fehler(429, 'Langsam, gleich wieder');
   let d; try { d = JSON.parse(await koerper(req, 5e5) || '{}'); } catch (e) { throw e instanceof Fehler ? e : new Fehler(400, 'unlesbar'); }
   const antwort = await tun(ich, d && typeof d === 'object' ? d : {});
   if (weg.endsWith('/abmelden') || weg.endsWith('/loeschen')) kopf['Set-Cookie'] = keks(KEKS, '', 0);

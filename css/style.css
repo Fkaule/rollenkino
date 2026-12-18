@@ -119,6 +119,12 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #regler b.anders { color: #ff8547; }
 #meldung { position: absolute; z-index: 4; left: 50%; bottom: 28px; transform: translate(-50%, 12px); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; white-space: nowrap; padding: 14px 30px; border-radius: 99px; background: rgba(11, 17, 32, .94); font-size: 24px; color: #c3cde0; }
 #meldung.da { opacity: 1; transform: translate(-50%, 0); }
+#rufe { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.ruf { position: absolute; z-index: 1; right: 2.5em; bottom: 1.5em; width: 9em; font-size: calc(16px * var(--leiste, 1)); display: flex; flex-direction: column; align-items: center; gap: .5em; opacity: 0; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .5)); }
+.ruf svg { width: 4em; height: 4em; fill: var(--akzent); }
+.ruf.klein { z-index: 0; margin-right: calc(var(--x, 0) * 1em); }
+.ruf.klein svg { width: 1.700em; height: 1.700em; }
+.ruf b { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .25em .8em; border-radius: 99px; background: rgba(11, 17, 32, .85); font-size: 1.15em; font-weight: 600; }
 #meldung b { font-size: 38px; color: var(--text); margin: 0 14px 0 10px; vertical-align: -3px; }
 #z-gesamt { color: var(--text); font-size: 26px; }
 #zahlen b.warn { color: var(--warn); }
@@ -300,6 +306,18 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 
 /* Zuletzt gefahren, von dir und deinen Freunden */
 #freunde { margin: 0 0 44px; }
+#f-live { display: grid; gap: 12px; margin: 0 0 24px; }
+#f-live[hidden] { display: none; }
+#f-live > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 24px; padding: 18px 22px; border-radius: 20px; background: var(--flaeche); box-shadow: inset 0 0 0 1px var(--akzent); }
+#f-live p { margin: 0; }
+#f-live b { display: block; font-size: 20px; overflow-wrap: anywhere; }
+#f-live span { color: var(--leise); }
+#f-live .rufe { display: flex; flex-wrap: wrap; gap: 10px; }
+#f-live button { background: var(--linie); display: flex; align-items: center; gap: 8px; }
+#f-live button svg { width: 20px; height: 20px; fill: var(--akzent); }
+#f-live button i { font-style: normal; }
+#f-live button:disabled { opacity: 1; color: var(--leise); }
+#e-jubel { color: #ff9a66; font-weight: 600; }
 #start #freunde header { margin: 0 0 4px; }
 #f-woche { margin: 18px 0 8px; display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px 18px; align-items: center; }
 #f-woche h3 { grid-column: 1 / -1; margin: 0; font-size: 15px; font-weight: 600; color: var(--leise); }

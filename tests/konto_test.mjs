@@ -98,6 +98,17 @@ try {
   assert.equal((await dritter.konto()).ich.filmtipps.length, 0, 'Filmtipps nur unter Freunden');
   assert.ok(!/"(ftp|gewicht|grenze)"/.test(JSON.stringify(await klaus.konto())), 'FTP, Gewicht und Pulsgrenze sehen Freunde nie');
   const wk = (await klaus.konto()).ich.woche; assert.ok(wk.length >= 2 && wk.every(x => Object.keys(x).join() === 'nutzer,zeit,dauer'), 'Wochenvergleich: nur Zeit und Dauer');
+
+  // Anfeuern: nur Freunde, nur während der Fahrt, jeder Zuruf kommt einmal an
+  const klausId = (await klaus.konto()).ich.id, wer = async b => (await b.ruf('live/freunde')).faehrt;
+  assert.deepEqual((await klaus.ruf('live', { training: 'sweetspot37', rest: 600 })).jubel, []);
+  assert.deepEqual((await wer(felix)).map(f => [f.id, f.training, f.rest > 595]), [[klausId, 'sweetspot37', true]]);
+  assert.deepEqual([await wer(dritter), (await dritter.ruf('live/jubel', { id: klausId, was: 1 })).code], [[], 404], 'Fremde sehen und rufen nichts');
+  assert.deepEqual([(await felix.ruf('live/jubel', { id: klausId, was: 2 })).code, (await felix.ruf('live/jubel', { id: klausId, was: '<b>' })).code], [200, 400]);
+  assert.deepEqual((await klaus.ruf('live', { training: 'sweetspot37', rest: 580 })).jubel, [{ von: 'Felix', was: 2 }]);
+  assert.deepEqual((await klaus.ruf('live', { training: 'sweetspot37', rest: 560 })).jubel, []);
+  await klaus.ruf('live'); assert.deepEqual([await wer(felix), (await felix.ruf('live/jubel', { id: klausId, was: 1 })).code], [[], 404], 'nach der Fahrt ist niemand mehr da');
+
   await felix.ruf('ich', { werte: false });
   assert.deepEqual((await klaus.konto()).ich.fahrten.filter(x => x.name === 'Felix').map(x => [x.watt, x.hf]), [[null, null]], 'Freigabe zurückgenommen: Werte gelöscht');
   await dritter.ruf('freund/weg', { id: ersteId }); await dritter.ruf('fahrt/weg', { zeit });
