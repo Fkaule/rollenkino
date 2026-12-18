@@ -7,7 +7,7 @@ import { fahrtBild } from './bild.js';
 import { auswerten } from './test.js';
 import { modell, zustand, schritt, messen, ueber, lernen } from './puls.js';
 import { formStand, formSetzen, fahrtMerken, jeWatt, messWatt, messung, auswertung } from './form.js';
-import { analyseEinrichten, analyseZeigen, heuteZeigen } from './analyse.js';
+import { analyseEinrichten, analyseZeigen, heuteZeigen } from './formansicht.js';
 import { meldenEinrichten, fehlerMerken } from './melden.js';
 import { auswahlEinrichten } from './auswahl.js';
 import { filmeEinrichten, filmRest } from './filme.js';

@@ -106,7 +106,7 @@ Bei Antritten von 15 s kommt der ERG-Modus kaum hinterher: dafür selbst kräfti
 - `js/trainings.js`: die Trainings (Abschnitte in Prozent der FTP)
 - `js/test.js`: Auswertung der FTP-Tests
 - `js/puls.js`: Pulsmodell, Vorhersage und Lernen
-- `js/form.js`: Messung im Einfahren, Verlauf und Urteil; `js/analyse.js`: wie das aussieht
+- `js/form.js`: Messung im Einfahren, Verlauf und Urteil; `js/formansicht.js`: wie das aussieht (nicht `analyse.js`, den Namen sperren Werbeblocker)
 - `js/gaenge.js`: virtuelle Gänge und Tasten der Zwift-Controller
 - `js/geraete.js`: Bluetooth und Simulator
 - `js/medien.js`: YouTube, Musik, Signaltöne

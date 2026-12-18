@@ -1,4 +1,5 @@
 // Reiter „Analyse“ und der Kasten „Heute im Vergleich“ am Ende der Fahrt. Gerechnet wird in form.js, hier steht nur, wie es aussieht.
+// Heißt nicht analyse.js: diesen Namen sperrt EasyPrivacy, und fehlt eine Datei, startet die ganze App nicht (tests/namen_test.mjs).
 import { form, formSichern, auswertung, vergleich, messWatt, FTP_FEHLER } from './form.js';
 
 const $ = id => document.getElementById(id), TAG = 86400;
