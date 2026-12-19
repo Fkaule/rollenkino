@@ -5,6 +5,7 @@ import { saeubern, zusammen } from './abgleich.js';
 import { TRAININGS, profil } from './trainings.js';
 import { blattEinrichten, blattZeigen, minuten } from './fahrtblatt.js';
 import { fitnessHtml } from './formansicht.js';
+import { dateiAblegen, dateiHolen, dateienLoeschen } from './ablage.js';
 
 const FLY = 'https://rollenkino.fly.dev', ANDERE = ['https://fkaule.github.io', 'http://localhost:8925', 'http://127.0.0.1:8925'];
 const OFFEN = true;                          // zeigt auf Pages und lokal den Weg zur Fassung mit Konto
@@ -52,11 +53,13 @@ function ablegen() { wartelisteSetzen([...warteliste().filter(f => f.zeit !== le
 export const kontoName = () => ich?.name || '';
 export function bewertet(sterne) { if (letzte) { letzte.sterne = sterne; ablegen(); } }
 
-// Nach der Fahrt. echt: kein Simulator und mindestens fünf Minuten, sonst erscheint sie nicht bei Freunden und geht nicht von selbst zu Strava.
-export async function fahrtFertig(f, werte, echt, name, datei) {
+const hochladen = async (zeit, datei) => (await ruf(`strava/hochladen?zeit=${zeit}&name=${encodeURIComponent(datei.name.replace(/\.fit$/, ''))}`, datei)).id;   // null: angenommen, aber noch in Arbeit
+// Nach der Fahrt. echt: kein Simulator und mindestens fünf Minuten, sonst erscheint sie nicht in der Liste
+export async function fahrtFertig(f, werte, echt, datei) {
   if (!ich?.name) return;
   abgleichen();
   if (echt) {
+    dateiAblegen(ich.id, f.zeit, datei).catch(() => {});   // zum späteren Hochladen, siehe wegeZeigen
     const { kurve, fitness, ...zahlen } = werte;
     eigeneWerteSetzen({ ...eigeneWerte(), [f.zeit]: werte });
     letzte = { ...f, ...(ich.werte && zahlen), ...(ich.werte > 1 && { kurve, fitness }), nutzer: ich.id }; await ablegen();
@@ -67,7 +70,7 @@ export async function fahrtFertig(f, werte, echt, name, datei) {
   const hoch = async () => {
     knopf.hidden = true; feld.hidden = false; feld.textContent = 'Wird zu Strava hochgeladen …';
     try {
-      const { id } = await ruf(`strava/hochladen?zeit=${f.zeit}&name=${encodeURIComponent(name)}`, datei);
+      const id = await hochladen(f.zeit, datei);
       $('e-datei').hidden = true;
       if (id) feld.innerHTML = `In Strava gespeichert. <a href="https://www.strava.com/activities/${sicher(id)}" target="_blank" rel="noopener">In Strava ansehen</a>`;
       else feld.textContent = 'Strava hat die Datei und verarbeitet sie noch.';
@@ -149,7 +152,7 @@ function zeigen() {
     if (!w) return '';
     return `<div class="gefahren"><button type="button" data-blatt="${f.zeit}" data-nutzer="${sicher(f.nutzer)}" title="Fahrt ansehen">
       <svg viewBox="0 -15 ${w.D} 175" preserveAspectRatio="none">${profil(w)}</svg>
-      <small>${eigen ? 'Du' : sicher(f.name)}, ${wann(f.zeit)}</small><b>${ws.map(x => x.name).join(' + ')}</b>
+      <small>${eigen ? 'Du' : sicher(f.name)}, ${wann(f.zeit)}${f.strava ? '<i>✓ Strava</i>' : ''}</small><b>${ws.map(x => x.name).join(' + ')}</b>
       <span>${minuten(f.dauer)} bei ${f.intensitaet} %${f.sterne ? ` · <span class="note">★ ${f.sterne}</span>` : ''}</span>
       <span>${[`${f.belastung} Punkte`, f.watt !== null && `${f.watt} W`, f.hf !== null && `Puls ${f.hf}`].filter(Boolean).join(' · ')}</span></button>
       ${eigen ? `<button type="button" class="zu" data-fahrt="${f.zeit}" aria-label="Fahrt aus der Liste nehmen" title="Aus der Liste nehmen">×</button>` : ''}</div>`;
@@ -160,9 +163,37 @@ function blatt(nutzer, zeit) {
   const f = ich.fahrten.find(f => f.nutzer === nutzer && f.zeit === zeit), eigen = nutzer === ich.id, d = { ...f, ...(eigen && eigeneWerte()[zeit]) };
   // Darunter bei eigenen Fahrten, was Freunde davon sehen, und der Weg zu mehr
   const zeigt = !eigen || !ich.freunde.length ? '' : f.verlauf ? 'Deine Freunde sehen das auch.' : f.watt !== null ? 'Deine Freunde sehen davon die Mittelwerte, aber weder Verlauf noch Fitness.' : 'Deine Freunde sehen davon Training, Dauer, Intensität, Belastung und Sterne.';
+  wegeZeigen(eigen && f);
   $('bl-sicht').textContent = zeigt; $('bl-fuss').hidden = !zeigt; $('bl-zeigen').hidden = ich.werte > 1;
   $('bl-zeigen').textContent = ich.werte ? 'Ab der nächsten Fahrt auch Verlauf und Fitness zeigen' : 'Ab der nächsten Fahrt auch Watt, Puls, Verlauf und Fitness zeigen';
   blattZeigen(d, { kopf: `${eigen ? 'Du' : f.name}, ${wann(zeit)} um ${new Date(zeit * 1000).toLocaleTimeString('de', { hour: 'numeric', minute: '2-digit' })}`, fitness: fitnessHtml(d.fitness, eigen), holen: async () => (await ruf('fahrt/zeigen', { nutzer, zeit })).kurve });
+}
+// Steht die eigene Fahrt schon in Strava? Wenn nicht, geht es hier noch, dazu die Datei für Garmin. Sie liegt nur in dem Browser, mit dem gefahren wurde
+let wege = null;                             // die Fahrt, deren Wege gerade gezeigt werden
+async function wegeZeigen(f, text = '') {
+  wege = f;
+  for (const x of ['strava', 'hoch', 'verbinden', 'garmin']) $('bl-' + x).hidden = true;
+  $('bl-stand').textContent = text;
+  if (!f) return;
+  const datei = await dateiHolen(ich.id, f.zeit).catch(() => null);
+  if (wege !== f) return;
+  $('bl-strava').hidden = !f.strava; $('bl-strava').href = `https://www.strava.com/activities/${f.strava}`;
+  $('bl-garmin').hidden = !datei;
+  if (!f.strava && datei && ich.strava.da) $(ich.strava.verbunden ? 'bl-hoch' : 'bl-verbinden').hidden = false;
+  if (!f.strava && !datei) $('bl-stand').textContent = 'Die Datei für Strava und Garmin liegt nur auf dem Gerät, mit dem du gefahren bist (Fahrten ab 19.\u00a0Dezember).';
+  const sagen = html => { if (wege !== f) return; $('bl-stand').innerHTML = html; $('bl-stand').scrollIntoView({ block: 'nearest' }); };
+  $('bl-hoch').onclick = async () => {
+    $('bl-hoch').hidden = true; sagen('Wird zu Strava hochgeladen …');
+    try {
+      if (!await hochladen(f.zeit, datei)) return sagen('Strava hat die Datei und verarbeitet sie noch.');
+      await laden(); if (wege === f) wegeZeigen(ich.fahrten.find(x => x.nutzer === f.nutzer && x.zeit === f.zeit), 'In Strava gespeichert.');
+    } catch (e) { sagen(sicher(e.message) + '.'); if (wege === f) $('bl-hoch').hidden = false; }
+  };
+  $('bl-garmin').onclick = () => {
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [datei] })) navigator.share({ files: [datei] }).catch(() => {});
+    else Object.assign(document.createElement('a'), { href: URL.createObjectURL(datei), download: datei.name }).click();
+    sagen('In Garmin Connect über <a href="https://connect.garmin.com/modern/import-data" target="_blank" rel="noopener">Daten importieren</a> hochladen.');
+  };
 }
 async function laden() {
   try { const r = await (await fetch('/api/konto')).json(); ich = r.ich; zeigen.google = r.google; app?.tipps?.(ich?.filmtipps || []); } catch {}
@@ -184,7 +215,7 @@ function tauschen(alt, neu) {
 // ---------- Einrichten ----------
 const MELDUNG = {
   'anmeldung-abgebrochen': 'Die Anmeldung wurde abgebrochen.', 'anmeldung-fehler': 'Das hat nicht geklappt, versuch es gleich noch einmal.', 'strava-abgebrochen': 'Strava wurde nicht verbunden.',
-  'strava-ohne-recht': 'Ohne das Recht zum Hochladen geht es nicht. Lass den Haken bei Strava bitte gesetzt.', 'strava-verbunden': 'Strava ist verbunden. Deine nächste Fahrt landet von selbst dort.',
+  'strava-ohne-recht': 'Ohne das Recht zum Hochladen geht es nicht. Lass den Haken bei Strava bitte gesetzt.', 'strava-verbunden': 'Strava ist verbunden. Hochladen kannst du am Ende einer Fahrt oder später unter „Freunde“ auf ihrer Karte.',
 };
 const sagen = text => { $('k-stand').textContent = text; };
 const tun = (fkt, danach) => async (...a) => { sagen(''); try { await fkt(...a); await laden(); if (danach) sagen(danach); } catch (e) { sagen(e.message + '.'); } };
@@ -243,7 +274,7 @@ export async function kontoEinrichten(schnitt) {
   $('k-raus').addEventListener('click', tun(async () => { await abgleichen(); await ruf('abmelden'); location.reload(); }));
   $('k-loeschen').addEventListener('click', tun(async () => {
     if (!confirm('Konto löschen? Gespeicherte Stellen, Fahrten und Freunde verschwinden vom Server, die Messungen der Analyse auch aus diesem Browser. Das lässt sich nicht rückgängig machen. Was in Strava liegt, bleibt dort.')) return;
-    await ruf('konto/loeschen'); for (const k of ['rk-fahrten', ...PERSOENLICH]) localStorage.removeItem(k); location.reload();   // rk-nutzer bleibt: so fängt das nächste Konto hier leer an
+    await ruf('konto/loeschen'); await dateienLoeschen(ich.id).catch(() => {}); for (const k of ['rk-fahrten', ...PERSOENLICH]) localStorage.removeItem(k); location.reload();   // rk-nutzer bleibt: so fängt das nächste Konto hier leer an
   }));
   $('k-freunde').addEventListener('click', e => { const b = e.target.closest('[data-weg]'); if (b && confirm(`${b.dataset.name} entfernen? Ihr seht dann gegenseitig keine Fahrten mehr.`)) tun(() => ruf('freund/weg', { id: b.dataset.weg }))(); });
   for (const b of document.querySelectorAll('.b-einladen')) b.addEventListener('click', tun(async () => {
@@ -256,7 +287,7 @@ export async function kontoEinrichten(schnitt) {
   $('f-liste').addEventListener('click', e => {
     const b = e.target.closest('[data-blatt]'), w = e.target.closest('[data-fahrt]');
     if (b) blatt(b.dataset.nutzer, +b.dataset.blatt);
-    if (w && confirm('Diese Fahrt aus der Liste nehmen? In Strava bleibt sie.')) tun(async () => { await ruf('fahrt/weg', { zeit: +w.dataset.fahrt }); const { [w.dataset.fahrt]: _, ...rest } = eigeneWerte(); eigeneWerteSetzen(rest); })();
+    if (w && confirm('Diese Fahrt aus der Liste nehmen? In Strava bleibt sie.')) tun(async () => { await ruf('fahrt/weg', { zeit: +w.dataset.fahrt }); const { [w.dataset.fahrt]: _, ...rest } = eigeneWerte(); eigeneWerteSetzen(rest); await dateienLoeschen(ich.id, +w.dataset.fahrt).catch(() => {}); })();
   });
   blattEinrichten(app.waehlen);
   $('bl-zeigen').addEventListener('click', async () => {

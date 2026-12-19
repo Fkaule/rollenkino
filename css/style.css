@@ -130,6 +130,10 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 .ruf.klein { z-index: 0; margin-right: calc(var(--x, 0) * 1em); }
 .ruf.klein svg { width: 1.700em; height: 1.700em; }
 .ruf b { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .25em .8em; border-radius: 99px; background: rgba(11, 17, 32, .85); font-size: 1.15em; font-weight: 600; }
+/* 10 s lang nach dem Überspringen, der Strich läuft ab */
+#zurueck { position: absolute; z-index: 5; right: 20px; bottom: 20px; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 14px 24px 14px 18px; background: var(--linie); font-size: 18px; box-shadow: 0 4px 20px rgba(0, 0, 0, .5); }
+#zurueck svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#zurueck i { position: absolute; inset: auto 0 0; height: 4px; background: var(--akzent); transform-origin: 0 0; }
 #meldung b { font-size: 38px; color: var(--text); margin: 0 14px 0 10px; vertical-align: -3px; }
 #z-gesamt { color: var(--text); font-size: 26px; }
 #zahlen b.warn { color: var(--warn); }
@@ -376,6 +380,7 @@ details.kasten li b { color: var(--text); font-weight: 600; }
 .gefahren > button:first-child { flex: 1; min-width: 0; text-align: left; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 2px; }
 .gefahren svg { width: 100%; height: 40px; margin-bottom: 8px; }
 .gefahren small { color: #ff9a66; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 20px; }
+.gefahren small i { font-style: normal; color: var(--leise); margin-left: 10px; }
 .gefahren b { font-weight: 600; }
 .gefahren span { color: var(--leise); font-size: 14px; }
 .gefahren .note { color: #ff9a66; }
@@ -401,7 +406,7 @@ details.kasten li b { color: var(--text); font-weight: 600; }
 #bl-bild .puls { fill: none; stroke: var(--text); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 #bl-bild .zeiger { stroke: var(--text); stroke-width: 1.5; opacity: .7; }
 #blatt #bl-punkt { margin-top: 8px; font-size: 15px; }
-#bl-bereiche:empty, #bl-fitness:empty { display: none; }
+#bl-bereiche:empty, #bl-fitness:empty, #bl-stand:empty { display: none; }
 #bl-bereiche > div { display: flex; gap: 2px; }
 #bl-bereiche > div i { height: 12px; min-width: 3px; }
 #bl-bereiche > div i:first-child { border-radius: 6px 0 0 6px; }
@@ -551,17 +556,17 @@ button { touch-action: manipulation; }
   #regler > span { flex-direction: row; align-items: baseline; gap: 10px; }
   #regler small { font-size: 16px; }
   #regler b { font-size: 24px; }
-  #kurve { height: 24vh; }
-  #schau { inset: 0 0 calc(24vh - var(--profil)); gap: 2vh; }
+  #kurve { height: 20vh; }
+  #schau { inset: 0 0 calc(20vh - var(--profil)); gap: 2vh; }
   #schau:has(iframe) { padding-top: 98px; }
-  #schau:has(iframe) #s-ring { width: 15.5vh; }
+  #schau:has(iframe) #s-ring { width: 14vh; }
   #schau:has(iframe) #s-gross { font-size: 4.8vh; }
   #schau:has(iframe) #s-unten { font-size: 12px; }
   #schau iframe { width: calc(100vw - 24px); }
   #spotify { top: 12px; right: 12px; }
   #s-kopf { font-size: 22px; }
   #s-mitte { display: grid; grid-template-columns: 1fr 1fr; gap: 2vh 0; }
-  #s-ring { order: -1; grid-column: 1 / -1; justify-self: center; width: min(26vh, 60vw); }
+  #s-ring { order: -1; grid-column: 1 / -1; justify-self: center; width: min(24vh, 60vw); }
   .wert { width: 44vw; }
   .wert b { font-size: min(7vh, 15vw); }
   .wert span, .wert small { font-size: 16px; }
@@ -572,7 +577,7 @@ button { touch-action: manipulation; }
 }
 
 /* niedrig und hochkant, zum Beispiel iPhone mit Adresszeile */
-@media (max-height: 740px) and (max-width: 900px) and (orientation: portrait) {
+@media (max-height: 830px) and (max-width: 900px) and (orientation: portrait) {
   #fahrt { --profil: 56px; }
   #zahlen { gap: 8px; padding-top: 6px; }
   #regler button { height: 42px; }
@@ -581,7 +586,7 @@ button { touch-action: manipulation; }
   #s-kopf { font-size: 18px; }
   #s-mitte { gap: 1vh 0; }
   #s-ring { width: 24vh; }
-  #schau:has(iframe) #s-ring { width: 17vh; }
+  #schau:has(iframe) #s-ring { width: 15vh; }
   .wert span, .wert small { font-size: 14px; margin-top: 0; }
   #s-gross { font-size: 6.4vh; }
   #s-unten { font-size: 12.5px; }
@@ -589,11 +594,13 @@ button { touch-action: manipulation; }
 
 /* Handy quer: alles in einer flachen Zeile, das Video bekommt die Höhe. Die Zeile lässt sich ganz ausblenden, dann füllt das Video den Schirm. */
 @media (max-height: 500px) and (orientation: landscape) {
+  :root { --links: env(safe-area-inset-left); --rechts: env(safe-area-inset-right); --unten: env(safe-area-inset-bottom); }
+  .eingerueckt { --links: 0px; --rechts: 0px; --unten: 0px; }   /* Bluefy legt die Seite selbst zwischen die Ränder, meldet sie aber trotzdem (app.js skalieren) */
   #fahrt { --profil: 16px; }
   #zahlen #knoepfe { grid-template-columns: repeat(6, auto); }
   #zahlen #knoepfe [data-t=h] { display: block; }
   #zahlen .links { margin-left: 0; }
-  #zahlen { container: zahlen / inline-size; display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px max(12px, env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom) / 2) max(12px, env(safe-area-inset-left)); }
+  #zahlen { container: zahlen / inline-size; display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px max(12px, var(--rechts)) calc(3px + var(--unten) / 2) max(12px, var(--links)); }
   #zahlen .links { flex-direction: column; gap: 0; line-height: 1.15; }
   #zahlen .links b { font-size: 22px; }
   #z-status:empty, #zahlen .rechts #z-gesamt { display: none; }
@@ -617,11 +624,12 @@ button { touch-action: manipulation; }
   .wert span, .wert small { font-size: 13px; }
   #s-gross { font-size: 11.5vh; }
   #s-unten { font-size: 11.5px; }
-  #spotify { top: 8px; right: max(8px, env(safe-area-inset-right)); transform: scale(.6); transform-origin: top right; }
+  #spotify { top: 8px; right: max(8px, var(--rechts)); transform: scale(.6); transform-origin: top right; }
   #meldung { font-size: 16px; padding: 8px 20px; bottom: 12px; }
+  #zurueck { right: max(12px, var(--rechts)); bottom: 12px; font-size: 16px; padding: 11px 18px 11px 14px; }
   #meldung b { font-size: 22px; }
-  #start { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); padding-top: 20px; }
-  #wahl > div { padding: 8px max(20px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+  #start { padding-left: max(20px, var(--links)); padding-right: max(20px, var(--rechts)); padding-top: 20px; }
+  #wahl > div { padding: 8px max(20px, var(--rechts)) calc(8px + var(--unten)) max(20px, var(--links)); }
   /* zu schmal für die ganze Zeile, gemessen ohne den Rand für die Kamera: erst kleiner, dann ohne Trittfrequenz */
   @container zahlen (max-width: 870px) {
     #zahlen .mitte { gap: 9px; }
@@ -633,6 +641,8 @@ button { touch-action: manipulation; }
     #zahlen #knoepfe button { width: 35px; padding: 9px 6px; }
   }
   @container zahlen (max-width: 730px) { #zahlen .mitte > :last-child { display: none; } }
+  /* dafür ist dann Platz für breitere Knöpfe (iPhone in Bluefy) */
+  @container zahlen (min-width: 710px) and (max-width: 730px) { #zahlen #knoepfe { gap: 4px; } #zahlen #knoepfe button { width: 42px; padding: 9px; } }
 }
 
 /* Textseite */
@@ -652,7 +662,7 @@ button { touch-action: manipulation; }
 /* Größe der Anzeige am Rechner (Einstellung, je Gerät): alles in px, daher CSS-zoom; am Handy übernimmt der Viewport (app.js skalieren) */
 #start, #ende, .fenster, #melden, #auswahl { zoom: var(--skala, 1); }
 /* in der Fahrt die Zahlen, Knöpfe und Beschriftungen; Ring und große Zahlen richten sich schon nach dem Fenster */
-#zahlen, #meldung, #s-kopf, .wert span, .wert small { zoom: var(--leiste, 1); }
+#zahlen, #meldung, #zurueck, #s-kopf, .wert span, .wert small { zoom: var(--leiste, 1); }
 .zwei #zahlen { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
 .zwei #zahlen .links { margin-left: 0; overflow: hidden; }
 .zwei #zahlen .mitte { grid-area: 1 / 2; }

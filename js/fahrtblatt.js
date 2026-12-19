@@ -47,7 +47,6 @@ export async function blattZeigen(f, { kopf, fitness, holen }) {
   $('bl-wer').textContent = kopf; $('bl-name').textContent = ws.map(w => w.name).join(' + ');
   $('bl-art').innerHTML = `${ws[0].kat}, Intensität ${f.intensitaet} %${f.sterne ? ` · <span class="note">★ ${f.sterne}</span>` : ''}`;
   $('bl-fitness').innerHTML = fitness; $('bl-waehlen').value = ws[0].id;
-  $('bl-strava').hidden = !f.strava; if (f.strava) $('bl-strava').href = `https://www.strava.com/activities/${f.strava}`;
   const zeichnen = (k, laedt, fehler) => {
     const fuenf = 300 / (k?.s || 1), lang = k && k.w.length >= fuenf, beste = lang && Math.max(...k.w.slice(0, k.w.length - Math.round(fuenf) + 1).map((_, i) => mittel(k.w.slice(i, i + Math.round(fuenf)))));
     $('bl-zahlen').innerHTML = zahl(`${f.belastung} Punkte`, 'Belastung') + zahl(minuten(f.dauer), 'Fahrzeit')

@@ -170,17 +170,17 @@ async function stravaHoch(ich, name, zeit, datei) {
   const kopf = { Authorization: 'Bearer ' + await stravaZugang(ich) }, f = new FormData();
   f.set('file', new Blob([datei]), 'fahrt.fit'); f.set('data_type', 'fit'); f.set('name', name); f.set('trainer', '1'); f.set('external_id', `rollenkino-${ich.id}-${zeit}`);
   let r = await fetch(STRAVA + '/api/v3/uploads', { method: 'POST', headers: kopf, body: f, signal: AbortSignal.timeout(30000) });
-  for (let k = 0; k < 15; k++) {
+  for (let k = 0; k < 30; k++) {              // meist sind es wenige Sekunden, höchstens wird drei Minuten lang gefragt
     if (r.status === 401 || r.status === 403) throw new Fehler(409, 'Strava hat den Upload abgelehnt, bitte neu verbinden');
     if (r.status === 429) throw new Fehler(502, 'Strava nimmt gerade nichts mehr an, bitte später');
     const u = await r.json().catch(() => ({}));
     const doppelt = /duplicate of.*?(\d{6,})/i.exec(u.error || '')?.[1], id = u.activity_id ? String(u.activity_id) : doppelt;
     if (id) { sql('UPDATE fahrt SET strava = ? WHERE nutzer = ? AND zeit = ?', id, ich.id, zeit); return id; }
     if (u.error || !r.ok || !u.id) { console.error('Strava-Upload', r.status, u.error || ''); throw new Fehler(502, 'Strava hat die Datei nicht angenommen'); }
-    await new Promise(w => setTimeout(w, 1500));
+    await new Promise(w => setTimeout(w, k < 15 ? 1500 : 10000));
     r = await fetch(`${STRAVA}/api/v3/uploads/${u.id_str || u.id}`, { headers: kopf, signal: AbortSignal.timeout(15000) });
   }
-  return null;                               // angenommen, aber noch in Arbeit
+  return null;
 }
 
 // ---------- Schnittstelle der Seite ----------
@@ -301,7 +301,7 @@ async function schnittstelle(req, url, kopf) {
     if (zuViele(req, 'strava', 6)) throw new Fehler(429, 'zu viele Uploads kurz hintereinander');
     const zeit = ganz(+url.searchParams.get('zeit'), 1.6e9, 1e11), name = (url.searchParams.get('name') || 'Rollenkino').slice(0, 200), datei = await koerper(req, 3e6);
     if (!zeit || datei.subarray(8, 12).toString('latin1') !== '.FIT') throw new Fehler(400, 'keine FIT-Datei');
-    return { id: await stravaHoch(ich, name, zeit, datei) };
+    return { id: await Promise.race([stravaHoch(ich, name, zeit, datei), new Promise(w => setTimeout(w, 25000, null))]) };   // null: angenommen, aber noch in Arbeit, die Nummer kommt nach
   }
   const tun = Object.hasOwn(API, weg) && API[weg]; if (!tun) throw new Fehler(404, 'unbekannt');
   if (weg.includes('einladung/') && zuViele(req, 'code', 20)) throw new Fehler(429, 'zu viele Versuche');

@@ -46,8 +46,10 @@ function skalieren() {
   $('leiste').classList.toggle('zwei', !TOUCH && w / S.leiste < (w > 1410 ? 1700 : 1320));
   $('g-wert').textContent = $('z-skala').textContent = `${Math.round(z * 100)} %`;
   if (TOUCH) {                               // Layout-Breite selbst setzen: mit device-width bliebe sie gleich und man müsste seitlich wischen
-    const quer = matchMedia('(orientation: landscape)').matches, breite = quer ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    const zz = Math.min(z, Math.max(1, breite / 360));   // die Fahrt-Leiste braucht etwa 345 px Breite: am Handy hochkant bleibt daher wenig Spielraum
+    const quer = matchMedia('(orientation: landscape)').matches, lang = Math.max(screen.width, screen.height), kurz = Math.min(screen.width, screen.height);
+    const breite = Math.min(quer ? lang : kurz, Math.round(visualViewport.width * visualViewport.scale));   // Bluefy und geteilte Bildschirme lassen der Seite weniger
+    document.documentElement.classList.toggle('eingerueckt', quer && breite < lang - 40);
+    const zz = Math.min(z, Math.max(1, breite / (!quer ? 360 : kurz < 500 ? 760 : 880)));   // so breit muss die Fahrt-Leiste mindestens bleiben: am Handy ist daher wenig Spielraum
     document.querySelector('meta[name=viewport]').content = zz === 1 ? VIEWPORT : `width=${Math.round(breite / zz)}, initial-scale=${zz}, minimum-scale=${zz}, maximum-scale=${zz}, viewport-fit=cover`;
   }
   if (S.W) { groessen(); zahlenWege(); }
@@ -318,7 +320,7 @@ $('los').addEventListener('click', () => {
 
 // Unterwegs zurück zur Startseite: die Fahrt hält an, Trainer, Pulsgurt und Aufzeichnung bleiben
 function einstellungen() {
-  S.pauseHand = true; takt();
+  S.pauseHand = true; takt(); zurueck.length = 0; zurueckZeigen();
   $('fahrt').hidden = true; $('start').hidden = false;
   document.querySelector('[data-e=intensitaet]').value = Math.round(S.bias * 100);   // so wie gerade gefahren
   document.body.classList.add('angehalten'); startZeigen(); reiter('training', false);
@@ -425,7 +427,7 @@ function fahren(dt) {
     const vor = S.punkte[S.punkte.length - 1];
     schritt(S.M, S.z, watt); messen(S.M, S.z, werte.hf);
     S.punkte.push({ t: Math.max(vor ? vor.t + 1 : 0, Math.round(Date.now() / 1000)), w: watt, hf: werte.hf, kad: werte.kad, v: S.v, dist: S.dist, soll: S.ziel, ...(s.seg.mess && { m: s.seg.mess, mk: s.k }) });
-    if (S.punkte.length % 60 === 0) { S.sichert = speichern(); video.merken(); abgleichen(); }
+    if (S.punkte.length % 60 === 0) { S.sichert = speichern(); video.merken(); if (!zurueck.length) abgleichen(); }   // auf dem Server bliebe ein Video gesehen, auch wenn man es gleich zurücknimmt
   }
 
   // Signaltöne: 3, 2, 1 vor jedem Intervall, ein langer Ton zum Start, ein tiefer zum Ende
@@ -514,9 +516,8 @@ function zeichnen() {
 
 // Mittlere Leistung im laufenden Abschnitt mit voller Kraft
 function schnitt(k) {
-  let n = 0, summe = 0;
-  for (let j = S.punkte.length - 1; j >= 0 && S.punkte[j].mk === k; j--) { n++; summe += S.punkte[j].w || 0; }
-  return n ? Math.round(summe / n) : werte.watt ?? 0;
+  const l = S.punkte.filter(p => p.mk === k);
+  return l.length ? Math.round(l.reduce((s, p) => s + (p.w || 0), 0) / l.length) : werte.watt ?? 0;
 }
 
 // ---------- Übergang zwischen Video und Intervall-Ansicht ----------
@@ -534,7 +535,7 @@ function groessen() {                        // Zeichenflächen vorab anlegen, s
   w.width = w.height = Math.round(w.clientWidth * Math.min(1.5, d));
   S.schrift = getComputedStyle(k).fontFamily;
 }
-addEventListener('resize', () => { if (!TOUCH) skalieren(); else if (S.W) { groessen(); zahlenWege(); } });
+addEventListener('resize', skalieren);
 
 // Watt und Puls: Weg von der Stelle in der Leiste zur großen Zahl
 function zahlenWege() {
@@ -688,7 +689,29 @@ function melden(html, ms) {
   $('meldung').innerHTML = html; $('meldung').classList.add('da');
   clearTimeout(S.meldung); S.meldung = setTimeout(() => $('meldung').classList.remove('da'), ms);
 }
-for (const id of ['regler', 'z-groesse', 'knoepfe']) $(id).addEventListener('mousedown', e => e.preventDefault());   // kein Fokus, sonst löst die Leertaste den Knopf aus
+// Verklickt? Überspringen lässt sich 10 s lang zurücknehmen, auch mehrere Schritte nacheinander
+const zurueck = []; let frist = null;        // je Schritt [was, Weg zurück]
+function zurueckZeigen() {
+  frist?.cancel(); $('zurueck').hidden = !zurueck.length;
+  if (!zurueck.length) return;
+  $('zurueck').querySelector('b').textContent = zurueck.at(-1)[0];
+  frist = $('zurueck').querySelector('i').animate([{}, { transform: 'scaleX(0)' }], 10000);
+  frist.onfinish = () => { zurueck.length = 0; zurueckZeigen(); };
+}
+function abschnittWeiter() {
+  const { t, s, ziel, puls, segK, gang, gangK } = S, [punkte, grenzen, war] = [S.punkte, S.grenzen, S.war].map(l => l.length);
+  if (!s) return;
+  if (s.k === S.W.seg.length - 1) return schlussFragen();   // der letzte: danach wäre die Fahrt zu Ende
+  S.t = s.seg.t0 + s.seg.d;
+  zurueck.push(['Abschnitt', () => {
+    Object.assign(S, { t, s, ziel, puls, segK, gang, gangK, steigung: null });
+    S.grenzen.length = grenzen; S.war.length = war; S.hf.length = Math.floor(t) + 1;
+    for (const p of S.punkte.slice(punkte)) { delete p.m; delete p.mk; }   // zählen weder zur Pulsmessung noch zum FTP-Test
+    vorausschau();
+  }]);
+  zurueckZeigen();
+}
+for (const id of ['regler', 'z-groesse', 'knoepfe', 'zurueck']) $(id).addEventListener('mousedown', e => e.preventDefault());   // kein Fokus, sonst löst die Leertaste den Knopf aus
 $('regler').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) regeln(Math.sign(b.dataset.s)); });
 $('z-groesse').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) groesser(+b.dataset.g); });
 
@@ -700,8 +723,9 @@ const TUN = {
   ArrowDown: () => regeln(-1),
   '+': () => groesseMelden(10),
   '-': () => groesseMelden(-10),
-  ArrowRight: () => { if (S.s) S.t = S.s.seg.t0 + S.s.seg.d; },
-  n: () => video.naechstes(),
+  ArrowRight: abschnittWeiter,
+  n: () => { const weg = video.naechstes(); if (weg) { zurueck.push(['Video', weg]); zurueckZeigen(); } },
+  z: () => { zurueck.pop()?.[1](); zurueckZeigen(); },
   p: () => { if (werte.sim) werte.hf = E.grenze + 25; },   // nur im Simulator: Puls über die Grenze, zum Ausprobieren des Pulsmodells
   e: einstellungen,
   h: () => { $('leiste').classList.toggle('aus'); zahlenWege(); },
@@ -714,6 +738,7 @@ addEventListener('keydown', e => {
   if (tun) { e.preventDefault(); tun(); }
 });
 $('b-leiste').addEventListener('click', () => TUN.h());
+$('zurueck').addEventListener('click', () => TUN.z());
 $('knoepfe').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) TUN[b.dataset.t](); });
 // Nach einem Klick ins Video landen die Tasten bei YouTube: den Fokus zurückholen
 addEventListener('blur', () => setTimeout(() => { if (S.W && document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 1500));
@@ -794,7 +819,7 @@ async function beenden() {
   bildMachen();
   const rund = x => x ? Math.round(x) : null;
   fahrtFertig({ zeit: S.punkte[0].t, trainings: S.namen.map(n => TRAININGS.find(w => w.name === n).id), dauer: rund(k.sekunden), intensitaet: Math.round(S.bias * 100), belastung: Math.round(k.belastung) },
-    { watt: rund(k.watt), np: rund(k.np), hf: rund(k.hf), hfmax: rund(k.hfMax), kurve: gefahreneKurve(S.punkte, E.ftp), fitness: fitness(E.ftp, S.punkte[0].t) }, !S.simuliert && S.punkte.length >= 300, dateiname(), fit);
+    { watt: rund(k.watt), np: rund(k.np), hf: rund(k.hf), hfmax: rund(k.hfMax), kurve: gefahreneKurve(S.punkte, E.ftp), fitness: fitness(E.ftp, S.punkte[0].t) }, !S.simuliert && S.punkte.length >= 300, fit);
 }
 
 // FTP-Test: Werte in Watt und Watt je kg, die FTP übernimmt erst ein Klick

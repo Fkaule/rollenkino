@@ -9,12 +9,12 @@ Intervalltraining auf dem Smart-Trainer, bei dem das YouTube-Video die Hauptsach
 Drei Wege, Bluetooth geht jeweils nur in Chrome oder Edge (Rechner oder Android), nicht in Safari, Firefox oder DuckDuckGo (die Startseite sagt es dann):
 
 - **Online:** https://fkaule.github.io/rollenkino/ öffnen. Die Fahrt wird dort nicht von selbst gespeichert, am Ende die FIT-Datei herunterladen. Musik ist der eingebaute Takt.
-- **Mit Konto:** https://rollenkino.fly.dev/ (nur mit Google-Anmeldung und Einladung; alle anderen nutzen die Fassung auf GitHub Pages). Videos und Playlists laufen auf jedem Gerät an der gemerkten Stelle weiter, Fahrten gehen am Ende auf Klick zu Strava, und Freunde vergleichen ihre Woche und sehen sich gegenseitig die Fahrten an.
+- **Mit Konto:** https://rollenkino.fly.dev/ (nur mit Google-Anmeldung und Einladung; alle anderen nutzen die Fassung auf GitHub Pages). Videos und Playlists laufen auf jedem Gerät an der gemerkten Stelle weiter, Fahrten gehen auf Klick zu Strava, am Ende oder später, und Freunde vergleichen ihre Woche und sehen sich gegenseitig die Fahrten an.
 - **Lokal:** Repo laden, Doppelklick auf `start.command` (oder `python3 server.py` und http://localhost:8925/ öffnen). Dann gibt es zusätzlich den Musikordner und das Speichern der Fahrten in `fahrten/`.
 
 Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, getrennt je Adresse.
 
-**Am Handy und Tablet:** quer und hochkant, mit Knöpfen statt Tasten. Am Handy quer blendet der Pfeil nach unten die Leiste aus, dann füllt das Video den Schirm. Auf Android in Chrome mit Trainer und Pulsgurt. Auf iPhone und iPad kann kein üblicher Browser Bluetooth, dort braucht es einen eigenen wie [Bluefy](https://apps.apple.com/de/app/id1492822055), das Trainer und Pulsgurt verbindet. Startet das Video nicht von selbst, einmal darauf tippen. Während der Fahrt in der Seite bleiben: im Hintergrund hält das Handy sie an.
+**Am Handy und Tablet:** quer und hochkant, mit Knöpfen statt Tasten. Am Handy quer blendet der Pfeil nach unten die Leiste aus, dann füllt das Video den Schirm. Auf Android in Chrome mit Trainer und Pulsgurt. Auf iPhone und iPad kann kein üblicher Browser Bluetooth, dort braucht es einen eigenen wie [Bluefy](https://apps.apple.com/de/app/id1492822055), das Trainer und Pulsgurt verbindet. Bluefy legt die Seite am iPhone quer zwischen Kerbe und rundes Eck und färbt den Streifen daneben selbst; die App nutzt dort die ganze Seite, den Streifen erreicht sie nicht. Startet das Video nicht von selbst, einmal darauf tippen. Während der Fahrt in der Seite bleiben: im Hintergrund hält das Handy sie an.
 
 1. Adresse einer YouTube-Playlist einfügen. Sie geht bei dem Video weiter, das zuletzt lief, an der gemerkten Stelle. Gesehene Videos werden übersprungen (gemerkt in Rollenkino, nicht im YouTube-Konto). Über „Videos auswählen“ lassen sich aus den noch offenen Videos welche aussuchen, sie laufen in der Reihenfolge des Antippens, danach geht es mit den übrigen weiter (YouTube nennt höchstens die ersten 200 einer Playlist). Bei jedem Video steht, ob es in die Zeit passt, in der das gewählte Training Video zeigt. Andere angefangene Playlists stehen darunter zum Antippen. Das Häkchen an einem Video heißt: schon gesehen (den Verlauf von YouTube kann keine App lesen).
 - Radfilme: nach „Filme zeigen“ schlägt die Startseite Filme vor, die in die Zeit ohne Intervalle passen: eine feste Auswahl (`js/filme.js`), dazu einmal am Tag das Neueste ab 15 min aus drei Kanälen. Der gewählte Film läuft zuerst, danach die eigene Playlist.
@@ -51,7 +51,9 @@ Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, 
 
 Unten links in der Leiste: **Pause**, **Ändern** und **Beenden**. „Beenden“ geht jederzeit, zum Beispiel mitten im Ausfahren, und speichert alles bis dahin. „Ändern“ (Taste E) hält die Fahrt an und führt zurück zur Startseite. Dort lassen sich Pulsgrenze, FTP, Video, Musik oder das Training ändern, auch Trainer und Pulsgurt neu verbinden. „Weiterfahren“ macht an derselben Stelle weiter. Ein anderes Training beginnt von vorn, die Aufzeichnung bleibt eine einzige Fahrt.
 
-Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 % (auch über die Knöpfe in der Leiste), Pfeil rechts Abschnitt überspringen, N Video als gesehen abhaken und weiter, H Leiste aus und ein, F Vollbild, Esc beenden. Im Simulator setzt P den Puls über die Grenze, zum Ausprobieren des Pulsmodells.
+Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 % (auch über die Knöpfe in der Leiste), Pfeil rechts Abschnitt überspringen, N Video als gesehen abhaken und weiter, Z eins davon zurücknehmen, H Leiste aus und ein, F Vollbild, Esc beenden. Im Simulator setzt P den Puls über die Grenze, zum Ausprobieren des Pulsmodells.
+
+Verklickt? Nach „Abschnitt“ und „Video“ steht 10 s lang unten rechts „Zurück“ (Taste Z), auch für mehrere Schritte nacheinander. Der Abschnitt geht an derselben Stelle weiter, das Video 5 s davor und gilt wieder als nicht gesehen. Die Sekunden dazwischen bleiben in der Aufzeichnung, zählen aber weder zur Pulsmessung noch zum FTP-Test. Wer mitten in der Pulsmessung überspringt, bekommt für diese Fahrt keine.
 
 ## Konto
 
@@ -67,7 +69,8 @@ Server ohne fremde Pakete in `konto/server.js` (Node, SQLite), auf Fly.io. Er li
 - **Wochenvergleich:** nach Belastung in Punkten, Stunden × (Normalized Power / FTP)² × 100, also wie der Training Stress Score: 1 h an der eigenen FTP sind 100 Punkte. So zählen harte Minuten mehr als lockere, und jeder wird an sich selbst gemessen. Für Fahrten ohne gemessenen Wert rechnet der Server aus dem Plan des Trainings.
 - **Blatt je Fahrt:** ein Klick auf eine Fahrt zeigt Kennzahlen, Fitness am Tag der Fahrt, Verlauf von Watt und Puls und die Zeit je Bereich. Die FTP steht nirgends, aus Watt und Belastung lässt sie sich aber ausrechnen. Eigene Werte liegen im Browser (die letzten 30 Fahrten), zum Server geht nur, was Freunde sehen dürfen; der Verlauf kommt erst beim Öffnen.
 - **Anfeuern:** Freunde sehen auf der Startseite, wer gerade fährt (Training und Restzeit), und rufen ihm etwas zu: Blitz, Daumen, Herz oder Zielflagge. Beim Fahrer steigt das Symbol mit dem Namen am rechten Rand auf, ohne Ton. Der Fahrer meldet sich alle 15 s, der Server hält das nur im Arbeitsspeicher und vergisst es nach 90 s. Abschalten im Konto, je Gerät.
-- **Strava:** Upload der FIT-Datei, wenn man am Ende der Fahrt „Zu Strava hochladen“ antippt. Am Ende gibt es außerdem die FIT-Datei für Garmin und ein Bild der Fahrt (`js/bild.js`, ohne FTP, auf Wunsch mit dem Vorschaubild des Videos im Hintergrund), das man in Strava von Hand anhängt; Bilder nimmt Strava über die Schnittstelle nicht an.
+- **Strava und Garmin:** Upload der FIT-Datei zu Strava, wenn man am Ende der Fahrt „Zu Strava hochladen“ antippt, oder später auf dem Blatt der Fahrt. Was dort liegt, trägt auf der Karte „✓ Strava“. Garmin nimmt von fremden Apps nichts an, dafür gibt es an beiden Stellen die Datei. Zum späteren Hochladen bleiben die FIT-Dateien der letzten 30 Fahrten in dem Browser, mit dem gefahren wurde (`js/ablage.js`), nicht auf dem Server. Hat man eine davon schon von Hand zu Strava gebracht, meldet Strava sie als doppelt und die App verlinkt die vorhandene.
+- **Bild der Fahrt:** am Ende, mit Kurve und Kennzahlen (`js/bild.js`, ohne FTP, auf Wunsch mit dem Vorschaubild des Videos im Hintergrund). In Strava hängt man es von Hand an, Bilder nimmt Strava über die Schnittstelle nicht an.
 - **Spotify:** der eingebettete Player kann nicht bei einem bestimmten Lied einer Playlist anfangen. Die App merkt sich deshalb, das wievielte Lied zuletzt lief, und spult beim ersten Intervall bis zum nächsten vor (kurz hörbar, knapp 1 s je Lied, höchstens 12 Lieder je Musikstart, den Rest beim nächsten Intervall).
 
 Veröffentlichen: `konto/deploy.sh` (prüft zuerst mit `npm test` und veröffentlicht nicht, während jemand fährt: eine Fahrt meldet sich jede Minute beim Server, `/api/ruhe` sagt, wie lange die letzte Meldung her ist). GitHub Pages folgt `main` von selbst, Fly nicht.
@@ -110,6 +113,7 @@ Bei Antritten von 15 s kommt der ERG-Modus kaum hinterher: dafür selbst kräfti
 - `js/puls.js`: Pulsmodell, Vorhersage und Lernen
 - `js/form.js`: Messung im Einfahren, Verlauf und Urteil; `js/formansicht.js`: wie das aussieht (nicht `analyse.js`, den Namen sperren Werbeblocker)
 - `js/fahrtblatt.js`: das Blatt zu einer Fahrt, Verlauf und Zeit je Bereich
+- `js/ablage.js`: die FIT-Dateien der letzten Fahrten im Browser
 - `js/gaenge.js`: virtuelle Gänge und Tasten der Zwift-Controller
 - `js/geraete.js`: Bluetooth und Simulator
 - `js/medien.js`: YouTube, Musik, Signaltöne

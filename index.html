@@ -89,7 +89,7 @@
   <div id="laengen" class="filter"></div>
   <div id="trainings"></div>
 
-  <p class="hinweis tasten"><span><kbd>Leertaste</kbd>Pause</span><span><kbd>↑</kbd><kbd>↓</kbd>Intensität oder Gang</span><span><kbd>+</kbd><kbd>−</kbd>Größe der Anzeige</span><span><kbd>→</kbd>Abschnitt überspringen</span><span><kbd>N</kbd>Video gesehen, weiter</span><span><kbd>E</kbd>Einstellungen und Training ändern</span><span><kbd>H</kbd>Leiste aus und ein</span><span><kbd>F</kbd>Vollbild</span><span><kbd>Esc</kbd>beenden</span><span><kbd>P</kbd>Puls hoch (nur Simulator)</span></p>
+  <p class="hinweis tasten"><span><kbd>Leertaste</kbd>Pause</span><span><kbd>↑</kbd><kbd>↓</kbd>Intensität oder Gang</span><span><kbd>+</kbd><kbd>−</kbd>Größe der Anzeige</span><span><kbd>→</kbd>Abschnitt überspringen</span><span><kbd>N</kbd>Video gesehen, weiter</span><span><kbd>Z</kbd>Überspringen zurücknehmen</span><span><kbd>E</kbd>Einstellungen und Training ändern</span><span><kbd>H</kbd>Leiste aus und ein</span><span><kbd>F</kbd>Vollbild</span><span><kbd>Esc</kbd>beenden</span><span><kbd>P</kbd>Puls hoch (nur Simulator)</span></p>
 
   <div id="wahl">
     <div>
@@ -157,6 +157,7 @@
     </div>
     <div id="rufe"></div>
     <div id="meldung"></div>
+    <button id="zurueck" title="Taste Z" hidden><svg viewBox="0 0 24 24"><path d="M9 15 4 10l5-5M4 10h10a5.5 5.5 0 0 1 0 11h-3"/></svg><span>Zurück zum vorigen <b></b></span><i></i></button>
     <button id="b-leiste" aria-label="Leiste einblenden"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
   </div>
   <div id="leiste">
@@ -309,7 +310,8 @@
   <div id="bl-bild"></div>
   <p class="hinweis" id="bl-punkt" role="status"></p>
   <div id="bl-bereiche"></div>
-  <div class="reihe"><button type="button" class="haupt" id="bl-waehlen">Dieses Training wählen</button><a class="knopf" id="bl-strava" target="_blank" rel="noopener">In Strava ansehen</a></div>
+  <div class="reihe"><button type="button" class="haupt" id="bl-waehlen">Dieses Training wählen</button><a class="knopf" id="bl-strava" target="_blank" rel="noopener">In Strava ansehen</a><button type="button" id="bl-hoch">Zu Strava hochladen</button><a class="knopf" id="bl-verbinden" href="/strava/verbinden">Mit Strava verbinden</a><button type="button" id="bl-garmin">Datei für Garmin</button></div>
+  <p class="hinweis" id="bl-stand" role="status"></p>
   <p class="hinweis" id="bl-fuss"><span id="bl-sicht"></span> <button type="button" class="klein" id="bl-zeigen"></button></p>
 </dialog>
 
