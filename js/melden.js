@@ -7,8 +7,8 @@ export const fehlerMerken = text => { fehler = String(text).slice(0, 500); };
 addEventListener('error', e => { if (e.message) fehlerMerken(e.message); });
 addEventListener('unhandledrejection', e => fehlerMerken(e.reason?.message || e.reason));
 
-// wer(): Name aus dem Konto, sonst leer; angemeldet entfällt das Namensfeld
-export function meldenEinrichten(training, wer = () => '') {
+// wer(): Name aus dem Konto, sonst leer; angemeldet entfällt das Namensfeld. funk(): wann welches Gerät verbunden und weg war
+export function meldenEinrichten(training, wer, funk) {
   const fenster = $('melden'), form = $('m-form'), stand = $('m-stand'), senden = $('m-senden');
   const art = () => {
     const wunsch = form.art.value === 'wunsch';
@@ -29,7 +29,7 @@ export function meldenEinrichten(training, wer = () => '') {
       // als einfacher Text geschickt: dann braucht der Browser keine Vorabfrage beim Empfänger
       const r = await fetch(EMPFAENGER, {
         method: 'POST', signal: AbortSignal.timeout(20000),
-        body: JSON.stringify({ art: form.art.value, text: form.text.value, name: wer() || form.wer.value, kontakt: form.kontakt.value, webseite: form.webseite.value, training: training(), bluetooth: !!navigator.bluetooth, fehler }),
+        body: JSON.stringify({ art: form.art.value, text: form.text.value, name: wer() || form.wer.value, kontakt: form.kontakt.value, webseite: form.webseite.value, training: training(), bluetooth: !!navigator.bluetooth, fehler: [fehler.slice(0, 120), funk()].filter(Boolean).join(' | ') }),
       });
       if (r.status === 429) { stand.textContent = 'Das waren viele Meldungen kurz hintereinander. Bitte in zehn Minuten noch einmal.'; return; }
       if (!r.ok) throw new Error(r.status);

@@ -158,6 +158,7 @@
     <div id="rufe"></div>
     <div id="meldung"></div>
     <button id="zurueck" title="Taste Z" hidden><svg viewBox="0 0 24 24"><path d="M9 15 4 10l5-5M4 10h10a5.5 5.5 0 0 1 0 11h-3"/></svg><span>Zurück<small></small></span><i></i></button>
+    <button id="b-neu" hidden><svg viewBox="0 0 24 24"><path d="M20 11A8 8 0 0 0 5.500 7L3 9.500M4 13a8 8 0 0 0 14.500 4l2.500-2.500M3 4.500v5h5M21 19.500v-5h-5"/></svg><span>Trainer neu verbinden<small>dann im Fenster auswählen</small></span></button>
     <button id="b-leiste" aria-label="Leiste einblenden"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
   </div>
   <div id="leiste">
@@ -190,6 +191,7 @@
         <button data-t="e" title="Einstellungen und Training ändern, Taste E" aria-label="Einstellungen und Training ändern"><svg viewBox="0 0 24 24"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg><small>Ändern</small></button>
         <button data-t="h" aria-label="Leiste ausblenden, nur Video"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
         <button data-t="Escape" title="Fahrt beenden, Esc" aria-label="Beenden"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><small>Beenden</small></button>
+        <button id="k-neu" data-t="v" title="Neu verbinden, Taste V" hidden><svg viewBox="0 0 24 24"><path d="M20 11A8 8 0 0 0 5.500 7L3 9.500M4 13a8 8 0 0 0 14.500 4l2.500-2.500M3 4.500v5h5M21 19.500v-5h-5"/></svg><small></small></button>
       </span>
     </div>
   </div>
@@ -247,7 +249,7 @@
       <label>Mail für Rückfragen, freiwillig<input name="kontakt" type="text" maxlength="120" autocomplete="email"></label>
     </div>
     <input name="webseite" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" hidden>
-    <p class="hinweis"><span id="m-ohne">Ohne Anmeldung. </span>Mitgeschickt werden Browser, gewähltes Training, ob Bluetooth geht und die letzte Fehlermeldung, keine Puls- oder Leistungsdaten.</p>
+    <p class="hinweis"><span id="m-ohne">Ohne Anmeldung. </span>Mitgeschickt werden Browser, gewähltes Training, ob Bluetooth geht, wann welches Gerät verbunden war und die letzte Fehlermeldung, keine Puls- oder Leistungsdaten.</p>
     <p id="m-stand" role="status"></p>
     <div class="reihe"><button type="button" class="zu">Abbrechen</button><button id="m-senden" class="haupt">Senden</button></div>
   </form>

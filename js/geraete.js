@@ -30,9 +30,8 @@ function bikeDaten(d) {
   if (f & 0x40) { werte.watt = Math.max(0, d.getInt16(o, true)); gehoert = performance.now(); }
 }
 
-async function trainerEinrichten(dev) {
-  const server = await dev.gatt.connect();
-  punkt = null; werte.erg = false;
+async function trainerEinrichten(server) {
+  punkt = null; werte.erg = beschaeftigt = false;
   let ftms = null, leistung = null;
   try { ftms = await server.getPrimaryService(FTMS); } catch {}
   try { leistung = await (await server.getPrimaryService(LEISTUNG)).getCharacteristic(LEISTUNG_MESS); } catch {}
@@ -54,8 +53,7 @@ async function trainerEinrichten(dev) {
   } catch {}
 }
 
-async function gurtEinrichten(dev) {
-  const server = await dev.gatt.connect();
+async function gurtEinrichten(server) {
   const ch = await (await server.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
   ch.addEventListener('characteristicvaluechanged', e => { const d = e.target.value; werte.hf = d.getUint8(0) & 1 ? d.getUint16(1, true) : d.getUint8(1); });
   await ch.startNotifications();
@@ -63,22 +61,20 @@ async function gurtEinrichten(dev) {
 
 // Zwift Click, Play und Ride: anmelden mit „RideOn“, danach melden sie ihre Tasten im Klartext. Click v2 und Play bestehen aus zwei Teilen, jeder wird einzeln verbunden.
 const ZWIFT = '00000001-19ca-4651-86e5-fa29dcdd09d1', ZWIFT_NEU = uuid(0xfc82), zwiftTeil = n => `0000000${n}-19ca-4651-86e5-fa29dcdd09d1`;
-const schalter = new Set();
 let schaltet = () => {};
 export const beiSchalten = f => { schaltet = f; };          // bekommt 1 (schwerer) oder -1 (leichter)
 
-async function schalterEinrichten(dev) {
-  const server = await dev.gatt.connect();
+async function schalterEinrichten(server, g) {
   let dienst, neu = true;
   try { dienst = await server.getPrimaryService(ZWIFT_NEU); } catch { neu = false; dienst = await server.getPrimaryService(ZWIFT); }
-  const click = /click/i.test(dev.name || ''), druck = await dienst.getCharacteristic(zwiftTeil(2)), antwort = await dienst.getCharacteristic(zwiftTeil(4));
-  let vor = { plus: false, minus: false };
+  const click = /click/i.test(g.dev.name || ''), druck = await dienst.getCharacteristic(zwiftTeil(2)), antwort = await dienst.getCharacteristic(zwiftTeil(4));
+  g.tasten = { plus: false, minus: false };  // die zuletzt gemeldeten, für jedes Teil einmal: so schaltet auch ein doppelt angemeldeter Leser nur einmal
   const lesen = e => {
     const v = e.target.value, d = new Uint8Array(v.buffer, v.byteOffset, v.byteLength), t = tasten(d, click);
     if (gesperrt(d)) { werte.gesperrt = true; melde(); }
     if (!t) return;
-    for (const [k, r] of [['plus', 1], ['minus', -1]]) if (t[k] && !vor[k]) { werte.taste = r > 0 ? '+' : '−'; schaltet(r); melde(); }   // gehalten kommt dieselbe Meldung immer wieder: nur der Druck zählt
-    vor = t;
+    for (const [k, r] of [['plus', 1], ['minus', -1]]) if (t[k] && !g.tasten[k]) { werte.taste = r > 0 ? '+' : '−'; schaltet(r); melde(); }   // gehalten kommt dieselbe Meldung immer wieder: nur der Druck zählt
+    g.tasten = t;
   };
   druck.addEventListener('characteristicvaluechanged', lesen); antwort.addEventListener('characteristicvaluechanged', lesen);
   await druck.startNotifications(); await antwort.startNotifications();
@@ -87,32 +83,71 @@ async function schalterEinrichten(dev) {
   werte.gesperrt = false;
 }
 
-// Gerät wählen (Fenster des Browsers), verbinden und bei Abbruch der Verbindung von selbst wieder suchen
+// Gerät wählen (Fenster des Browsers), einrichten und verbunden halten
+const geraete = new Map();                   // je Kennung eins: { dev, feld, bereit, weg: seit wann verloren, fehler }
+const warte = ms => new Promise(r => setTimeout(r, ms)), frist = ms => warte(ms).then(() => { throw new Error('Das Gerät antwortet nicht.'); });
+
 async function verbinden(optionen, einrichten, feld) {
   if (!navigator.bluetooth) throw new Error('Bluetooth geht nur in Chrome oder Edge.');
   const dev = await navigator.bluetooth.requestDevice(optionen);
+  if (geraete.get(dev.id)?.dev !== dev) geraete.set(dev.id, halten({ dev, feld, bereit: false, weg: 0 }, einrichten));
+  await Promise.race([geraete.get(dev.id).versuch(), frist(30000)]);
+}
+
+function halten(g, einrichten) {
+  const { dev, feld } = g;
   const setzen = name => {
-    if (feld !== 'schaltung') { werte[feld] = name; return; }
-    name ? schalter.add(dev) : schalter.delete(dev);
-    werte.schaltung = schalter.size ? [...schalter][0].name + (schalter.size > 1 ? `, ${schalter.size} Teile` : '') : '';
+    g.bereit = !!name;
+    const teile = [...geraete.values()].filter(x => x.feld === 'schaltung' && x.bereit);
+    if (feld !== 'schaltung') werte[feld] = name;
+    else werte.schaltung = teile.length ? teile[0].dev.name + (teile.length > 1 ? `, ${teile.length} Teile` : '') : '';
+    melde();
   };
-  if (schalter.has(dev)) return;             // dasselbe Teil noch einmal gewählt
+  // Mehrere Versuche dürfen zugleich auf das Gerät warten, eingerichtet wird je Verbindung nur einmal: sonst schaltete der Click doppelt
+  let richtet = null;
+  g.versuch = async () => {
+    try {
+      const server = await dev.gatt.connect();
+      if (!g.bereit && geraete.get(dev.id) === g) await (richtet ||= Promise.race([einrichten(server, g), frist(15000)]).then(() => {
+        g.weg = 0; g.fehler = ''; setzen(dev.name || 'verbunden');
+        merke(`${feld} verbunden, ${(dev.name || '').replace(/[ :-]*[0-9A-F]{4,}$/i, '')}`);   // ohne Seriennummer
+      }).finally(() => { richtet = null; }));
+    } catch (err) {
+      const text = err?.message || String(err);
+      if (g.fehler !== text) merke(`${feld}: ${g.fehler = text}`);
+      throw err;
+    }
+  };
+  // Nach einem Abriss sofort neu verbinden. Chrome am Mac vergisst ein Gerät, das 3 min nicht mehr gesucht und gerade nicht verbunden ist:
+  // connect() scheitert dann oder antwortet nie mehr, und nur das Auswahlfenster findet es wieder. Dafür gibt es in der Fahrt einen Knopf.
   let sucht = false;
   dev.addEventListener('gattserverdisconnected', async () => {
-    setzen(''); if (feld === 'trainer') { punkt = null; werte.erg = false; }
+    if (g.bereit) { g.weg = performance.now(); merke(feld + ' weg'); }
+    if (feld === 'trainer') { punkt = null; werte.erg = false; }
     if (feld === 'gurt') werte.hf = null;    // sonst bliebe die letzte Zahl stehen und zählte weiter
-    melde();
+    setzen('');
     if (sucht) return;
     sucht = true;
-    for (let k = 0; (k < 100 || feld === 'schaltung') && !dev.gatt.connected; k++) {   // die Controller schlafen ein und wachen erst beim nächsten Tastendruck auf
-      await new Promise(r => setTimeout(r, 3000));
-      try { await einrichten(dev); setzen(dev.name || 'verbunden'); } catch {}
+    for (let k = 0; !g.bereit && geraete.get(dev.id) === g && (k < 100 || feld === 'schaltung'); k++) {   // die Controller schlafen ein und wachen erst beim nächsten Tastendruck auf
+      if (k) await warte(3000);
+      await Promise.race([g.versuch(), warte(10000)]).catch(() => {});
     }
-    sucht = false; melde();
+    sucht = false;
   });
-  await einrichten(dev);
-  setzen(dev.name || 'verbunden'); melde();
+  return g;
 }
+
+// Was verloren ging und nach 3 s nicht von selbst wiederkam, das Wichtigste zuerst
+export const weg = () => ['trainer', 'gurt', 'schaltung'].find(f => (f === 'schaltung' || !werte[f]) && [...geraete.values()].some(g => g.feld === f && g.weg && performance.now() - g.weg > 3000));
+
+// Die letzten Ereignisse gehen bei „Fehler melden“ mit, sonst ist ein Abriss nicht zu verstehen. Sie überstehen das Neuladen nach der Fahrt
+const funk = (() => { try { return JSON.parse(localStorage.getItem('rk-funk')) || []; } catch { return []; } })();
+function merke(text) {
+  funk.push([Date.now(), text]); funk.splice(0, funk.length - 12);
+  localStorage.setItem('rk-funk', JSON.stringify(funk));
+}
+export const funkVerlauf = () => funk.filter(([am]) => Date.now() - am < 6 * 36e5)
+  .reduceRight((s, [am, text]) => s.length > 320 ? s : `${new Date(am).toLocaleTimeString('de')} ${text}${s && ', '}${s}`, '');
 
 export const trainerVerbinden = () => verbinden({ filters: [{ services: [FTMS] }, { services: [LEISTUNG] }], optionalServices: [FTMS, LEISTUNG] }, trainerEinrichten, 'trainer');
 export const gurtVerbinden = () => verbinden({ filters: [{ services: ['heart_rate'] }] }, gurtEinrichten, 'gurt');

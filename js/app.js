@@ -1,5 +1,5 @@
 import { TRAININGS, STUFEN, KATEGORIEN, LAENGEN, MESS, segBei, profil, farbe, segFarbe } from './trainings.js';
-import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, schaltungVerbinden, beiSchalten, zielSetzen, simStarten } from './geraete.js';
+import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, schaltungVerbinden, beiSchalten, zielSetzen, simStarten, weg, funkVerlauf } from './geraete.js';
 import { GAENGE, gangWatt, gangFuer, gangSteigung, ECHT } from './gaenge.js';
 import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, angefangen, videoStand, videoStandSetzen, videoStelle, istPlaylist, auswahl, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, liedStelle, LOKAL } from './medien.js';
 import { fitDatei, kennzahlen } from './fit.js';
@@ -40,10 +40,10 @@ function skalieren() {
   // Rechner: die Umschaltpunkte im CSS sehen die echte Fensterbreite, daher zweispaltig mindestens 740 px, einspaltig 360 px lassen
   const w = document.documentElement.clientWidth, zr = Math.min(z, Math.max(1, w / (w > 720 ? 740 : 360)));
   document.documentElement.style.setProperty('--skala', TOUCH ? 1 : zr);
-  // Leiste in der Fahrt: eine Zeile braucht 1700 px, in der kleinen Fassung (bis 1410 px Fenster) 1320, sonst werden es zwei. Die brauchen 920 und 720 px
+  // Leiste in der Fahrt: eine Zeile braucht 1700 px, in der kleinen Fassung (bis 1410 px Fenster) 1320, sonst werden es zwei. Die brauchen 920 und 720 px. Der Knopf „Neu verbinden“ braucht 80 mehr
   S.leiste = TOUCH ? 1 : Math.min(z, Math.max(1, w / (w > 1410 ? 920 : 720)));
   document.documentElement.style.setProperty('--leiste', S.leiste);
-  $('leiste').classList.toggle('zwei', !TOUCH && w / S.leiste < (w > 1410 ? 1700 : 1320));
+  $('leiste').classList.toggle('zwei', !TOUCH && w / S.leiste < (w > 1410 ? 1700 : 1320) + ($('k-neu').hidden ? 0 : 80));
   $('g-wert').textContent = $('z-skala').textContent = `${Math.round(z * 100)} %`;
   if (TOUCH) {                               // Layout-Breite selbst setzen: mit device-width bliebe sie gleich und man müsste seitlich wischen
     const quer = matchMedia('(orientation: landscape)').matches, lang = Math.max(screen.width, screen.height), kurz = Math.min(screen.width, screen.height);
@@ -225,16 +225,23 @@ if (!navigator.bluetooth) {                  // z. B. DuckDuckGo, Safari, Firefo
   $('g-hinweis').classList.add('wichtig');
   $('b-trainer').disabled = $('b-gurt').disabled = $('b-schaltung').disabled = true;
 }
+async function geraetWaehlen(verbinden) {
+  try { await verbinden(); }
+  catch (err) {
+    if (err?.name === 'NotFoundError') return;   // Auswahl abgebrochen
+    const text = err?.message || String(err); fehlerMerken('Verbinden: ' + text);
+    $('g-hinweis').textContent = 'Verbinden hat nicht geklappt: ' + text; if (S.W) melden('Verbinden hat nicht geklappt', 4000);
+  }
+}
+const GERAETE = { trainer: ['Trainer', trainerVerbinden], gurt: ['Puls', gurtVerbinden], schaltung: ['Schaltung', schaltungVerbinden] };
 const geraet = (id, verbinden) => $(id).addEventListener('click', async () => {
   $(id).querySelector('em').textContent = 'Suche …';
-  try { await verbinden(); }
-  catch (err) { if (err?.name !== 'NotFoundError') { const text = err?.message || String(err); $('g-hinweis').textContent = 'Verbinden hat nicht geklappt: ' + text; fehlerMerken('Verbinden: ' + text); } }   // NotFoundError = Auswahl abgebrochen
-  geraeteZeigen();
+  await geraetWaehlen(verbinden); geraeteZeigen();
 });
 geraet('b-trainer', trainerVerbinden); geraet('b-gurt', gurtVerbinden);
 geraet('b-schaltung', async () => { await schaltungVerbinden(); einstellen({ gaenge: true }); });   // wer Zwift-Controller verbindet, hat keine eigene Schaltung
 beiSchalten(r => { if (S.W && !$('fahrt').hidden && !$('schluss').open) regeln(r); });
-meldenEinrichten(() => E.training, kontoName);
+meldenEinrichten(() => E.training, kontoName, funkVerlauf);
 auswahlEinrichten(() => E.quelle, () => { const z = videoZeit(), f = film(); return { ...z, film: f, frei: f ? Math.max(0, z.frei - filmRest(f)) : z.frei }; }, () => { startZeigen(); baldAbgleichen(); });
 kontoEinrichten({
   stand: () => ({ ...videoStand(), bewertungen, filme: filmnoten, app: { am: E.am || 0, ...Object.fromEntries(APP.map(k => [k, E[k]])) }, form: formStand() }),
@@ -478,7 +485,12 @@ function zeichnen() {
   $('z-hf').classList.toggle('warn', werte.hf >= E.grenze);
   $('z-kad').textContent = werte.kad ?? '·';
   $('z-watt').classList.toggle('warn', s.seg.art === 'i' && !s.seg.frei && werte.watt !== null && Math.abs(werte.watt - S.ziel) > 0.15 * S.ziel);
-  $('z-status').textContent = werte.sim ? 'Simulator' : !werte.trainer ? 'Trainer getrennt' : '';
+  $('z-status').textContent = werte.sim ? 'Simulator' : '';
+  const fehlt = weg(), steht = fehlt === 'trainer' && !werte.sim;   // ein Gerät kam nicht von selbst wieder. Ohne Trainer steht die Fahrt: dafür der große Knopf
+  const klein = !!fehlt && !steht && !TOUCH;   // am Handy verbindet sich ein Gerät von selbst neu
+  $('b-neu').hidden = !steht;
+  if (klein) $('k-neu').lastElementChild.textContent = GERAETE[fehlt][0];
+  if ($('k-neu').hidden === klein) { $('k-neu').hidden = !klein; skalieren(); }
   $('knoepfe').classList.toggle('pause', S.pauseHand); $('k-pause').textContent = S.pauseHand ? 'Weiter' : 'Pause';
   $('z-gesamt').textContent = 'noch ' + uhr(W.D - S.t);
   if (!S.laeuft) kurve(0);
@@ -711,7 +723,7 @@ function abschnittWeiter() {
   }]);
   zurueckZeigen();
 }
-for (const id of ['regler', 'z-groesse', 'knoepfe', 'zurueck']) $(id).addEventListener('mousedown', e => e.preventDefault());   // kein Fokus, sonst löst die Leertaste den Knopf aus
+for (const id of ['regler', 'z-groesse', 'knoepfe', 'zurueck', 'b-neu']) $(id).addEventListener('mousedown', e => e.preventDefault());   // kein Fokus, sonst löst die Leertaste den Knopf aus
 $('regler').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) regeln(Math.sign(b.dataset.s)); });
 $('z-groesse').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) groesser(+b.dataset.g); });
 
@@ -728,6 +740,11 @@ const TUN = {
   z: () => { zurueck.pop()?.[1](); zurueckZeigen(); },
   p: () => { if (werte.sim) werte.hf = E.grenze + 25; },   // nur im Simulator: Puls über die Grenze, zum Ausprobieren des Pulsmodells
   e: einstellungen,
+  v: () => {
+    const f = weg(); if (!f) return;
+    if (f === 'schaltung') melden('Drück eine Taste am Controller, dann steht er im Fenster', 8000);   // er schläft und meldet sich sonst nicht
+    geraetWaehlen(GERAETE[f][1]);
+  },
   h: () => { $('leiste').classList.toggle('aus'); zahlenWege(); },
   f: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
   Escape: schlussFragen,
@@ -739,6 +756,7 @@ addEventListener('keydown', e => {
 });
 $('b-leiste').addEventListener('click', () => TUN.h());
 $('zurueck').addEventListener('click', () => TUN.z());
+$('b-neu').addEventListener('click', () => TUN.v());
 $('knoepfe').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) TUN[b.dataset.t](); });
 // Nach einem Klick ins Video landen die Tasten bei YouTube: den Fokus zurückholen
 addEventListener('blur', () => setTimeout(() => { if (S.W && document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 1500));
