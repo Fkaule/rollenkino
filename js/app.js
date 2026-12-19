@@ -10,7 +10,7 @@ import { formStand, formSetzen, fahrtMerken, fitness, jeWatt, messWatt, messung,
 import { analyseEinrichten, analyseZeigen, heuteZeigen } from './formansicht.js';
 import { kurve as gefahreneKurve } from './fahrtblatt.js';
 import { meldenEinrichten, fehlerMerken } from './melden.js';
-import { auswahlEinrichten } from './auswahl.js';
+import { auswahlEinrichten, uhr as filmUhr } from './auswahl.js';
 import { filmeEinrichten, filmRest } from './filme.js';
 import { zusammen } from './abgleich.js';
 import { kontoEinrichten, abgleichen, abgleichenJetzt, baldAbgleichen, fahrtFertig, bewertet, kontoName, liveMelden, RUFE, sicher } from './konto.js';
@@ -690,20 +690,20 @@ function melden(html, ms) {
   clearTimeout(S.meldung); S.meldung = setTimeout(() => $('meldung').classList.remove('da'), ms);
 }
 // Verklickt? Überspringen lässt sich 10 s lang zurücknehmen, auch mehrere Schritte nacheinander
-const zurueck = []; let frist = null;        // je Schritt [was, Weg zurück]
+const zurueck = []; let frist = null;        // je Schritt [Stelle, Weg dorthin]
 function zurueckZeigen() {
   frist?.cancel(); $('zurueck').hidden = !zurueck.length;
   if (!zurueck.length) return;
-  $('zurueck').querySelector('b').textContent = zurueck.at(-1)[0];
+  $('zurueck').querySelector('small').textContent = zurueck.at(-1)[0];
   frist = $('zurueck').querySelector('i').animate([{}, { transform: 'scaleX(0)' }], 10000);
   frist.onfinish = () => { zurueck.length = 0; zurueckZeigen(); };
 }
 function abschnittWeiter() {
   const { t, s, ziel, puls, segK, gang, gangK } = S, [punkte, grenzen, war] = [S.punkte, S.grenzen, S.war].map(l => l.length);
-  if (!s) return;
+  if (!s || t >= s.seg.t0 + s.seg.d) return;   // zweiter Tipp, bevor der erste übernommen ist
   if (s.k === S.W.seg.length - 1) return schlussFragen();   // der letzte: danach wäre die Fahrt zu Ende
   S.t = s.seg.t0 + s.seg.d;
-  zurueck.push(['Abschnitt', () => {
+  zurueck.push([`${$('z-seg').textContent}, noch ${$('z-rest').textContent}`, () => {
     Object.assign(S, { t, s, ziel, puls, segK, gang, gangK, steigung: null });
     S.grenzen.length = grenzen; S.war.length = war; S.hf.length = Math.floor(t) + 1;
     for (const p of S.punkte.slice(punkte)) { delete p.m; delete p.mk; }   // zählen weder zur Pulsmessung noch zum FTP-Test
@@ -724,7 +724,7 @@ const TUN = {
   '+': () => groesseMelden(10),
   '-': () => groesseMelden(-10),
   ArrowRight: abschnittWeiter,
-  n: () => { const weg = video.naechstes(); if (weg) { zurueck.push(['Video', weg]); zurueckZeigen(); } },
+  n: () => { const war = video.naechstes(); if (war) { zurueck.push([`Video bei ${filmUhr(war[0])}`, war[1]]); zurueckZeigen(); } },
   z: () => { zurueck.pop()?.[1](); zurueckZeigen(); },
   p: () => { if (werte.sim) werte.hf = E.grenze + 25; },   // nur im Simulator: Puls über die Grenze, zum Ausprobieren des Pulsmodells
   e: einstellungen,

@@ -133,6 +133,8 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 /* 10 s lang nach dem Überspringen, der Strich läuft ab */
 #zurueck { position: absolute; z-index: 5; right: 20px; bottom: 20px; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 14px 24px 14px 18px; background: var(--linie); font-size: 18px; box-shadow: 0 4px 20px rgba(0, 0, 0, .5); }
 #zurueck svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#zurueck span { display: grid; line-height: 1.25; text-align: left; }
+#zurueck small { font-size: 14px; opacity: .8; }
 #zurueck i { position: absolute; inset: auto 0 0; height: 4px; background: var(--akzent); transform-origin: 0 0; }
 #meldung b { font-size: 38px; color: var(--text); margin: 0 14px 0 10px; vertical-align: -3px; }
 #z-gesamt { color: var(--text); font-size: 26px; }
@@ -548,9 +550,9 @@ button { touch-action: manipulation; }
   #zahlen .links { margin-left: 0; }
   #knoepfe small { font-size: 11px; }
   #zahlen .mitte { justify-content: space-between; gap: 8px; }
-  #zahlen .mitte b { font-size: min(38px, 9.2vw); }
-  #zahlen .mitte i { font-size: 14px; margin-left: 3px; }
-  #z-ziel { font-size: 16px; color: var(--leise); }
+  #zahlen .mitte b { font-size: min(38px, 7.8vw); }   /* drei dreistellige Zahlen in der breiten iPhone-Schrift passen gerade so */
+  #zahlen .mitte i { font-size: min(14px, 3.4vw); margin-left: 3px; }
+  #z-ziel { font-size: min(16px, 3.8vw); color: var(--leise); }
   #regler { justify-content: space-between; background: var(--flaeche); border-radius: 99px; padding: 4px; }
   #regler button { width: 84px; height: 46px; font-size: 22px; background: var(--linie); }
   #regler > span { flex-direction: row; align-items: baseline; gap: 10px; }
@@ -630,7 +632,8 @@ button { touch-action: manipulation; }
   #meldung b { font-size: 22px; }
   #start { padding-left: max(20px, var(--links)); padding-right: max(20px, var(--rechts)); padding-top: 20px; }
   #wahl > div { padding: 8px max(20px, var(--rechts)) calc(8px + var(--unten)) max(20px, var(--links)); }
-  /* zu schmal für die ganze Zeile, gemessen ohne den Rand für die Kamera: erst kleiner, dann ohne Trittfrequenz */
+  /* zu schmal für die ganze Zeile, gemessen ohne den Rand für die Kamera: erst kleiner, dann ohne Trittfrequenz, dann ohne Ziel.
+     Die Grenzen gelten für dreistellige Werte in der iPhone-Schrift, die ist breiter als die in Chrome */
   @container zahlen (max-width: 870px) {
     #zahlen .mitte { gap: 9px; }
     #zahlen .mitte b { font-size: 23px; }
@@ -640,9 +643,11 @@ button { touch-action: manipulation; }
     #zahlen #knoepfe { gap: 3px; }
     #zahlen #knoepfe button { width: 35px; padding: 9px 6px; }
   }
-  @container zahlen (max-width: 730px) { #zahlen .mitte > :last-child { display: none; } }
-  /* dafür ist dann Platz für breitere Knöpfe (iPhone in Bluefy) */
-  @container zahlen (min-width: 710px) and (max-width: 730px) { #zahlen #knoepfe { gap: 4px; } #zahlen #knoepfe button { width: 42px; padding: 9px; } }
+  @container zahlen (max-width: 774px) {
+    #zahlen .mitte > :last-child { display: none; }
+    #zahlen #knoepfe button { width: clamp(35px, 35px + (100cqw - 690px) / 6, 42px); }   /* der Platz geht an die Knöpfe */
+  }
+  @container zahlen (max-width: 686px) { #z-ziel { display: none; } }
 }
 
 /* Textseite */

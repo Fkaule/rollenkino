@@ -53,7 +53,7 @@ Unten links in der Leiste: **Pause**, **Ändern** und **Beenden**. „Beenden“
 
 Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 % (auch über die Knöpfe in der Leiste), Pfeil rechts Abschnitt überspringen, N Video als gesehen abhaken und weiter, Z eins davon zurücknehmen, H Leiste aus und ein, F Vollbild, Esc beenden. Im Simulator setzt P den Puls über die Grenze, zum Ausprobieren des Pulsmodells.
 
-Verklickt? Nach „Abschnitt“ und „Video“ steht 10 s lang unten rechts „Zurück“ (Taste Z), auch für mehrere Schritte nacheinander. Der Abschnitt geht an derselben Stelle weiter, das Video 5 s davor und gilt wieder als nicht gesehen. Die Sekunden dazwischen bleiben in der Aufzeichnung, zählen aber weder zur Pulsmessung noch zum FTP-Test. Wer mitten in der Pulsmessung überspringt, bekommt für diese Fahrt keine.
+Verklickt? Nach „Abschnitt“ und „Video“ steht 10 s lang unten rechts „Zurück“ (Taste Z), auch für mehrere Schritte nacheinander. Es führt genau an die Stelle, an der du warst, und nennt sie, zum Beispiel „Erholung, noch 0:18“ oder „Video bei 7:27“. Das Video gilt dann wieder als nicht gesehen. Die Sekunden dazwischen bleiben in der Aufzeichnung, zählen aber weder zur Pulsmessung noch zum FTP-Test. Wer mitten in der Pulsmessung überspringt, bekommt für diese Fahrt keine.
 
 ## Konto
 

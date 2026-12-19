@@ -204,17 +204,17 @@ export const video = {
   weiter() { if (bereit() && selbstAngehalten) yt.playVideo(); selbstAngehalten = false; },
   // geladen, aber noch nie gelaufen: der Browser verlangt einen Tipp auf das Video
   wartet: () => !!bereit() && !aktuell && ![1, 3].includes(yt.getPlayerState()),
-  // hakt das laufende Video als gesehen ab und geht zum nächsten offenen. Zurück kommt der Weg zurück, falls es ein Versehen war
+  // hakt das laufende Video als gesehen ab und geht zum nächsten offenen. Zurück kommen die Stelle und der Weg dorthin, falls es ein Versehen war
   naechstes() {
     if (!bereit()) return null;
     video.merken();
-    const id = kennung(), platz = istListe ? yt.getPlaylistIndex() : -1, nach = danach, war = videoStand();
+    const id = kennung(), zeit = yt.getCurrentTime(), platz = istListe ? yt.getPlaylistIndex() : -1, nach = danach, war = videoStand();
     if (id) { stand[id] = 'x'; standSichern(); }
     if (!istListe) nachDemFilm(); else if (!weiterspringen()) yt.nextVideo();
-    return id ? () => {
-      if (platz < 0) videoWechseln(nach, id); else { aktuell = ''; yt.playVideoAt(platz); }   // beim Anlaufen springt zustand() an die gemerkte Stelle
-      videoStandSetzen(war);
-    } : null;
+    return id ? [zeit, () => {
+      if (platz < 0) videoWechseln(nach, id); else { aktuell = ''; yt.playVideoAt(platz); }
+      war.videos[id] = Math.floor(zeit) + 5; videoStandSetzen(war);   // zustand() springt beim Anlaufen 5 s vor die gemerkte Stelle, hier soll es genau die alte sein
+    }] : null;
   },
   // merkt die Stelle des laufenden Videos; kurz vor Schluss gilt es als gesehen
   merken() {
