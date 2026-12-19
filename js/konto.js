@@ -180,7 +180,7 @@ async function wegeZeigen(f, text = '') {
   $('bl-strava').hidden = !f.strava; $('bl-strava').href = `https://www.strava.com/activities/${f.strava}`;
   $('bl-garmin').hidden = !datei;
   if (!f.strava && datei && ich.strava.da) $(ich.strava.verbunden ? 'bl-hoch' : 'bl-verbinden').hidden = false;
-  if (!f.strava && !datei) $('bl-stand').textContent = 'Die Datei für Strava und Garmin liegt nur auf dem Gerät, mit dem du gefahren bist (Fahrten ab 19.\u00a0Dezember).';
+  if (!f.strava && !datei) $('bl-stand').textContent = 'Die Datei für Strava und Garmin liegt nur auf dem Gerät, mit dem du gefahren bist (Fahrten ab 20.\u00a0Dezember).';
   const sagen = html => { if (wege !== f) return; $('bl-stand').innerHTML = html; $('bl-stand').scrollIntoView({ block: 'nearest' }); };
   $('bl-hoch').onclick = async () => {
     $('bl-hoch').hidden = true; sagen('Wird zu Strava hochgeladen …');
