@@ -1,7 +1,7 @@
-// Rollenkino mit Konto, auf Fly.io: liefert die Seite aus, meldet über Google an, gleicht den Stand ab, lädt zu Strava hoch, zeigt Fahrten von Freunden.
+// Rollenkino mit Konto, auf Fly.io: liefert die Seite aus, meldet über Google an, gleicht den Stand ab, lädt zu Strava hoch, zeigt Fahrten von Freunden und meldet, wenn einer losfährt.
 // Ohne fremde Pakete. Gespeichert wird in einer SQLite-Datei, was genau steht in datenschutz.html.
 import { createServer } from 'node:http';
-import { createHash, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
+import { createHash, randomBytes, createCipheriv, createDecipheriv, createECDH, createPrivateKey, hkdfSync, sign } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { extname } from 'node:path';
@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS nutzer (id TEXT PRIMARY KEY, google TEXT UNIQUE NOT N
 CREATE TABLE IF NOT EXISTS sitzung (hash TEXT PRIMARY KEY, nutzer TEXT NOT NULL REFERENCES nutzer ON DELETE CASCADE, bis INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS fahrt (nutzer TEXT NOT NULL REFERENCES nutzer ON DELETE CASCADE, zeit INTEGER NOT NULL, trainings TEXT NOT NULL, dauer INTEGER NOT NULL, intensitaet INTEGER NOT NULL,
   sterne INTEGER, watt INTEGER, np INTEGER, hf INTEGER, hfmax INTEGER, strava TEXT, PRIMARY KEY (nutzer, zeit));
-CREATE TABLE IF NOT EXISTS freund (a TEXT NOT NULL REFERENCES nutzer ON DELETE CASCADE, b TEXT NOT NULL REFERENCES nutzer ON DELETE CASCADE, PRIMARY KEY (a, b));`);
+CREATE TABLE IF NOT EXISTS freund (a TEXT NOT NULL REFERENCES nutzer ON DELETE CASCADE, b TEXT NOT NULL REFERENCES nutzer ON DELETE CASCADE, PRIMARY KEY (a, b));
+CREATE TABLE IF NOT EXISTS geraet (adresse TEXT PRIMARY KEY, nutzer TEXT NOT NULL REFERENCES nutzer ON DELETE CASCADE, p256dh TEXT NOT NULL, auth TEXT NOT NULL);`);
 const fragen = {};
 const sql = (text, ...werte) => (fragen[text] ||= db.prepare(text)).all(...werte);
 
@@ -35,8 +36,8 @@ function geplant(trainings, dauer, intensitaet) {
   return plan.length ? Math.round(kennzahlen(plan, 100).belastung) : 0;
 }
 // Spalten, die seit dem 18.12.2026 dazugekommen sind
-const spalten = sql('PRAGMA table_info(fahrt)').map(s => s.name);
-for (const [name, art] of [['belastung', 'INTEGER'], ['fitness', 'TEXT'], ['kurve', 'TEXT']]) if (!spalten.includes(name)) db.exec(`ALTER TABLE fahrt ADD COLUMN ${name} ${art}`);
+for (const [tabelle, name, art] of [['fahrt', 'belastung', 'INTEGER'], ['fahrt', 'fitness', 'TEXT'], ['fahrt', 'kurve', 'TEXT'], ['nutzer', 'gemeldet', 'INTEGER NOT NULL DEFAULT 0']])
+  if (!sql(`PRAGMA table_info(${tabelle})`).some(s => s.name === name)) db.exec(`ALTER TABLE ${tabelle} ADD COLUMN ${name} ${art}`);
 for (const f of sql('SELECT nutzer, zeit, trainings, dauer, intensitaet FROM fahrt WHERE belastung IS NULL')) sql('UPDATE fahrt SET belastung = ? WHERE nutzer = ? AND zeit = ?', geplant(f.trainings.split(' '), f.dauer, f.intensitaet), f.nutzer, f.zeit);
 
 const zufall = () => randomBytes(32).toString('base64url');
@@ -58,8 +59,9 @@ function auf(text) {
 const ARTEN = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const ORT = new URL('../', import.meta.url), seite = new Map();
 const FREI = 'https://fkaule.github.io/rollenkino/';        // die Fassung ohne Konto, dorthin geht, wer nicht angemeldet ist
-const OFFEN = new Set(['/datenschutz.html', '/css/style.css', '/konto/tor.js', '/bilder/symbol.svg', '/bilder/favicon-32.png', '/bilder/favicon-48.png', '/bilder/icon-180.png']);   // was die Anmeldeseite braucht
-for (const pfad of ['index.html', 'konto/tor.html', 'konto/tor.js', 'datenschutz.html', 'manifest.webmanifest', ...['css', 'js', 'bilder'].flatMap(o => readdirSync(new URL(o, ORT)).map(d => `${o}/${d}`))]) {
+// Was die Anmeldeseite braucht. Das Manifest, seine Symbole und die Datei für Mitteilungen holt der Browser ohne Cookie
+const OFFEN = new Set(['/datenschutz.html', '/css/style.css', '/konto/tor.js', '/konto/mitteilung.js', '/manifest.webmanifest', ...['symbol.svg', 'favicon-32.png', 'favicon-48.png', 'icon-180.png', 'icon-192.png', 'icon-512.png'].map(d => '/bilder/' + d)]);
+for (const pfad of ['index.html', 'konto/tor.html', 'konto/tor.js', 'konto/mitteilung.js', 'datenschutz.html', 'manifest.webmanifest', ...['css', 'js', 'bilder'].flatMap(o => readdirSync(new URL(o, ORT)).map(d => `${o}/${d}`))]) {
   const art = ARTEN[extname(pfad)]; if (!art) continue;
   const roh = readFileSync(new URL(pfad, ORT)), klein = art.startsWith('image/png') ? null : gzipSync(roh);
   seite.set(pfad === 'index.html' ? '/' : '/' + pfad, { art, roh, klein, marke: `"${hash(roh).slice(0, 20)}"` });
@@ -124,7 +126,7 @@ const WEGE = {
   '/anmelden': (req, url) => GOOGLE_DA && losSchicken(GOOGLE.an, 'google', { client_id: U.GOOGLE_ID, redirect_uri: ADRESSE + '/anmelden/zurueck', scope: 'openid', prompt: 'select_account' }, true, url.searchParams.get('freund')?.slice(0, 40)),
 
   async '/anmelden/zurueck'(req, url) {
-    const g = zurueck(req, url, 'google'); if (!g) return { ziel: '/#anmeldung-abgebrochen' };
+    const g = zurueck(req, url, 'google'); if (!g) return { ziel: wer(req) ? '/' : '/#anmeldung-abgebrochen' };   // Web-Apps am iPhone rufen das manchmal zweimal auf
     const r = await holen(GOOGLE.tausch, { code: url.searchParams.get('code'), client_id: U.GOOGLE_ID, client_secret: U.GOOGLE_SECRET, redirect_uri: ADRESSE + '/anmelden/zurueck', grant_type: 'authorization_code', code_verifier: g.pkce });
     if (!r.ok) throw new Error('Google ' + r.status);
     // Die Antwort kommt über eine geschützte Verbindung direkt von Google, die Unterschrift muss deshalb nicht geprüft werden
@@ -199,7 +201,7 @@ function fitnessPruefen(f) {
 const freunde = id => sql('SELECT n.id, n.name FROM freund f JOIN nutzer n ON n.id = f.b WHERE f.a = ? ORDER BY n.name', id);
 const uebersicht = ich => ({
   google: GOOGLE_DA, ich: ich && {
-    id: ich.id, name: ich.name, gastgeber: ich.id === gastgeber(), werte: ich.werte, freunde: freunde(ich.id), strava: { da: STRAVA_DA, verbunden: !!ich.strava, hochladen: !!ich.hochladen },
+    id: ich.id, name: ich.name, gastgeber: ich.id === gastgeber(), werte: ich.werte, ausweis: AUSWEIS, freunde: freunde(ich.id), strava: { da: STRAVA_DA, verbunden: !!ich.strava, hochladen: !!ich.hochladen },
     fahrten: sql(`SELECT f.nutzer, n.name, f.zeit, f.trainings, f.dauer, f.intensitaet, f.belastung, f.sterne, f.watt, f.np, f.hf, f.hfmax, f.fitness, f.kurve IS NOT NULL AS verlauf, CASE WHEN f.nutzer = ? THEN f.strava END AS strava FROM fahrt f JOIN nutzer n ON n.id = f.nutzer
       WHERE f.nutzer = ? OR f.nutzer IN (SELECT b FROM freund WHERE a = ?) ORDER BY f.zeit DESC LIMIT 40`, ich.id, ich.id, ich.id).map(f => ({ ...f, trainings: f.trainings.split(' '), fitness: JSON.parse(f.fitness) })),
     filmtipps: sql('SELECT n.name, n.stand FROM freund f JOIN nutzer n ON n.id = f.b WHERE f.a = ?', ich.id)   // Radfilme der Freunde, nicht ihre eigenen Playlists
@@ -207,6 +209,42 @@ const uebersicht = ich => ({
     woche: sql(`SELECT nutzer, zeit, dauer, belastung FROM fahrt WHERE zeit > ? AND (nutzer = ? OR nutzer IN (SELECT b FROM freund WHERE a = ?))`, Date.now() / 1000 - 16 * 86400, ich.id, ich.id),   // für den Wochenvergleich, die Woche beginnt im Browser
   },
 });
+
+// ---------- Mitteilungen (Web Push): je Gerät freiwillig, wenn ein Freund losfährt ----------
+// Nur an die Dienste der Browser, die Adresse kommt ja aus einem fremden Browser: Chrome, Firefox, Safari, Edge
+const DIENSTE = new RegExp(U.DIENSTE || String.raw`^https://(fcm\.googleapis\.com|jmt17\.google\.com|updates\.push\.services\.mozilla\.com|[\w-]+\.push\.apple\.com|[\w.-]+\.notify\.windows\.com)/`);
+// Damit weist sich der Server dort aus (VAPID, RFC 8292). Der Schlüssel folgt aus SCHLUESSEL, so muss er nirgends liegen
+const eigener = createECDH('prime256v1'); eigener.setPrivateKey(createHash('sha256').update('mitteilung ' + U.SCHLUESSEL).digest());
+const punkt = eigener.getPublicKey(), AUSWEIS = punkt.toString('base64url'), b64 = d => Buffer.from(d).toString('base64url');
+const unterschrift = createPrivateKey({ format: 'jwk', key: { kty: 'EC', crv: 'P-256', d: eigener.getPrivateKey('base64url'), x: b64(punkt.subarray(1, 33)), y: b64(punkt.subarray(33)) } });
+function ausweisen(adresse) {
+  const text = [{ typ: 'JWT', alg: 'ES256' }, { aud: new URL(adresse).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: ADRESSE }].map(x => b64(JSON.stringify(x))).join('.');
+  return `vapid t=${text}.${sign('sha256', text, { key: unterschrift, dsaEncoding: 'ieee-p1363' }).toString('base64url')}, k=${AUSWEIS}`;
+}
+// Nur das Gerät kann sie lesen, nicht der Dienst dazwischen (RFC 8291)
+function verschluesseln(text, g) {
+  const ecdh = createECDH('prime256v1'), offen = ecdh.generateKeys(), seiner = Buffer.from(g.p256dh, 'base64url'), salz = randomBytes(16);
+  const ableiten = (geheim, salz, zweck, laenge) => Buffer.from(hkdfSync('sha256', geheim, salz, zweck, laenge));
+  const geheim = ableiten(ecdh.computeSecret(seiner), Buffer.from(g.auth, 'base64url'), Buffer.concat([Buffer.from('WebPush: info\0'), seiner, offen]), 32);
+  const c = createCipheriv('aes-128-gcm', ableiten(geheim, salz, 'Content-Encoding: aes128gcm\0', 16), ableiten(geheim, salz, 'Content-Encoding: nonce\0', 12));
+  return Buffer.concat([salz, Buffer.of(0, 0, 16, 0, offen.length), offen, c.update(text + '\x02'), c.final(), c.getAuthTag()]);
+}
+// dauer: so viele Sekunden lang lohnt sich die Zustellung noch. Der Aufbau (8030) ist der, den Safari ab iOS 18.4 selbst anzeigt, sonst liest ihn konto/mitteilung.js
+async function mitteilen(g, title, body, dauer, tag) {
+  try {
+    const r = await fetch(g.adresse, { method: 'POST', signal: AbortSignal.timeout(15000), body: verschluesseln(JSON.stringify({ web_push: 8030, notification: { title, body, tag, lang: 'de', navigate: ADRESSE + '/#freunde' } }), g),
+      headers: { Authorization: ausweisen(g.adresse), TTL: String(dauer), Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream' } });
+    if (r.status === 404 || r.status === 410) sql('DELETE FROM geraet WHERE adresse = ?', g.adresse);   // dort abgeschaltet
+    else if (!r.ok) console.error('Mitteilung', new URL(g.adresse).host, r.status, (await r.text()).slice(0, 200));
+    return r.ok;
+  } catch (e) { console.error('Mitteilung', e.message); return false; }
+}
+// Erst nach einer Minute Fahrt und höchstens einmal in drei Stunden. Wer selbst gerade fährt, bekommt nichts
+function losgefahren(ich, { name, D }, rest) {
+  if (D - rest < 60 || ich.gemeldet > Date.now() - 3 * 36e5) return;
+  sql('UPDATE nutzer SET gemeldet = ? WHERE id = ?', Date.now(), ich.id);
+  for (const g of sql('SELECT g.* FROM geraet g JOIN freund f ON f.b = g.nutzer WHERE f.a = ?', ich.id)) if (!faehrt(g.nutzer)) mitteilen(g, `${ich.name} fährt gerade`, `${name}, noch ${Math.ceil(rest / 60)} min`, rest, ich.id);
+}
 
 // Wer gerade fährt und was ihm zugerufen wurde: nur im Speicher, nach 90 s ohne Meldung vergessen
 const live = new Map();                      // Nutzer → { training, rest, am, jubel: [{ von, was }] }
@@ -252,7 +290,8 @@ const API = {
     aktiv = Date.now();
     const jubel = faehrt(ich.id)?.jubel || [], rest = ganz(d.rest, 0, 36000);
     live.delete(ich.id);
-    if (KENNUNGEN.has(d.training) && rest !== null) live.set(ich.id, { training: d.training, rest, am: Date.now(), jubel: [] });
+    const t = TRAININGS.find(t => t.id === d.training);
+    if (t && rest !== null) { live.set(ich.id, { training: t.id, rest, am: Date.now(), jubel: [] }); losgefahren(ich, t, rest); }
     return { jubel };
   },
   'POST /api/live/freunde': ich => ({ faehrt: freunde(ich.id).flatMap(f => { const l = faehrt(f.id); return l ? [{ ...f, training: l.training, rest: Math.max(0, l.rest - Math.round((Date.now() - l.am) / 1000)) }] : []; }) }),
@@ -262,6 +301,15 @@ const API = {
     if (was === null) throw new Fehler(400, 'unbekannt');
     if (l.jubel.length < 10) l.jubel.push({ von: ich.name, was });
   },
+  'POST /api/geraet': async (ich, d) => {    // Mitteilungen auf diesem Gerät, mit probe kommt gleich eine
+    const g = { adresse: String(d.endpoint).slice(0, 1000), p256dh: String(d.keys?.p256dh), auth: String(d.keys?.auth) };
+    try { verschluesseln('', g); } catch { throw new Fehler(400, 'unvollständig'); }
+    if (!DIENSTE.test(g.adresse)) throw new Fehler(400, 'Mitteilungen gehen in diesem Browser nicht');
+    sql('INSERT INTO geraet VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET nutzer = excluded.nutzer, p256dh = excluded.p256dh, auth = excluded.auth', g.adresse, ich.id, g.p256dh, g.auth);
+    sql('DELETE FROM geraet WHERE nutzer = ? AND rowid NOT IN (SELECT rowid FROM geraet WHERE nutzer = ? ORDER BY rowid DESC LIMIT 10)', ich.id, ich.id);
+    if (d.probe && !await mitteilen(g, 'Mitteilungen sind an', 'So meldet sich Rollenkino, wenn ein Freund losfährt.', 60, 'probe')) { geraetWeg(ich, g.adresse); throw new Fehler(502, 'Der Mitteilungsdienst deines Browsers hat nicht angenommen'); }
+  },
+  'POST /api/geraet/weg': (ich, d) => { geraetWeg(ich, String(d.endpoint)); },
   'POST /api/fahrt/weg': (ich, d) => { sql('DELETE FROM fahrt WHERE nutzer = ? AND zeit = ?', ich.id, ganz(d.zeit, 1, 1e11) || 0); },
   'POST /api/einladung': ich => {            // ein Link gilt sieben Tage, auch für mehrere Freunde
     let code = ich.einladung;
@@ -278,6 +326,7 @@ const API = {
   'POST /api/konto/loeschen': async ich => { await stravaTrennen(ich); live.delete(ich.id); sql('DELETE FROM nutzer WHERE id = ?', ich.id); },
   'POST /api/abmelden': ich => { sql('DELETE FROM sitzung WHERE hash = ?', ich.hash); },
 };
+const geraetWeg = (ich, adresse) => sql('DELETE FROM geraet WHERE nutzer = ? AND adresse = ?', ich.id, adresse);
 function einlader(ich, d) {
   const [n] = sql('SELECT id, name FROM nutzer WHERE einladung = ? AND einladung_bis > ?', String(d.code), Date.now());
   if (!n) throw new Fehler(404, 'Der Einladungslink ist abgelaufen');
@@ -331,7 +380,7 @@ createServer(async (req, res) => {
       const fertig = url.pathname.endsWith('/zurueck') ? [keks(START, '', 0)] : [];
       return raus(302, { Location: w.ziel, 'Cache-Control': 'no-store', 'Set-Cookie': [...fertig, ...(w.keks ? [w.keks] : [])] });
     }
-    const weg = { '/': wer(req) ? '/' : '/konto/tor.html', '/tor.js': '/konto/tor.js' }[url.pathname] || url.pathname;
+    const weg = { '/': wer(req) ? '/' : '/konto/tor.html', '/tor.js': '/konto/tor.js', '/mitteilung.js': '/konto/mitteilung.js' }[url.pathname] || url.pathname;
     if (url.pathname !== '/' && !OFFEN.has(weg) && !wer(req)) return raus(302, { Location: FREI, 'Cache-Control': 'no-store' });
     const s = seite.get(weg); if (!s) return raus(404, { 'Content-Type': 'text/plain; charset=utf-8' }, 'Nicht gefunden');
     Object.assign(kopf, { 'Cache-Control': 'no-cache', ETag: s.marke, Vary: 'Accept-Encoding, Cookie' });

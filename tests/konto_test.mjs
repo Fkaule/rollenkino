@@ -1,9 +1,11 @@
-// Prüft Konto, Abgleich, Freunde und Strava gegen ein nachgestelltes Google und Strava
+// Prüft Konto, Abgleich, Freunde, Mitteilungen und Strava gegen nachgestellte Dienste
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { starten, strava } from './nachgestellt.mjs';
+import { starten, strava, mitteilungen } from './nachgestellt.mjs';
 import { zusammen, saeubern } from '../js/abgleich.js';
+import { TRAININGS } from '../js/trainings.js';
 
 // ---------- Regeln des Abgleichs ----------
 const V = 'aaaaaaaaaaa', X = 'bbbbbbbbbbb';
@@ -41,8 +43,8 @@ try {
   assert.equal((await felix.konto()).ich, null);
   const inhalt = async (b, weg) => { const r = await b.geh(weg); return r.status === 200 ? (await r.text()).includes('id="tor"') ? 'Anmeldeseite' : 'Datei' : r.headers.get('location') || r.status; };
   assert.equal(await inhalt(felix, '/'), 'Anmeldeseite');
-  for (const weg of ['/js/app.js', '/index.html', '/manifest.webmanifest', '/konto/tor.html', '/gibtsnicht', '/konto/server.js']) assert.equal(await inhalt(felix, weg), 'https://fkaule.github.io/rollenkino/', weg + ' nur mit Anmeldung');
-  for (const weg of ['/datenschutz.html', '/css/style.css', '/tor.js', '/bilder/symbol.svg']) assert.equal(await inhalt(felix, weg), 'Datei', weg);
+  for (const weg of ['/js/app.js', '/index.html', '/konto/tor.html', '/gibtsnicht', '/konto/server.js']) assert.equal(await inhalt(felix, weg), 'https://fkaule.github.io/rollenkino/', weg + ' nur mit Anmeldung');
+  for (const weg of ['/datenschutz.html', '/css/style.css', '/tor.js', '/bilder/symbol.svg', '/manifest.webmanifest', '/bilder/icon-192.png', '/mitteilung.js']) assert.equal(await inhalt(felix, weg), 'Datei', weg);
   assert.equal((await felix.ruf('stand')).code, 401, 'ohne Anmeldung geht nichts');
   starten.sub = '111'; assert.equal(await felix.kette('/anmelden'), '/#angemeldet');
   assert.deepEqual([await inhalt(felix, '/'), await inhalt(felix, '/js/app.js'), await inhalt(felix, '/konto/server.js')], ['Datei', 'Datei', 404]);
@@ -133,8 +135,37 @@ try {
   const falsch = [{ w: ['<b>', 1, 1] }, { h: [1] }, { z: '029' }, { z: ['0', '2', '4'] }, { s: 0 }, { b: [1, 2] }, { b: [1, 2, 3, 4, '5'] }, { w: Array(401).fill(1), h: Array(401).fill(1), z: '0'.repeat(401) }, { w: [], h: [], z: '' }].map(x => ({ ...kurve, ...x })).concat('x', null);
   for (const [i, k] of falsch.entries()) { await felix.ruf('fahrt', { ...fahrt, zeit: zeit + 10 + i, kurve: k, fitness: { ...fitness, urteil: '<b>' } }); const x = await von(klaus, zeit + 10 + i); assert.deepEqual([x.verlauf, x.fitness], [0, null], `Unsinn ${i}`); await felix.ruf('fahrt/weg', { zeit: zeit + 10 + i }); }
 
+  // Mitteilungen: ein Gerät mit eigenem Schlüssel. Es liest, was ankommt (RFC 8291), und prüft den Ausweis des Servers (RFC 8292)
+  const klausId = (await klaus.konto()).ich.id, { ausweis } = (await felix.konto()).ich, { name, D } = TRAININGS.find(t => t.id === 'sweetspot37');
+  const geraet = an => {
+    const ecdh = createECDH('prime256v1'), mein = ecdh.generateKeys(), auth = randomBytes(16), hkdf = (a, b, c, n) => Buffer.from(hkdfSync('sha256', a, b, c, n));
+    return { endpoint: `http://localhost:8941/geraet/${an}`, keys: { p256dh: mein.toString('base64url'), auth: auth.toString('base64url') }, lies({ kopf, inhalt }) {
+      const [, t, k] = /^vapid t=(\S+), k=(\S+)$/.exec(kopf.authorization), [a, b, c] = t.split('.'), p = Buffer.from(k, 'base64url'), schein = JSON.parse(Buffer.from(b, 'base64url')), xy = [p.subarray(1, 33), p.subarray(33)].map(x => x.toString('base64url'));
+      assert.ok(k === ausweis && verify('sha256', Buffer.from(`${a}.${b}`), { key: createPublicKey({ format: 'jwk', key: { kty: 'EC', crv: 'P-256', x: xy[0], y: xy[1] } }), dsaEncoding: 'ieee-p1363' }, Buffer.from(c, 'base64url')), 'Unterschrift');
+      assert.ok(schein.aud === 'http://localhost:8941' && schein.exp * 1000 > Date.now() && schein.exp * 1000 < Date.now() + 864e5 && kopf['content-encoding'] === 'aes128gcm');
+      const salz = inhalt.subarray(0, 16), ab = 21 + inhalt[20], seiner = inhalt.subarray(21, ab), geheim = hkdf(ecdh.computeSecret(seiner), auth, Buffer.concat([Buffer.from('WebPush: info\0'), mein, seiner]), 32);
+      const d = createDecipheriv('aes-128-gcm', hkdf(geheim, salz, 'Content-Encoding: aes128gcm\0', 16), hkdf(geheim, salz, 'Content-Encoding: nonce\0', 12)); d.setAuthTag(inhalt.subarray(-16));
+      const text = Buffer.concat([d.update(inhalt.subarray(ab, -16)), d.final()]); assert.equal(text.at(-1), 2);
+      const { title, body, navigate } = JSON.parse(text.subarray(0, -1)).notification; return [title, body, navigate.slice(adresse.length), +kopf.ttl];
+    } };
+  };
+  const angekommen = async () => { await new Promise(r => setTimeout(r, 150)); return mitteilungen.da.splice(0); }, uhr = geraet('uhr'), laptop = geraet('laptop');
+  assert.equal((await neu().ruf('geraet', uhr)).code, 401);
+  assert.deepEqual([(await felix.ruf('geraet', { ...uhr, endpoint: 'http://localhost:8930/api/ruhe' })).code, (await felix.ruf('geraet', { ...uhr, keys: { p256dh: 'abc', auth: 'x' } })).code, (await felix.ruf('geraet')).code], [400, 400, 400], 'nur bekannte Dienste, nur mit Schlüssel');
+  assert.equal((await felix.ruf('geraet', { ...uhr, probe: true })).code, 200);
+  assert.deepEqual((await angekommen()).map(uhr.lies), [['Mitteilungen sind an', 'So meldet sich Rollenkino, wenn ein Freund losfährt.', '/#freunde', 60]]);
+  await felix.ruf('geraet', uhr); await klaus.ruf('geraet', laptop); await dritter.ruf('geraet', geraet('fremd')); assert.equal((await angekommen()).length, 0, 'ohne probe kommt nichts');
+  await klaus.ruf('live', { training: 'sweetspot37', rest: D - 30 }); assert.equal((await angekommen()).length, 0, 'die erste Minute noch nicht');
+  await klaus.ruf('live', { training: 'sweetspot37', rest: D - 61 }); await klaus.ruf('live', { training: 'sweetspot37', rest: D - 76 });
+  let da = await angekommen(); assert.deepEqual(da.map(x => x.an), ['uhr'], 'einmal, nur an den Freund'); assert.deepEqual(uhr.lies(da[0]), ['<b>Klaus</b> fährt gerade', `${name}, noch ${Math.ceil((D - 61) / 60)} min`, '/#freunde', D - 61]);
+  await felix.ruf('live', { training: 'sweetspot37', rest: 1000 }); assert.equal((await angekommen()).length, 0, 'wer selbst fährt, bekommt nichts'); await felix.ruf('live'); await klaus.ruf('live');
+  await felix.ruf('geraet', laptop); mitteilungen.code = 410; assert.equal((await felix.ruf('geraet', { ...uhr, probe: true })).code, 502, 'abgelehnt: die Seite erfährt es'); mitteilungen.code = 201; await angekommen();
+  const gemerkt = () => { const d = new DatabaseSync(datei, { readOnly: true }), l = d.prepare('SELECT n.name, g.adresse FROM geraet g JOIN nutzer n ON n.id = g.nutzer ORDER BY 2').all().map(x => [x.name, x.adresse.split('/').pop()]); d.close(); return l; };
+  assert.deepEqual(gemerkt().map(x => x[1]), ['fremd', 'laptop'], 'abgelehnte Geräte sind vergessen'); assert.equal(gemerkt()[1][0], 'Felix', 'ein Gerät gehört dem, der dort zuletzt angemeldet war');
+  await klaus.ruf('geraet/weg', laptop); assert.equal(gemerkt().length, 2, 'fremde Geräte kann man nicht abmelden'); await felix.ruf('geraet/weg', laptop); assert.equal(gemerkt().length, 1); await felix.ruf('geraet', uhr);
+
   // Anfeuern: nur Freunde, nur während der Fahrt, jeder Zuruf kommt einmal an
-  const klausId = (await klaus.konto()).ich.id, wer = async b => (await b.ruf('live/freunde')).faehrt;
+  const wer = async b => (await b.ruf('live/freunde')).faehrt;
   assert.deepEqual((await klaus.ruf('live', { training: 'sweetspot37', rest: 600 })).jubel, []);
   assert.deepEqual((await wer(felix)).map(f => [f.id, f.training, f.rest > 595]), [[klausId, 'sweetspot37', true]]);
   assert.deepEqual([await wer(dritter), (await dritter.ruf('live/jubel', { id: klausId, was: 1 })).code], [[], 404], 'Fremde sehen und rufen nichts');
@@ -178,7 +209,7 @@ try {
   await handy.ruf('abmelden'); assert.equal((await handy.konto()).ich, null); assert.ok((await felix.konto()).ich);
   assert.equal((await felix.ruf('konto/loeschen')).code, 200); assert.equal(strava.getrennt, 1); assert.equal((await felix.konto()).ich, null);
   const db = new DatabaseSync(datei, { readOnly: true });
-  for (const [t, sp] of [['nutzer', 'id'], ['fahrt', 'nutzer'], ['sitzung', 'nutzer'], ['freund', 'a']]) assert.equal(db.prepare(`SELECT count(*) AS n FROM ${t} WHERE ${sp} = ?`).get(ersteId).n, 0, t + ' ist leer');
+  for (const [t, sp] of [['nutzer', 'id'], ['fahrt', 'nutzer'], ['sitzung', 'nutzer'], ['freund', 'a'], ['geraet', 'nutzer']]) assert.equal(db.prepare(`SELECT count(*) AS n FROM ${t} WHERE ${sp} = ?`).get(ersteId).n, 0, t + ' ist leer');
 } finally { ende(); }
 
 // ---------- Datenbank von vor der Belastung: die Spalten kommen dazu, alte Fahrten bekommen den Wert aus dem Plan ----------
@@ -195,4 +226,4 @@ try {
   assert.ok(a.belastung > 35 && a.belastung < 50 && b.belastung === 0, `nachgerechnet: ${a.belastung}, ${b.belastung}`);
   assert.deepEqual([a.sterne, a.watt, a.hfmax, a.strava, a.kurve, a.fitness], [4, 170, 165, '77', null, null], 'alles Übrige bleibt');
 } finally { alt.ende(); }
-console.log('Konto, Abgleich, Freunde und Strava: alles in Ordnung');
+console.log('Konto, Abgleich, Freunde, Mitteilungen und Strava: alles in Ordnung');

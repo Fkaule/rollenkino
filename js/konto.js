@@ -97,6 +97,7 @@ export async function liveMelden(training, rest) {
 }
 let regung = Date.now();                     // sieht längere Zeit niemand hin, fragt die Seite nicht weiter, dann darf der Server schlafen
 for (const art of ['pointerdown', 'pointermove', 'keydown', 'scroll']) addEventListener(art, () => { const lange = Date.now() - regung > 6e5; regung = Date.now(); if (lange) nachsehen(); }, { passive: true });
+const hinsehen = () => { regung = Date.now(); nachsehen(); };
 async function nachsehen() {
   if (!ich?.name || !ich.freunde.length || document.hidden || $('start').hidden) return;
   let liste = [];
@@ -112,8 +113,43 @@ function anfeuernEinrichten() {
     try { await ruf('live/jubel', { id: b.closest('[data-id]').dataset.id, was: +b.dataset.was }); text.textContent = 'Zugerufen'; } catch (e) { text.textContent = e.message; }
     setTimeout(() => { text.textContent = RUFE[b.dataset.was][0]; b.disabled = false; }, 3000);
   });
-  document.addEventListener('visibilitychange', nachsehen);
+  document.addEventListener('visibilitychange', hinsehen);
   setInterval(nachsehen, 30000); nachsehen();
+}
+
+// ---------- Mitteilung, wenn ein Freund losfährt: je Gerät, angezeigt von konto/mitteilung.js ----------
+// rk-mitteilung: hier eingeschaltet. Ausschalten nimmt das Gerät nur vom Server: nach einer Abmeldung im Browser lehnt Google eine neue erst einmal ab
+const abo = async () => (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+async function mitteilungAus() { const a = await abo(); if (a) await ruf('geraet/weg', a); localStorage.removeItem('rk-mitteilung'); }
+async function mitteilungEinrichten() {
+  const haken = $('f-mitteilung').querySelector('input'), text = t => { $('f-mitteilung').querySelector('small').textContent = t; };
+  const immer = 'Auf diesem Gerät, höchstens eine je Fahrt. Antippen führt zum Anfeuern.', iPhone = /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  haken.disabled = !('Notification' in window && 'PushManager' in window);
+  if (haken.disabled) return text(iPhone ? 'Auf iPhone und iPad geht das als App: diese Seite in Safari öffnen und anmelden, auf „Teilen“ und „Zum Home-Bildschirm“ tippen, dann Rollenkino von dort öffnen und hier einschalten.' : 'Dieser Browser kann keine Mitteilungen anzeigen.');
+  text(immer);
+  const a = localStorage.getItem('rk-mitteilung') && await abo(); haken.checked = !!a; if (a) ruf('geraet', a).catch(() => {});
+  haken.addEventListener('change', async () => {
+    const an = haken.checked; haken.disabled = true; text('Einen Moment …');
+    try {
+      if (an) {
+        const ja = await Notification.requestPermission();   // als Erstes, sonst gilt der Klick am iPhone nicht mehr
+        if (ja !== 'granted') throw new Error(ja === 'default' ? 'Ohne deine Erlaubnis geht es nicht' : `Mitteilungen sind hier gesperrt. Erlaube sie ${iPhone ? 'in den Einstellungen unter „Mitteilungen“, „Rollenkino“' : 'links neben der Adresse'}`);
+        await navigator.serviceWorker.register('/mitteilung.js');
+        const a = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ich.ausweis });
+        await ruf('geraet', { ...a.toJSON(), probe: true }); localStorage.setItem('rk-mitteilung', '1');
+        text('Gleich kommt eine zur Probe. Nichts gesehen? Dann erlaube sie deinem Browser in den Einstellungen des Systems.' + (iPhone ? '' : ' Am Rechner muss der Browser dafür laufen, nur bei Safari nicht.'));
+      } else { await mitteilungAus(); text(immer); }
+    } catch (e) {
+      haken.checked = !an;
+      text((e.name === 'AbortError' ? 'Der Browser erreicht seinen Mitteilungsdienst nicht. In Brave muss dafür unter „Datenschutz“ der Schalter „Google-Services für Push-Benachrichtigungen“ an sein' : e.message) + '.');
+    }
+    haken.disabled = false;
+  });
+  navigator.serviceWorker.addEventListener('message', e => {   // angetippt, und die Seite war schon offen
+    if (e.data !== 'freunde') return;
+    if (!$('start').hidden && !document.body.classList.contains('angehalten')) app.reiter('freunde');
+    hinsehen();
+  });
 }
 
 // ---------- Anzeige ----------
@@ -131,7 +167,7 @@ function zeigen() {
   $('k-titel').textContent = ich.name ? 'Dein Konto' : 'Willkommen';
   if (document.activeElement !== $('k-form').wer) $('k-form').wer.value = ich.name || $('k-form').wer.value;
   if (ich.name) $('k-form').werte.checked = !!ich.werte;
-  $('k-form').live.checked = sichtbar();
+  $('k-form').live.checked = sichtbar(); $('f-mitteilung').hidden = !ich.freunde.length;
   const s = ich.strava;
   $('k-strava').hidden = !s.da; $('k-strava-an').hidden = s.verbunden; $('k-strava-aus').hidden = !s.verbunden;
   $('k-freunde').innerHTML = ich.freunde.map(f => `<li><b>${sicher(f.name)}</b><button type="button" class="klein" data-weg="${sicher(f.id)}" data-name="${sicher(f.name)}">Entfernen</button></li>`).join('') || '<li class="hinweis">Noch niemand. Schick den Link zum Beispiel per Nachricht.</li>';
@@ -257,7 +293,7 @@ export async function kontoEinrichten(schnitt) {
   await laden();
   const zuletzt = localStorage.getItem('rk-nutzer');
   if (ich && zuletzt !== ich.id) {           // ein anderes Konto als zuletzt in diesem Browser: nichts vermischen
-    if (zuletzt) { tauschen(zuletzt, ich.id); app.leeren(); }
+    if (zuletzt) { tauschen(zuletzt, ich.id); app.leeren(); localStorage.removeItem('rk-mitteilung'); await (await abo())?.unsubscribe(); }
     localStorage.setItem('rk-nutzer', ich.id);
   }
 
@@ -271,10 +307,10 @@ export async function kontoEinrichten(schnitt) {
     tun(() => ruf('ich', { name: form.wer.value, werte: erlaubt() }), e.target.type === 'text' ? 'Name gespeichert.' : '')();
   });
   $('k-strava-aus').addEventListener('click', tun(() => ruf('strava/trennen'), 'Strava ist getrennt.'));
-  $('k-raus').addEventListener('click', tun(async () => { await abgleichen(); await ruf('abmelden'); location.reload(); }));
+  $('k-raus').addEventListener('click', tun(async () => { await abgleichen(); await mitteilungAus(); await ruf('abmelden'); location.reload(); }));
   $('k-loeschen').addEventListener('click', tun(async () => {
     if (!confirm('Konto löschen? Gespeicherte Stellen, Fahrten und Freunde verschwinden vom Server, die Messungen der Analyse auch aus diesem Browser. Das lässt sich nicht rückgängig machen. Was in Strava liegt, bleibt dort.')) return;
-    await ruf('konto/loeschen'); await dateienLoeschen(ich.id).catch(() => {}); for (const k of ['rk-fahrten', ...PERSOENLICH]) localStorage.removeItem(k); location.reload();   // rk-nutzer bleibt: so fängt das nächste Konto hier leer an
+    await mitteilungAus(); await ruf('konto/loeschen'); await dateienLoeschen(ich.id).catch(() => {}); for (const k of ['rk-fahrten', ...PERSOENLICH]) localStorage.removeItem(k); location.reload();   // rk-nutzer bleibt: so fängt das nächste Konto hier leer an
   }));
   $('k-freunde').addEventListener('click', e => { const b = e.target.closest('[data-weg]'); if (b && confirm(`${b.dataset.name} entfernen? Ihr seht dann gegenseitig keine Fahrten mehr.`)) tun(() => ruf('freund/weg', { id: b.dataset.weg }))(); });
   for (const b of document.querySelectorAll('.b-einladen')) b.addEventListener('click', tun(async () => {
@@ -309,6 +345,6 @@ export async function kontoEinrichten(schnitt) {
   if (MELDUNG[marke]) { sagen(MELDUNG[marke]); oeffnen(); }
   else if (ich && !ich.name) oeffnen();
   await abgleichen(); await senden(); await einladung();
-  anfeuernEinrichten();
+  anfeuernEinrichten(); mitteilungEinrichten();
   if (warteliste().length === 0 && ich) laden();
 }

@@ -378,6 +378,7 @@ details.kasten li b { color: var(--text); font-weight: 600; }
 .w-balken b { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); opacity: .6; }
 .w-zahl { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .w-zahl small, .w-vor { color: var(--leise); font-size: 14px; font-weight: 400; white-space: nowrap; }
+#f-mitteilung { margin-bottom: 40px; }
 @media (max-width: 600px) { #f-woche { grid-template-columns: auto 1fr auto; } .w-vor { display: none; } }
 #f-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; margin-top: 16px; }
 .gefahren { position: relative; display: flex; }

@@ -104,6 +104,7 @@
     <header><h2>Diese Woche</h2><button type="button" class="b-einladen">Freunde einladen</button></header>
     <p class="hinweis">1 Stunde an der eigenen FTP sind 100 Punkte, harte Minuten zählen mehr als lockere.</p>
     <div id="f-woche"></div>
+    <label class="haken" id="f-mitteilung" hidden><input type="checkbox"><span><b>Mitteilung, wenn ein Freund losfährt</b><small role="status"></small></span></label>
     <h2>Zuletzt gefahren</h2>
     <div id="f-liste"></div>
   </section>
@@ -285,7 +286,7 @@
   <form id="k-form" hidden>
     <label class="feld">Name, den deine Freunde sehen<input name="wer" type="text" maxlength="30" required autocomplete="nickname"></label>
     <label class="haken"><input name="werte" type="checkbox"><span><b>Freunde sehen meine Watt und meinen Puls</b><small>Je Fahrt Mittelwerte, Höchstpuls, Verlauf und ob deine Fitness besser wird. Ohne Haken bleibt das in deinem Browser, Freunde sehen dann nur Training, Dauer, Intensität, Belastung und Sterne.</small></span></label>
-    <label class="haken"><input name="live" type="checkbox"><span><b>Freunde sehen, wenn ich gerade fahre</b><small>Dann können sie dir etwas zurufen. Sie sehen nur das Training und wie lange es noch dauert. Gilt für dieses Gerät.</small></span></label>
+    <label class="haken"><input name="live" type="checkbox"><span><b>Freunde sehen, wenn ich gerade fahre</b><small>Dann können sie dir etwas zurufen und bekommen auf Wunsch eine Mitteilung, wenn du losfährst. Sie sehen nur das Training und wie lange es noch dauert. Gilt für dieses Gerät.</small></span></label>
     <button id="k-fertig" class="haupt">Los geht’s</button>
     <div id="k-mehr" hidden>
       <div id="k-strava">
