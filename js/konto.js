@@ -12,6 +12,7 @@ const OFFEN = true;                          // zeigt auf Pages und lokal den We
 const $ = id => document.getElementById(id);
 export const sicher = t => String(t).replace(/[&<>"']/g, z => `&#${z.charCodeAt(0)};`);   // Namen stammen von anderen Nutzern
 let ich = null, app = null;                  // app: { stand(), setzen(stand), leeren(), waehlen(training) }
+let privat = null;                           // js/privat.js, eigene Ergänzungen, die nicht im Repo stehen. Fehlt sie, läuft alles ohne
 
 async function ruf(weg, daten = {}, mehr = {}) {
   const r = await fetch('/api/' + weg, { method: 'POST', body: daten instanceof Blob ? daten : JSON.stringify(daten), signal: AbortSignal.timeout(60000), ...mehr });
@@ -57,7 +58,7 @@ const hochladen = async (zeit, datei) => (await ruf(`strava/hochladen?zeit=${zei
 // Nach der Fahrt. echt: kein Simulator und mindestens fünf Minuten, sonst erscheint sie nicht in der Liste
 export async function fahrtFertig(f, werte, echt, datei) {
   if (!ich?.name) return;
-  abgleichen();
+  abgleichen(); privat?.schluss(datei);
   if (echt) {
     dateiAblegen(ich.id, f.zeit, datei).catch(() => {});   // zum späteren Hochladen, siehe wegeZeigen
     const { kurve, fitness, ...zahlen } = werte;
@@ -230,6 +231,7 @@ async function wegeZeigen(f, text = '') {
     else Object.assign(document.createElement('a'), { href: URL.createObjectURL(datei), download: datei.name }).click();
     sagen('In Garmin Connect über <a href="https://connect.garmin.com/modern/import-data" target="_blank" rel="noopener">Daten importieren</a> hochladen.');
   };
+  if (datei) privat?.blatt(datei, sagen);
 }
 async function laden() {
   try { const r = await (await fetch('/api/konto')).json(); ich = r.ich; zeigen.google = r.google; app?.tipps?.(ich?.filmtipps || []); } catch {}
@@ -238,7 +240,7 @@ async function laden() {
 
 // ---------- Mehrere Konten in einem Browser ----------
 // Was nur hier liegt und zur Person gehört, wartet unter ihrer Kennung, bis sie sich wieder anmeldet
-const PERSOENLICH = ['rk-form', 'rk-pulsverlauf', 'rk-fahrtwerte'];
+const PERSOENLICH = ['rk-form', 'rk-pulsverlauf', 'rk-fahrtwerte', 'rk-uhr'];
 function tauschen(alt, neu) {
   for (const k of PERSOENLICH) {
     const hier = localStorage.getItem(k), dort = localStorage.getItem(`${k}-${neu}`);
@@ -296,6 +298,7 @@ export async function kontoEinrichten(schnitt) {
     if (zuletzt) { tauschen(zuletzt, ich.id); app.leeren(); localStorage.removeItem('rk-mitteilung'); await (await abo())?.unsubscribe(); }
     localStorage.setItem('rk-nutzer', ich.id);
   }
+  if (ich) import('./privat.js').then(p => { p.einrichten(); privat = p; }, () => {});
 
   const erlaubt = () => form.werte.checked ? ich.werte || 2 : 0;       // eine Erlaubnis von früher (1) bleibt, wie sie ist
   $('b-konto').addEventListener('click', () => { sagen(''); oeffnen(); });

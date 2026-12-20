@@ -6,3 +6,5 @@ musik/*
 __pycache__/
 meldungen/daten/
 konto/geheim.env
+js/privat.js
+tests/privat_test.mjs

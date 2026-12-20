@@ -3,6 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 npm test >/dev/null
+node tests/privat_test.mjs >/dev/null   # eigene Ergänzungen (js/privat.js) stehen nicht im Repo, ohne sie wird nicht veröffentlicht
 
 # Eine Fahrt meldet sich jede Minute beim Server. Schläft er oder war 150 s lang nichts, fährt niemand.
 RUHE=150
