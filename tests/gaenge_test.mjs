@@ -24,5 +24,6 @@ assert.equal(bits(0), '23 08 ff ff ff ff f');
 assert.deepEqual(t(bits(0), true), aus); assert.deepEqual(t(bits(0x1000), true), plus); assert.deepEqual(t(bits(0x100), true), minus);          // Click v2
 assert.deepEqual(t(bits(0x20), true), minus); assert.deepEqual(t(bits(0x20), false), aus);                                                     // B schaltet nur am Click
 assert.equal(t('15'), null); assert.equal(t('19 10 64'), null); assert.equal(t('23 08 ff'), null);
-assert(gesperrt(Uint8Array.of(0xff, 5, 0, 0xea, 5)) && !gesperrt(Uint8Array.of(0x15)));
+const zustand = (n, ...wert) => Uint8Array.of(0xff, 5, 0, 0xea, 5, 17 + wert.length, 10, 12, ...'ABCDEF123456'.split('').map(c => c.charCodeAt(0)), 16, n, 24, ...wert);
+assert(!gesperrt(zustand(0, 15)) && gesperrt(zustand(1, 0x84, 7)) && !gesperrt(zustand(1, 15).slice(0, 12)) && !gesperrt(Uint8Array.of(0x15)));   // linker Teil des Click v2: erst frei, dann gesperrt
 console.log('Gänge und Zwift-Tasten: alles in Ordnung');

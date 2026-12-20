@@ -61,7 +61,9 @@ async function gurtEinrichten(server) {
 
 // Zwift Click, Play und Ride: anmelden mit „RideOn“, danach melden sie ihre Tasten im Klartext. Click v2 und Play bestehen aus zwei Teilen, jeder wird einzeln verbunden.
 const ZWIFT = '00000001-19ca-4651-86e5-fa29dcdd09d1', ZWIFT_NEU = uuid(0xfc82), zwiftTeil = n => `0000000${n}-19ca-4651-86e5-fa29dcdd09d1`;
-let schaltet = () => {};
+// Click v2: Der rechte Teil allein schläft gut 1 min nach dem letzten Tastendruck ein, egal was man ihm schickt. Ist auch der linke verbunden, bleiben beide wach, solange der
+// linke alle 3 s ein „RideOn“ bekommt. Gemessen vom Projekt zwiftboard, von dort auch die Anmeldung in drei Schritten.
+let schaltet = () => {}, letzter = {}, getan = 0;           // letzter gezählter Druck: { g, k, um }; getan: zuletzt getreten, geschaltet oder verbunden
 export const beiSchalten = f => { schaltet = f; };          // bekommt 1 (schwerer) oder -1 (leichter)
 
 async function schalterEinrichten(server, g) {
@@ -71,16 +73,29 @@ async function schalterEinrichten(server, g) {
   g.tasten = { plus: false, minus: false };  // die zuletzt gemeldeten, für jedes Teil einmal: so schaltet auch ein doppelt angemeldeter Leser nur einmal
   const lesen = e => {
     const v = e.target.value, d = new Uint8Array(v.buffer, v.byteOffset, v.byteLength), t = tasten(d, click);
+    if (d[0] === 0xff) g.links = true;       // so meldet sich nur der linke Teil des Click v2
     if (gesperrt(d)) { werte.gesperrt = true; melde(); }
     if (!t) return;
-    for (const [k, r] of [['plus', 1], ['minus', -1]]) if (t[k] && !g.tasten[k]) { werte.taste = r > 0 ? '+' : '−'; schaltet(r); melde(); }   // gehalten kommt dieselbe Meldung immer wieder: nur der Druck zählt
+    const um = performance.now();
+    for (const [k, r] of [['plus', 1], ['minus', -1]]) {
+      if (!t[k] || g.tasten[k]) continue;    // gehalten kommt dieselbe Meldung immer wieder: nur der Druck zählt
+      getan = um;
+      if (letzter.k === k && letzter.g !== g && um - letzter.um < 500) continue;   // der linke Teil des Click v2 meldet jede Taste des rechten noch einmal
+      letzter = { g, k, um }; werte.taste = r > 0 ? '+' : '−'; schaltet(r); melde();
+    }
     g.tasten = t;
   };
   druck.addEventListener('characteristicvaluechanged', lesen); antwort.addEventListener('characteristicvaluechanged', lesen);
   await druck.startNotifications(); await antwort.startNotifications();
-  const gruss = [...'RideOn'].map(c => c.charCodeAt(0));
-  await (await dienst.getCharacteristic(zwiftTeil(3))).writeValueWithoutResponse(Uint8Array.from(neu && click ? [...gruss, 2, 3] : gruss));
-  werte.gesperrt = false;
+  const gruss = [...'RideOn'].map(c => c.charCodeAt(0)), an = await dienst.getCharacteristic(zwiftTeil(3)), schreiben = b => an.writeValueWithoutResponse(Uint8Array.from(b));
+  if (neu && click) {
+    for (const b of [[...gruss, 2, 3], [0, 8, 0], [0, 8, 16]]) { await schreiben(b); await warte(100); }
+    getan = performance.now(); clearInterval(g.takt);
+    g.takt = setInterval(() => {
+      if (werte.watt) getan = performance.now();
+      if (performance.now() - getan < 6e5) schreiben(gruss).catch(() => {});   // 10 min nach dem letzten Tritt dürfen sie schlafen, sonst wäre die Batterie bald leer
+    }, 3000);
+  } else await schreiben(gruss);
 }
 
 // Gerät wählen (Fenster des Browsers), einrichten und verbunden halten
@@ -122,7 +137,9 @@ function halten(g, einrichten) {
   // connect() scheitert dann oder antwortet nie mehr, und nur das Auswahlfenster findet es wieder. Dafür gibt es in der Fahrt einen Knopf.
   let sucht = false;
   dev.addEventListener('gattserverdisconnected', async () => {
-    if (g.bereit) { g.weg = performance.now(); merke(feld + ' weg'); }
+    clearInterval(g.takt);
+    if (g.links) werte.gesperrt = false;
+    if (g.bereit) { g.weg = performance.now(); merke(feld + (g.links ? ' links' : '') + ' weg'); }
     if (feld === 'trainer') { punkt = null; werte.erg = false; }
     if (feld === 'gurt') werte.hf = null;    // sonst bliebe die letzte Zahl stehen und zählte weiter
     setzen('');

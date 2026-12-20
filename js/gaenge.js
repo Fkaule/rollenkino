@@ -61,5 +61,7 @@ export function tasten(d, click) {
   } catch {}
   return null;
 }
-// Der linke Teil des Click v2 verstummt, wenn er länger nicht mit Zwift verbunden war
-export const gesperrt = d => d[0] === 0xff && d[1] === 0x05 && d[2] === 0x00 && (d[3] === 0xea || d[3] === 0xfa);
+// Der linke Teil des Click v2 meldet seinen Zustand (Feld 2): erst 0, nach rund 50 s 1, dann sind seine Tasten gesperrt. War er in den letzten 24 h mit der Zwift-App verbunden, bleibt es bei 0
+export function gesperrt(d) {
+  try { return [0xff, 5, 0, 0xea, 5].every((b, i) => d[i] === b) && felder(d, 6)[2] === 1; } catch { return false; }
+}

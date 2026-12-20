@@ -192,6 +192,8 @@ function startZeigen() {
 }
 
 // Kacheln für Trainer und Pulsgurt: verbunden zeigen sie den laufenden Messwert
+const OHNE = 'Ohne Trainer startet ein Simulator zum Ausprobieren.';
+let hinweisVor = OHNE;
 function geraeteZeigen() {
   const kachel = (id, name, art, wert) => {
     const b = $(id); b.classList.toggle('an', !!name);
@@ -202,9 +204,10 @@ function geraeteZeigen() {
   kachel('b-gurt', werte.gurt, '', werte.hf ? Math.round(werte.hf) : '·');
   kachel('b-schaltung', werte.schaltung, werte.taste ? '' : ', drücke + oder − zum Testen', werte.taste || '·');
   if (!werte.schaltung) $('b-schaltung').querySelector('small').textContent = 'Zwift Click, Play oder Ride';
-  if (werte.trainer) $('g-hinweis').textContent = '';
-  if (werte.gesperrt) $('g-hinweis').textContent = 'Zwift hat diesen Teil des Click gesperrt. Verbinde ihn einmal kurz in der Zwift-App (geht ohne Abo), schließe Zwift und verbinde ihn hier neu. Oder nimm nur den rechten Teil: + schaltet hoch, B herunter.';
-  else if (/Click|Play/.test(werte.schaltung) && !/Teile/.test(werte.schaltung)) $('g-hinweis').textContent = 'Hat dein Controller zwei Teile, tippe noch einmal auf „Schaltung“ und verbinde den zweiten.';
+  const s = /Teile/.test(werte.schaltung) ? '' : werte.schaltung, hinweis = werte.gesperrt ? 'Zwift hat die Tasten am linken Teil des Click gesperrt. Schalte rechts: + hoch, B herunter. Lass den linken trotzdem verbunden, er hält den rechten wach.'
+    : /Click/.test(s) ? 'Hat dein Click zwei Teile, verbinde beide, auch wenn du nur rechts schaltest: Allein schläft der rechte nach gut einer Minute ohne Tastendruck ein. Drück links eine Taste, tippe noch einmal auf „Schaltung“ und wähle den anderen Click.'
+    : /Play/.test(s) ? 'Hat dein Controller zwei Teile, tippe noch einmal auf „Schaltung“ und verbinde den zweiten.' : werte.trainer ? '' : OHNE;
+  if (hinweis !== hinweisVor) $('g-hinweis').textContent = hinweisVor = hinweis;   // nur bei einer Änderung, sonst wäre „Verbinden hat nicht geklappt“ sofort wieder weg
 }
 setInterval(() => { if (!$('start').hidden && (werte.trainer || werte.gurt || werte.schaltung)) geraeteZeigen(); }, 500);
 beiAenderung(startZeigen);
@@ -216,7 +219,7 @@ analyseEinrichten({
 startZeigen(); skalieren(); reiter(location.hash.slice(1), false);
 if (TOUCH) matchMedia('(orientation: landscape)').addEventListener('change', skalieren);   // gedreht: Layout-Breite neu
 
-$('g-hinweis').textContent = 'Ohne Trainer startet ein Simulator zum Ausprobieren.';
+$('g-hinweis').textContent = hinweisVor;
 if (!navigator.bluetooth) {                  // z. B. DuckDuckGo, Safari, Firefox und alle Browser auf iPhone und iPad
   $('g-hinweis').innerHTML = '<b>Dieser Browser kann Trainer und Pulsgurt nicht verbinden.</b> '
     + (/iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && TOUCH)   // das iPad gibt sich als Mac aus
@@ -226,6 +229,7 @@ if (!navigator.bluetooth) {                  // z. B. DuckDuckGo, Safari, Firefo
   $('b-trainer').disabled = $('b-gurt').disabled = $('b-schaltung').disabled = true;
 }
 async function geraetWaehlen(verbinden) {
+  $('g-hinweis').textContent = hinweisVor;   // die Meldung vom letzten Versuch
   try { await verbinden(); }
   catch (err) {
     if (err?.name === 'NotFoundError') return;   // Auswahl abgebrochen
