@@ -42,10 +42,10 @@ function skalieren() {
   // Rechner: die Umschaltpunkte im CSS sehen die echte Fensterbreite, daher zweispaltig mindestens 740 px, einspaltig 360 px lassen
   const w = document.documentElement.clientWidth, zr = Math.min(z, Math.max(1, w / (w > 720 ? 740 : 360)));
   document.documentElement.style.setProperty('--skala', TOUCH ? 1 : zr);
-  // Leiste in der Fahrt: eine Zeile braucht 1700 px, in der kleinen Fassung (bis 1410 px Fenster) 1320, sonst werden es zwei. Die brauchen 920 und 720 px. Der Knopf „Neu verbinden“ braucht 80 mehr
+  // Leiste in der Fahrt: eine Zeile braucht 1375 px, in der kleinen Fassung (bis 1410 px Fenster) 1130, sonst werden es zwei. Die brauchen 920 und 720 px. Der Knopf „Neu verbinden“ braucht 80 mehr
   S.leiste = TOUCH ? 1 : Math.min(z, Math.max(1, w / (w > 1410 ? 920 : 720)));
   document.documentElement.style.setProperty('--leiste', S.leiste);
-  $('leiste').classList.toggle('zwei', !TOUCH && w / S.leiste < (w > 1410 ? 1700 : 1320) + ($('k-neu').hidden ? 0 : 80));
+  $('leiste').classList.toggle('zwei', !TOUCH && w / S.leiste < (w > 1410 ? 1375 : 1130) + ($('k-neu').hidden ? 0 : 80));
   $('g-wert').textContent = $('z-skala').textContent = `${Math.round(z * 100)} %`;
   if (TOUCH) {                               // Layout-Breite selbst setzen: mit device-width bliebe sie gleich und man müsste seitlich wischen
     const quer = matchMedia('(orientation: landscape)').matches, lang = Math.max(screen.width, screen.height), kurz = Math.min(screen.width, screen.height);
@@ -125,9 +125,10 @@ addEventListener('popstate', () => {
 // ---------- Startseite ----------
 const FILTER = ['Alle', ...KATEGORIEN, 'Bewertet'];
 $('kategorien').innerHTML = FILTER.map(k => `<button class="chip" data-k="${k}">${k}</button>`).join('');
-$('kategorien').addEventListener('click', e => {
+for (const id of ['kategorien', 'trainings']) $(id).addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   E.kategorie = b.dataset.k; sichern(); startZeigen();
+  if (id === 'trainings') $('programm').scrollIntoView();   // „alle 9“ über einer Reihe: die Liste ist jetzt kürzer
 });
 $('laengen').innerHTML = [['Jede Länge', ''], ...LAENGEN.map(l => [l[0], l[0]])].map(([name, l]) => `<button class="chip" data-l="${l}">${name}</button>`).join('');
 $('laengen').addEventListener('click', e => {
@@ -139,6 +140,14 @@ $('trainings').addEventListener('click', e => {
   E.training = b.dataset.id; sichern(); startZeigen();
 });
 
+const karte = w => `
+  <button class="training" data-id="${w.id}">
+    <b>${w.name}</b>
+    <span>${Math.round(w.D / 60)} min${note(w.id) ? ` · <span class="note">★ ${note(w.id).toFixed(1).replace('.', ',')}</span>` : ''}</span>
+    <span class="stufe" title="${STUFEN[w.stufe]}">${[1, 2, 3, 4, 5].map(k => `<i style="--k:${k}"${k > w.stufe ? ' class="leer"' : ''}></i>`).join('')}</span>
+    <svg viewBox="0 -15 ${w.D} 175" preserveAspectRatio="none">${profil(w)}</svg>
+  </button>`;
+let karten = '';
 function trainingsZeigen() {
   const [, von, bis] = LAENGEN.find(l => l[0] === E.laenge) || ['', 0, Infinity];
   const liste = (E.kategorie === 'Alle' ? TRAININGS
@@ -146,23 +155,28 @@ function trainingsZeigen() {
     : TRAININGS.filter(w => w.kat === E.kategorie)).filter(w => w.D > von * 60 && w.D <= bis * 60);
   for (const b of $('kategorien').children) b.classList.toggle('gewaehlt', b.dataset.k === E.kategorie);
   for (const b of $('laengen').children) b.classList.toggle('gewaehlt', b.dataset.l === E.laenge);
-  $('trainings').innerHTML = liste.map(w => `
-  <button class="training${w.id === E.training ? ' gewaehlt' : ''}" data-id="${w.id}">
-    <svg viewBox="0 -15 ${w.D} 175" preserveAspectRatio="none">${profil(w)}</svg>
-    <b>${w.name}</b>
-    <span>${Math.round(w.D / 60)} min${note(w.id) ? ` · <span class="note">★ ${note(w.id).toFixed(1).replace('.', ',')}</span>` : ''}</span>
-    <span class="stufe" title="${STUFEN[w.stufe]}">${[1, 2, 3, 4, 5].map(k => `<i style="--k:${k}"${k > w.stufe ? ' class="leer"' : ''}></i>`).join('')}</span>
-  </button>`).join('') || `<p class="hinweis">${E.kategorie === 'Bewertet' && !TRAININGS.some(w => note(w.id)) ? 'Noch kein Training bewertet. Die Sterne gibt es am Ende jeder Fahrt.' : 'In dieser Länge gibt es hier kein Training.'}</p>`;
-  const w = TRAININGS.find(w => w.id === E.training);      // unten: das gewählte Training
-  $('w-kurve').setAttribute('viewBox', `0 -15 ${w.D} 175`); $('w-kurve').innerHTML = profil(w);
-  $('w-name').textContent = w.name; $('w-text').textContent = `${Math.round(w.D / 60)} min · ${STUFEN[w.stufe]} · ${w.text}`;
+  const neu = !liste.length ? `<p class="hinweis">${E.kategorie === 'Bewertet' && !TRAININGS.some(w => note(w.id)) ? 'Noch kein Training bewertet. Die Sterne gibt es am Ende jeder Fahrt.' : 'In dieser Länge gibt es hier kein Training.'}</p>`
+    : E.kategorie !== 'Alle' ? `<div class="raster">${liste.map(karte).join('')}</div>`
+    : KATEGORIEN.map(k => [k, liste.filter(w => w.kat === k)]).filter(([, l]) => l.length).map(([k, l]) => `<h3>${k}<button class="chip" data-k="${k}">alle ${l.length}</button></h3><div class="regal">${l.map(karte).join('')}</div>`).join('');
+  if (neu !== karten) $('trainings').innerHTML = karten = neu;   // nur bei einer Änderung, sonst sprängen die Reihen beim Auswählen an den Anfang
+  for (const b of $('trainings').querySelectorAll('.training')) b.classList.toggle('gewaehlt', b.dataset.id === E.training);
+  const w = TRAININGS.find(w => w.id === E.training), hoch = Math.max(110, 10 + Math.max(...w.seg.map(s => Math.max(s.a, s.b))));   // auf der Leinwand und unten in der Leiste: das gewählte Training
+  for (const id of ['w-kurve', 'w-licht', 'l-kurve']) { $(id).setAttribute('viewBox', `0 ${160 - hoch} ${w.D} ${hoch}`); $(id).innerHTML = profil(w); }
+  $('w-name').textContent = $('l-name').textContent = w.name; $('w-text').textContent = w.text;
+  $('w-art').textContent = $('l-art').textContent = `${w.kat} · ${Math.round(w.D / 60)} min · ${STUFEN[w.stufe]}`;
   $('w-quelle').hidden = !w.quelle;
   if (w.quelle) { $('w-quelle').textContent = 'nach ' + w.quelle[0]; $('w-quelle').href = w.quelle[1]; }
   if (S.W) {                                 // die Fahrt ist nur angehalten
-    $('los').textContent = w === S.W ? 'Weiterfahren' : 'Wechseln';
+    $('los').textContent = $('l-los').textContent = w === S.W ? 'Weiterfahren' : 'Wechseln';
     $('w-lauf').textContent = w === S.W ? `Angehalten, noch ${uhr(S.W.D - S.t)}` : `Beginnt von vorn, die ${uhr(S.zeit)} bisher bleiben in der Aufzeichnung`;
   }
 }
+
+// Die Leiste unten kommt erst, wenn „Start“ auf der Leinwand nicht mehr zu sehen ist
+new IntersectionObserver(([e]) => $('wahl').classList.toggle('da', !e.isIntersecting)).observe($('los'));
+$('l-los').addEventListener('click', () => $('los').click());
+for (const [knopf, ziel] of [['b-anderes', 'programm'], ['b-filme', 'filme']]) $(knopf).addEventListener('click', () => $(ziel).scrollIntoView({ behavior: 'smooth' }));
+$('einstellungen').open = !E.am;             // offen, bis die eigene FTP eingetragen ist
 
 // Der Film läuft in einem anderen Tab, zum Beispiel bei Netflix: dann kein YouTube, dafür das kleine Fenster (js/klein.js)
 const anderswo = () => GEHT && E.anderswo, quelle = () => anderswo() ? '' : E.quelle;
@@ -186,7 +200,8 @@ function startZeigen() {
   const m = gemerkt(E.quelle);
   $('merker').textContent = (film() ? `Zuerst läuft „${film().titel}“. ` : '') + (!E.quelle.trim() ? film() ? '' : 'Ohne Video läuft nur das Training.'
     : !quelleGueltig(E.quelle) ? 'Das ist keine YouTube-Adresse.'
-    : (m?.titel ? `Zuletzt: ${m.titel}, Minute ${Math.floor(m.zeit / 60)}. ` : '') + 'Gesehenes wird übersprungen, Angefangenes läuft weiter.');
+    : m?.titel ? `Zuletzt: ${m.titel}, Minute ${Math.floor(m.zeit / 60)}.` : E.videoImmer ? '' : 'Vor harten Intervallen geht es aus.');
+  $('kurz').innerHTML = [['FTP', E.ftp + ' W'], ['Pulsgrenze', E.grenze], ['Gewicht', E.gewicht + ' kg'], ['Intensität', E.intensitaet + ' %']].map(([name, wert]) => `<span>${name} <b>${sicher(wert)}</b></span>`).join('');
   const wahl = istPlaylist(E.quelle) ? auswahl(E.quelle).length : 0;
   $('b-auswahl').hidden = !istPlaylist(E.quelle);
   $('b-auswahl').textContent = wahl ? `${wahl} ${wahl === 1 ? 'Video' : 'Videos'} ausgewählt, ändern` : 'Videos auswählen';
@@ -194,7 +209,7 @@ function startZeigen() {
   $('weiter').hidden = !auch.length;
   $('weiter').replaceChildren('Auch angefangen: ', ...auch.map(a => Object.assign(document.createElement('button'), { type: 'button', className: 'klein', textContent: `${a.titel}, Minute ${Math.floor(a.zeit / 60)}`, onclick: () => { if (!istPlaylist(a.quelle)) return filmWaehlen({ id: a.quelle, titel: a.titel, sek: a.zeit + 1200 }); einstellen({ quelle: a.quelle, am: Date.now() }); baldAbgleichen(); startZeigen(); } })));
   $('s-hinweis').textContent = !E.spotify.trim() ? (LOKAL ? 'Sonst spielt der Ordner musik/ oder ein einfacher Takt.' : 'Sonst spielt ein einfacher Takt.')
-    : spotifyGueltig(E.spotify) ? (liedStelle(E.spotify) ? `Geht mit Lied ${liedStelle(E.spotify) + 1} weiter. ` : '') + 'Ganze Lieder nur, wenn du hier bei Spotify angemeldet bist.' : 'Das ist keine Spotify-Adresse.';
+    : spotifyGueltig(E.spotify) ? (liedStelle(E.spotify) ? `Geht mit Lied ${liedStelle(E.spotify) + 1} weiter. ` : '') + 'Ganze Lieder nur mit Anmeldung bei Spotify.' : 'Das ist keine Spotify-Adresse.';
   $('b-vergessen').hidden = !gesehenAnzahl();
   $('b-vergessen').textContent = `Gesehene vergessen (${gesehenAnzahl()})`;
   geraeteZeigen();
@@ -212,7 +227,7 @@ function geraeteZeigen() {
   kachel('b-trainer', werte.trainer, werte.erg ? ', steuert die Leistung' : ', nur Leistung', `${werte.watt ?? '·'} W`);
   kachel('b-gurt', werte.gurt, '', werte.hf ? Math.round(werte.hf) : '·');
   kachel('b-schaltung', werte.schaltung, werte.taste ? '' : ', drücke + oder − zum Testen', werte.taste || '·');
-  if (!werte.schaltung) $('b-schaltung').querySelector('small').textContent = 'Zwift Click, Play oder Ride';
+  if (!werte.schaltung) $('b-schaltung').querySelector('small').textContent = 'Zwift Click oder Play';
   const s = /Teile/.test(werte.schaltung) ? '' : werte.schaltung, hinweis = werte.gesperrt ? 'Zwift hat die Tasten am linken Teil des Click gesperrt. Schalte rechts: + hoch, B herunter. Lass den linken trotzdem verbunden, er hält den rechten wach.'
     : /Click/.test(s) ? 'Hat dein Click zwei Teile, verbinde beide, auch wenn du nur rechts schaltest: Allein schläft der rechte nach gut einer Minute ohne Tastendruck ein. Drück links eine Taste, tippe noch einmal auf „Schaltung“ und wähle den anderen Click.'
     : /Play/.test(s) ? 'Hat dein Controller zwei Teile, tippe noch einmal auf „Schaltung“ und verbinde den zweiten.' : werte.trainer ? '' : OHNE;
@@ -223,7 +238,7 @@ beiAenderung(startZeigen);
 $('b-vergessen').addEventListener('click', () => { if (confirm('Alle Videos wieder als ungesehen behandeln?')) { gesehenVergessen(); abgleichen(); startZeigen(); } });
 analyseEinrichten({
   ftp: () => E.ftp, name: kontoName, abgleichen: abgleichenJetzt,
-  testWaehlen(name) { E.training = TRAININGS.find(w => w.name === name).id; E.kategorie = 'Test'; E.laenge = ''; sichern(); startZeigen(); reiter('training'); $('kategorien').scrollIntoView({ block: 'center' }); },
+  testWaehlen(name) { E.training = TRAININGS.find(w => w.name === name).id; E.kategorie = 'Test'; E.laenge = ''; sichern(); startZeigen(); reiter('training'); },
 });
 startZeigen(); skalieren(); reiter(location.hash.slice(1), false);
 if (TOUCH) matchMedia('(orientation: landscape)').addEventListener('change', skalieren);   // gedreht: Layout-Breite neu
@@ -269,7 +284,7 @@ kontoEinrichten({
   },
   leeren() { videoStandSetzen({ videos: {}, stellen: {}, vergessen: 0 }); bewertungen = {}; filmnoten = {}; E.film = null; einstellen({ quelle: '', spotify: '', ...PERSON, am: 0 }); startZeigen(); analyseZeigen(); },
   tipps(t) { freundTipps = t; filmeZeigen(); },
-  waehlen(id) { E.training = id; E.kategorie = 'Alle'; E.laenge = ''; sichern(); startZeigen(); reiter('training'); document.querySelector('.training.gewaehlt').scrollIntoView({ block: 'center', behavior: 'smooth' }); },
+  waehlen(id) { E.training = id; E.kategorie = 'Alle'; E.laenge = ''; sichern(); startZeigen(); reiter('training'); },
 });
 
 // ---------- Fahrt ----------
@@ -349,7 +364,7 @@ function einstellungen() {
   $('fahrt').hidden = true; $('start').hidden = false;
   document.querySelector('[data-e=intensitaet]').value = Math.round(S.bias * 100);   // so wie gerade gefahren
   document.body.classList.add('angehalten'); startZeigen(); reiter('training', false);
-  $('einstellungen').scrollIntoView();
+  $('einstellungen').open = true; $('einstellungen').scrollIntoView();
 }
 function weiterfahren() {
   if (E.training !== S.W.id) { trainingSetzen(); S.segK = 0; S.grenzen.push(S.punkte.length); }

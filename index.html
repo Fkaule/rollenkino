@@ -25,40 +25,90 @@
   <div id="f-live" hidden></div>
 
   <section id="t-training">
-  <div id="geraete">
-    <button id="b-trainer" class="geraet">
-      <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19"/><circle cx="24" cy="24" r="5"/><path d="M24 5v14M24 29v14M5 24h14M29 24h14"/></svg>
-      <span><b>Trainer</b><small></small></span><em></em>
-    </button>
-    <button id="b-gurt" class="geraet">
-      <svg viewBox="0 0 48 48"><path d="M24 41C10 31 5 24 5 16.500A9.500 9.500 0 0 1 24 13a9.500 9.500 0 0 1 19 3.500C43 24 38 31 24 41Z"/><path d="M6 25h11l4-8 6 14 4-6h11"/></svg>
-      <span><b>Pulsgurt</b><small></small></span><em></em>
-    </button>
-    <button id="b-schaltung" class="geraet">
-      <svg viewBox="0 0 48 48"><rect x="13" y="4" width="22" height="40" rx="11"/><path d="M19 16h10M24 11v10M19 33h10"/></svg>
-      <span><b>Schaltung</b><small></small></span><em></em>
-    </button>
+  <div id="cockpit">
+    <div id="leinwand">
+      <svg id="w-licht" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div>
+        <p id="w-lauf"></p>
+        <p id="w-art"></p>
+        <h2 id="w-name"></h2>
+        <p id="w-satz"><span id="w-text"></span> <a id="w-quelle" target="_blank" rel="noopener" title="Woher der Aufbau stammt"></a></p>
+        <div class="reihe"><button id="los" class="haupt">Start</button><button type="button" id="b-anderes">Anderes Training</button></div>
+        <svg id="w-kurve" preserveAspectRatio="none" aria-hidden="true"></svg>
+      </div>
+    </div>
+    <div id="neben">
+      <div>
+        <div id="geraete">
+          <button id="b-trainer" class="geraet">
+            <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19"/><circle cx="24" cy="24" r="5"/><path d="M24 5v14M24 29v14M5 24h14M29 24h14"/></svg>
+            <span><b>Trainer</b><small></small></span><em></em>
+          </button>
+          <button id="b-gurt" class="geraet">
+            <svg viewBox="0 0 48 48"><path d="M24 41C10 31 5 24 5 16.500A9.500 9.500 0 0 1 24 13a9.500 9.500 0 0 1 19 3.500C43 24 38 31 24 41Z"/><path d="M6 25h11l4-8 6 14 4-6h11"/></svg>
+            <span><b>Pulsgurt</b><small></small></span><em></em>
+          </button>
+          <button id="b-schaltung" class="geraet">
+            <svg viewBox="0 0 48 48"><rect x="13" y="4" width="22" height="40" rx="11"/><path d="M19 16h10M24 11v10M19 33h10"/></svg>
+            <span><b>Schaltung</b><small></small></span><em></em>
+          </button>
+        </div>
+        <p class="hinweis" id="g-hinweis"></p>
+      </div>
+      <div id="quellen">
+        <label for="quelle"><span class="kopf"><img src="bilder/video.svg" alt=""><b>Video</b>
+          <span id="woher"><button type="button" data-w="0">YouTube</button><button type="button" data-w="1">Netflix &amp; Co.</button></span></span>
+          <span id="v-youtube">
+            <input id="quelle" data-e="quelle" type="text" placeholder="YouTube-Playlist oder Video" spellcheck="false">
+            <span class="reihe"><button type="button" id="b-auswahl" hidden></button><button type="button" id="b-filme">Radfilme</button></span>
+            <span class="hinweis"><span id="merker"></span> <button id="b-vergessen" class="klein" hidden></button></span>
+            <span class="hinweis" id="weiter" hidden></span>
+          </span>
+          <span class="hinweis" id="v-anderswo">Öffne den Film in einem anderen Tab. Beim Start kommt ein kleines Fenster mit Zeit, Watt und Puls, das immer vorn bleibt. Vor harten Intervallen steht dort „Film anhalten“, das machst du selbst.</span>
+        </label>
+        <label><span class="kopf"><img src="bilder/musik.svg" alt=""><b>Musik</b><small>spielt, wenn das Video aus ist</small></span>
+          <input id="spotify-adresse" data-e="spotify" type="text" placeholder="Spotify-Playlist, freiwillig" spellcheck="false">
+          <span class="hinweis" id="s-hinweis"></span>
+        </label>
+      </div>
+    </div>
   </div>
-  <p class="hinweis" id="g-hinweis"></p>
 
-  <div id="quellen">
-    <label for="quelle"><span class="kopf"><img src="bilder/video.svg" alt=""><span><b>Video</b>
-      <small>Läuft beim Einfahren, in den Pausen und in leichten Intervallen. Wird es hart oder bleibt der Puls voraussichtlich länger über der Grenze, geht es aus.</small></span></span>
-      <span id="woher"><button type="button" data-w="0">YouTube</button><button type="button" data-w="1">Netflix und andere</button></span>
-      <span id="v-youtube">
-        <input id="quelle" data-e="quelle" type="text" placeholder="YouTube-Playlist oder Video" spellcheck="false">
-        <button type="button" id="b-auswahl" hidden></button>
-        <span class="hinweis"><span id="merker"></span> <button id="b-vergessen" class="klein" hidden></button></span>
-        <span class="hinweis" id="weiter" hidden></span>
-      </span>
-      <span class="hinweis" id="v-anderswo">Öffne den Film in einem anderen Tab. Beim Start kommt ein kleines Fenster mit Zeit, Watt und Puls, das immer vorn bleibt. Vor harten Intervallen steht dort „Film anhalten“, das machst du selbst.</span>
-    </label>
-    <label><span class="kopf"><img src="bilder/musik.svg" alt=""><span><b>Musik</b>
-      <small>Übernimmt, sobald das Video ausgeht: kurz vor dem Intervall, in harten Intervallen und wenn der Puls länger über der Grenze bleibt.</small></span></span>
-      <input id="spotify-adresse" data-e="spotify" type="text" placeholder="Spotify-Playlist, freiwillig" spellcheck="false">
-      <span class="hinweis" id="s-hinweis"></span>
-    </label>
-  </div>
+  <details id="einstellungen">
+    <summary><b>Einstellungen</b><span id="kurz"></span></summary>
+    <div class="bloecke">
+      <div>
+        <div class="block">
+          <h2>Fahrer</h2>
+          <label><span><b>FTP</b><small>Leistung, die du etwa 1 h hältst</small></span><input data-e="ftp" type="number" min="80" max="500"><i>W</i></label>
+          <label><span><b>Pulsgrenze</b><small>Bleibt er voraussichtlich mindestens eine Minute darüber, geht das Video aus. In der Fahrt gestrichelt: der erwartete Puls, hell: ohne Video</small></span><input data-e="grenze" type="number" min="100" max="220"><i>Schläge</i></label>
+          <label><span><b>Gewicht</b></span><input data-e="gewicht" type="number" min="40" max="150"><i>kg</i></label>
+          <label><span><b>Intensität</b><small>Macht das ganze Training leichter oder härter, auch während der Fahrt mit ↑ und ↓</small></span><input data-e="intensitaet" type="number" min="50" max="130" step="5"><i>%</i></label>
+        </div>
+        <div class="block">
+          <h2>Anzeige</h2>
+          <div class="zeile"><span><b>Größe der Anzeige</b><small>Startseite und Leiste, nur auf diesem Gerät<u>. Während der Fahrt unten in der Leiste oder mit den Tasten +&nbsp;und&nbsp;−</u></small></span>
+              <span id="groesse"><button type="button" data-g="-10" aria-label="kleiner">−</button><output id="g-wert"></output><button type="button" data-g="10" aria-label="größer">+</button></span></div>
+        </div>
+      </div>
+      <div>
+        <div class="block">
+          <h2>Video</h2>
+          <label><span><b>Video immer an</b><small>Das Video läuft die ganze Fahrt, auch in harten Intervallen und bei hohem Puls. Die Töne vor jedem Intervall bleiben</small></span><input data-e="videoImmer" type="checkbox"></label>
+          <label><span><b>Video aus ab</b><small>So harte Intervalle fährst du ganz ohne Video, bei leichteren kommt es nach 20 s zurück</small></span><input data-e="videoAus" type="number" min="50" max="200"><i>% FTP</i></label>
+          <label><span><b>Video erst ab</b><small>Ist die Pause kürzer, bleibt das Video bis zum nächsten Intervall aus</small></span><input data-e="pauseMin" type="number" min="0" max="600" step="10"><i>s Pause</i></label>
+        </div>
+        <div class="block">
+          <h2>Trainer</h2>
+          <label><span><b>ERG-Modus</b><small>Der Trainer stellt die Zielleistung selbst ein</small></span><input data-e="erg" type="checkbox"></label>
+          <label><span><b>Virtuelle Gänge</b><small>Für Räder ohne Schaltung, zum Beispiel mit Zwift Cog. Gelten bei voller Kraft und ohne ERG-Modus, schalten mit Zwift Click, Play oder Ride oder mit ↑ und ↓</small></span><input data-e="gaenge" type="checkbox"></label>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <div id="programm"><h2>Trainings</h2><div id="laengen" class="filter"></div><div id="kategorien" class="filter"></div></div>
+  <div id="trainings"></div>
 
   <section id="filme">
     <h2>Radfilme</h2>
@@ -69,37 +119,15 @@
     <button type="button" id="r-andere" hidden>Andere zeigen</button>
   </section>
 
-  <section id="einstellungen">
-    <div class="block">
-      <h2>Fahrer</h2>
-      <label><span><b>FTP</b><small>Leistung, die du etwa 1 h hältst</small></span><input data-e="ftp" type="number" min="80" max="500"><i>W</i></label>
-      <label><span><b>Pulsgrenze</b><small>Bleibt er voraussichtlich mindestens eine Minute darüber, geht das Video aus. In der Fahrt gestrichelt: der erwartete Puls, hell: ohne Video</small></span><input data-e="grenze" type="number" min="100" max="220"><i>Schläge</i></label>
-      <label><span><b>Gewicht</b></span><input data-e="gewicht" type="number" min="40" max="150"><i>kg</i></label>
-    </div>
-    <div class="block">
-      <h2>App</h2>
-      <div class="zeile"><span><b>Größe der Anzeige</b><small>Startseite und Leiste, nur auf diesem Gerät<u>. Während der Fahrt unten in der Leiste oder mit den Tasten + und −</u></small></span>
-        <span id="groesse"><button type="button" data-g="-10" aria-label="kleiner">−</button><output id="g-wert"></output><button type="button" data-g="10" aria-label="größer">+</button></span></div>
-      <label><span><b>Intensität</b><small>Macht das ganze Training leichter oder härter, auch während der Fahrt mit ↑ und ↓</small></span><input data-e="intensitaet" type="number" min="50" max="130" step="5"><i>%</i></label>
-      <label><span><b>Video immer an</b><small>Das Video läuft die ganze Fahrt, auch in harten Intervallen und bei hohem Puls. Die Töne vor jedem Intervall bleiben</small></span><input data-e="videoImmer" type="checkbox"></label>
-      <label><span><b>Video aus ab</b><small>So harte Intervalle fährst du ganz ohne Video, bei leichteren kommt es nach 20 s zurück</small></span><input data-e="videoAus" type="number" min="50" max="200"><i>% FTP</i></label>
-      <label><span><b>Video erst ab</b><small>Ist die Pause kürzer, bleibt das Video bis zum nächsten Intervall aus</small></span><input data-e="pauseMin" type="number" min="0" max="600" step="10"><i>s Pause</i></label>
-      <label><span><b>ERG-Modus</b><small>Der Trainer stellt die Zielleistung selbst ein</small></span><input data-e="erg" type="checkbox"></label>
-      <label><span><b>Virtuelle Gänge</b><small>Für Räder ohne Schaltung, zum Beispiel mit Zwift Cog. Gelten bei voller Kraft und ohne ERG-Modus, schalten mit Zwift Click, Play oder Ride oder mit ↑ und ↓</small></span><input data-e="gaenge" type="checkbox"></label>
-    </div>
-  </section>
-
-  <div id="kategorien" class="filter"></div>
-  <div id="laengen" class="filter"></div>
-  <div id="trainings"></div>
-
-  <p class="hinweis tasten"><span><kbd>Leertaste</kbd>Pause</span><span><kbd>↑</kbd><kbd>↓</kbd>Intensität oder Gang</span><span><kbd>+</kbd><kbd>−</kbd>Größe der Anzeige</span><span><kbd>→</kbd>Abschnitt überspringen</span><span><kbd>N</kbd>Video gesehen, weiter</span><span><kbd>Z</kbd>Überspringen zurücknehmen</span><span><kbd>E</kbd>Einstellungen und Training ändern</span><span><kbd>H</kbd>Leiste aus und ein</span><span><kbd>F</kbd>Vollbild</span><span><kbd>Esc</kbd>beenden</span><span><kbd>P</kbd>Puls hoch (nur Simulator)</span></p>
+  <details id="tasten"><summary>Tasten während der Fahrt</summary>
+  <p class="hinweis"><span><kbd>Leertaste</kbd>Pause</span><span><kbd>↑</kbd><kbd>↓</kbd>Intensität oder Gang</span><span><kbd>+</kbd><kbd>−</kbd>Größe der Anzeige</span><span><kbd>→</kbd>Abschnitt überspringen</span><span><kbd>N</kbd>Video gesehen, weiter</span><span><kbd>Z</kbd>Überspringen zurücknehmen</span><span><kbd>E</kbd>Einstellungen und Training ändern</span><span><kbd>H</kbd>Leiste aus und ein</span><span><kbd>F</kbd>Vollbild</span><span><kbd>Esc</kbd>beenden</span><span><kbd>P</kbd>Puls hoch (nur Simulator)</span></p>
+  </details>
 
   <div id="wahl">
     <div>
-      <svg id="w-kurve" preserveAspectRatio="none"></svg>
-      <p><b id="w-name"></b><span><span id="w-text"></span> <a id="w-quelle" target="_blank" rel="noopener" title="Woher der Aufbau stammt"></a></span><span id="w-lauf"></span></p>
-      <button id="los" class="haupt">Start</button>
+      <svg id="l-kurve" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <p><b id="l-name"></b><span id="l-art"></span></p>
+      <button type="button" id="l-los" class="haupt">Start</button>
     </div>
   </div>
   </section>
@@ -205,32 +233,34 @@
 
 <div id="ende" hidden>
   <div class="karte">
-    <img src="bilder/symbol.svg" alt="">
-    <h1>Geschafft</h1>
-    <p id="e-titel"></p>
-    <p id="e-jubel"></p>
-    <div id="e-zahlen" class="kennzahlen"></div>
-    <p class="hinweis" id="e-datei"></p>
-    <p id="e-strava" role="status" hidden></p>
-    <div class="kasten" id="e-test" hidden>
-      <h2 id="e-testname"></h2>
-      <div id="e-testwerte"></div>
-      <button id="e-ftp" class="haupt"></button>
+    <div id="e-seite">
+      <img id="e-bildvorschau" alt="Bild der Fahrt" hidden>
+      <label class="haken" id="e-bildvideo-zeile" hidden><input id="e-bildvideo" type="checkbox"><span><b>Video im Hintergrund</b></span></label>
+      <button id="e-bild" hidden>Bild teilen</button>
     </div>
-    <div class="kasten" id="e-puls" hidden><div class="kopf"><h2>Heute im Vergleich</h2><span id="e-hf"></span></div><div id="e-lage"></div><p id="e-pulssatz"></p><p id="e-verlauf"></p></div>
-    <div id="e-bewertung"><span>Wie hat dir das Training gefallen?</span><span id="e-sterne"><button data-n="1">★</button><button data-n="2">★</button><button data-n="3">★</button><button data-n="4">★</button><button data-n="5">★</button></span></div>
-    <div id="e-film" hidden><span id="e-filmtitel"></span><span id="e-filmsterne"><button data-n="1">★</button><button data-n="2">★</button><button data-n="3">★</button><button data-n="4">★</button><button data-n="5">★</button></span></div>
-    <div id="e-sichern">
-      <h2>Fahrt speichern</h2>
-      <div class="wege">
+    <div id="e-haupt">
+      <h1>Geschafft</h1>
+      <p id="e-titel"></p>
+      <p id="e-jubel"></p>
+      <div id="e-zahlen" class="kennzahlen"></div>
+      <div class="kasten" id="e-test" hidden>
+        <h2 id="e-testname"></h2>
+        <div id="e-testwerte"></div>
+        <button id="e-ftp" class="haupt"></button>
+      </div>
+      <div class="kasten" id="e-puls" hidden><div class="kopf"><h2>Heute im Vergleich</h2><span id="e-hf"></span></div><div id="e-lage"></div><p id="e-pulssatz"></p><p id="e-verlauf"></p></div>
+      <div id="e-bewertung"><span>Wie hat dir das Training gefallen?</span><span id="e-sterne"><button data-n="1">★</button><button data-n="2">★</button><button data-n="3">★</button><button data-n="4">★</button><button data-n="5">★</button></span></div>
+      <div id="e-film" hidden><span id="e-filmtitel"></span><span id="e-filmsterne"><button data-n="1">★</button><button data-n="2">★</button><button data-n="3">★</button><button data-n="4">★</button><button data-n="5">★</button></span></div>
+      <p class="hinweis" id="e-datei"></p>
+      <p id="e-strava" role="status" hidden></p>
+      <div id="e-sichern" class="wege">
         <div><h3>Strava</h3><button id="e-strava-los" class="haupt" hidden>Zu Strava hochladen</button><a class="knopf" id="e-strava-hand" href="https://www.strava.com/upload/select" target="_blank" rel="noopener">Strava-Upload öffnen</a><small id="e-strava-tipp">Dort die Datei für Garmin und andere hochladen.</small></div>
         <div><h3>Garmin und andere</h3><a class="knopf" id="e-laden">Datei herunterladen</a><button id="e-teilen" hidden>Datei teilen oder sichern</button><button id="e-zeigen" hidden>Datei im Finder zeigen</button><small>FIT-Datei. In Garmin Connect über <a href="https://connect.garmin.com/modern/import-data" target="_blank" rel="noopener">Daten importieren</a>.</small></div>
-        <div><h3>Bild</h3><img id="e-bildvorschau" alt="Bild der Fahrt" hidden><label class="haken" id="e-bildvideo-zeile" hidden><input id="e-bildvideo" type="checkbox"><span><b>Video im Hintergrund</b></span></label><button id="e-bild" hidden>Bild teilen</button><small>Mit Kurve und Kennzahlen, zum Anhängen in Strava oder zum Verschicken.</small></div>
       </div>
-    </div>
-    <div class="reihe">
-      <button class="b-melden">Fehler oder Wunsch melden</button>
-      <button id="e-neu" class="haupt">Neue Fahrt</button>
+      <div class="reihe">
+        <button id="e-neu" class="haupt">Neue Fahrt</button>
+        <button class="b-melden">Fehler oder Wunsch melden</button>
+      </div>
     </div>
   </div>
 </div>

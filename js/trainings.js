@@ -234,5 +234,7 @@ export const farbe = pct => BEREICHE[bereich(pct)][1];
 export const segFarbe = s => farbe(s.fest ? 70 : (s.a + s.b) / 2);   // das gleiche Einfahren bleibt blau, es ist kein Intervall
 
 // Profil als SVG-Inhalt (viewBox 0 0 D 160, y nach unten)
-export const profil = w => w.seg.map(s =>
-  `<polygon fill="${segFarbe(s)}" points="${s.t0},160 ${s.t0},${160 - s.a} ${s.t0 + s.d},${160 - s.b} ${s.t0 + s.d},160"/>`).join('');
+export const profil = w => w.seg.map(s => {
+  const e = s.t0 + s.d, x = e + w.D / 1000;   // reicht ein wenig unter den nächsten Abschnitt, sonst blitzt dazwischen eine Naht
+  return `<polygon fill="${segFarbe(s)}" points="${s.t0},160 ${s.t0},${160 - s.a} ${e},${160 - s.b} ${x},${160 - s.b} ${x},160"/>`;
+}).join('');
