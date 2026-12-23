@@ -180,36 +180,81 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #spotify:empty { display: none; }
 .wert b.warn { color: var(--warn); }
 
-/* Kleines Fenster über einem Film in einem anderen Tab (js/klein.js): alles wächst mit seiner Größe */
-#klein { display: flex; flex-direction: column; justify-content: space-between; padding: 1em 1.2em .9em; font-size: min(2.67vw, 9.4vh); overflow: hidden; user-select: none; }
-#p-zahlen { display: grid; grid-template-columns: 1.4fr 1.3fr 1fr auto; gap: 1em; }
-#p-zahlen b { display: block; font-size: 3.6em; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
-#p-zahlen small { color: var(--leise); font-size: 1.1em; white-space: nowrap; }
+/* Kleines Fenster über einem Film in einem anderen Tab (js/klein.js), in jeder Form zu gebrauchen: sehr flach, Streifen, zwei Zeilen, Block, Säule.
+   --b und --h: so viel em braucht die Anordnung im längsten Fall, daraus folgt die größte Schrift, die passt. Gewechselt wird dort, wo die nächste größere Zahlen erlaubt */
+#klein { --b: 29.8; --h: 8; --zahl: 3.2em; display: flex; flex-direction: column; gap: .55em; padding: .6em 1em; font-size: min(100vw / var(--b), 100vh / var(--h)); line-height: 1.2; overflow: hidden; user-select: none; }
+#p-oben { display: grid; }
+#p-oben > * { grid-area: 1 / 1; }              /* der Aufruf steht dort, wo sonst die Zahlen stehen, daneben bleibt alles liegen */
+#p-zahlen { display: grid; grid-template-columns: 7.8fr 5.9fr 5.2fr 5.2em; gap: .5em 1.2em; }
+#p-zahlen b, #p-ruf b { display: block; font-size: var(--zahl); font-weight: 700; line-height: .95; letter-spacing: -.02em; }
+#p-zahlen small { color: var(--leise); font-size: 1em; white-space: nowrap; }
 #p-rest { color: var(--ton, var(--text)); }
 #p-zahlen .warn { color: var(--warn); }
-#p-unten { position: relative; display: flex; align-items: center; gap: .5em; }
-#p-profil { flex: 1; min-width: 0; height: 2.6em; border-radius: .3em; }
+#p-unten { position: relative; flex: 1; min-height: 0; display: grid; grid-template: "profil rest halt minus wert plus" minmax(0, 1fr) / minmax(0, 1fr) auto auto auto auto auto; align-items: center; gap: .5em; }
+#p-profil { grid-area: profil; width: 100%; height: 100%; border-radius: .3em; }
 #p-weg { fill: var(--grund); opacity: .72; }
 #p-jetzt { stroke: #fff; stroke-width: 2; }
-#p-gesamt { color: var(--leise); margin: 0 .6em; }
-#p-intens { min-width: 3.2em; text-align: center; font-weight: 600; }
-#klein button { font-size: 1em; padding: .45em .95em; }
-#p-meldung { position: absolute; inset: 0; margin: 0; display: none; align-items: center; gap: .6em; background: var(--grund); font-size: 1.25em; font-weight: 600; }
+#p-gesamt { grid-area: rest; color: var(--leise); white-space: nowrap; margin: 0 .3em; }
+#p-intens { grid-area: wert; min-width: 3.1em; text-align: center; font-weight: 600; }
+#klein button { font-size: 1em; line-height: 1.4; padding: .3em .85em; }
+#klein [data-t=" "] { grid-area: halt; }
+#klein [data-t=ArrowDown] { grid-area: minus; }
+#klein [data-t=ArrowUp] { grid-area: plus; }
+#p-meldung { position: absolute; inset: 0; margin: 0; display: none; align-items: center; gap: .6em; background: var(--grund); font-size: .9em; line-height: 1.1; font-weight: 600; }
 #p-meldung.da { display: flex; }
-#p-meldung svg { width: 1.5em; height: 1.5em; fill: var(--akzent); }
-#p-ruf { display: none; line-height: 1.15; }
-#p-ruf b { display: block; font-size: 3em; letter-spacing: -.02em; }
-#p-ruf span { font-size: 1.35em; font-weight: 600; }
+#p-meldung svg { width: 1.5em; height: 1.5em; flex: none; fill: var(--akzent); }
+#p-ruf { display: none; font-weight: 600; }
 #klein.anhalten #p-ruf, #klein.weiter #p-ruf { display: block; }
-#klein.anhalten #p-zahlen, #klein.weiter #p-zahlen { display: none; }
+#klein.weiter #p-zahlen { visibility: hidden; }
+#klein.anhalten #p-zahlen, #klein.anhalten #p-unten { display: none; }
 #klein.anhalten { background: var(--verlauf); justify-content: center; }
 #klein.anhalten #p-ruf { color: #1d0b09; }
 #klein.anhalten #p-ruf b { font-size: 4.4em; }
-#klein.anhalten #p-ruf span { font-size: 1.45em; }
-#klein.anhalten #p-unten { display: none; }
-#klein.fertig { flex-direction: row; align-items: center; }
-#klein.fertig b { font-size: 3em; letter-spacing: -.02em; }
-#klein.fertig button { font-size: 1.4em; padding: .7em 1.4em; }
+#klein.anhalten #p-ruf span { font-size: 1.3em; text-wrap: balance; }
+#klein.fertig { flex-flow: wrap; align-content: center; align-items: center; }
+#klein.fertig b { font-size: 3em; letter-spacing: -.02em; line-height: 1; }
+#klein.fertig button { font-size: 1.4em; }
+@media (min-aspect-ratio: 6/1) {             /* Streifen für den oberen oder unteren Rand */
+  #klein { --b: 44.6; --h: 5.15; --zahl: 3em; flex-direction: row; align-items: center; gap: 1.3em; padding: 0 .9em; }
+  #p-zahlen { grid-template-columns: 7.3em 5.5em 4.9em 4.9em; gap: 1.3em; }
+  #p-unten { height: 4.05em; grid-template: "profil halt halt halt" minmax(0, 1fr) "profil minus wert plus" minmax(0, 1fr) / minmax(0, 1fr) auto auto auto; gap: .25em .3em; }
+  #klein #p-unten button { height: 100%; padding-block: 0; }
+  #p-profil { width: calc(100% - .9em); height: calc(100% - 1.35em); align-self: start; }
+  #p-gesamt { grid-area: profil; align-self: end; margin: 0; }
+  #p-meldung { font-size: 1.1em; }
+  #klein.anhalten { justify-content: flex-start; }
+  #klein.anhalten #p-ruf { display: flex; align-items: center; gap: 1.2em; }
+  #klein.anhalten #p-ruf b { white-space: nowrap; }
+  #klein.anhalten #p-ruf span { font-size: 1.35em; }
+}
+@media (min-aspect-ratio: 16/1) {            /* sehr flach: die Namen neben den Zahlen */
+  #klein { --b: 67; --h: 3; --zahl: 2.4em; }
+  #p-zahlen { grid-template-columns: 12.7em 9.8em 6.6em 7.2em; gap: 1.2em; }
+  #p-zahlen span, #klein.weiter #p-ruf { display: flex; align-items: baseline; gap: .5em; }
+  #p-unten { height: 2.2em; grid-template: "profil rest halt minus wert plus" minmax(0, 1fr) / minmax(0, 1fr) auto auto auto auto auto; gap: .5em; }
+  #p-profil { width: 100%; height: 100%; }
+  #p-gesamt { grid-area: rest; align-self: center; }
+  #p-meldung { font-size: .9em; }
+  #klein.anhalten #p-ruf b { font-size: 2.8em; }
+  #klein.anhalten #p-ruf span { font-size: 1.6em; }
+}
+@media (max-aspect-ratio: 11/5) {            /* Block: zwei mal zwei Zahlen */
+  #klein { --b: 21.2; --h: 16.6; --zahl: 4em; }
+  #p-zahlen { grid-template-columns: 9.7fr 8.1fr; gap: .5em 1em; }
+  #p-unten { grid-template: "profil profil profil profil profil" minmax(0, 1fr) "halt rest minus wert plus" auto / auto 1fr auto auto auto; gap: .4em .3em; }
+  #p-gesamt { text-align: center; margin: 0; }
+  #klein.anhalten #p-ruf b { font-size: 4.7em; }
+  #klein.anhalten #p-ruf span { font-size: 1.6em; }
+}
+@media (max-aspect-ratio: 2/3) {             /* Säule neben dem Film */
+  #klein { --b: 11.8; --h: 31.7; }
+  #p-zahlen { grid-template-columns: 1fr; }
+  #p-unten { grid-template: "profil profil profil" minmax(0, 1fr) "rest rest rest" auto "halt halt halt" auto "minus wert plus" auto / 1fr auto 1fr; }
+  #klein.anhalten #p-ruf b, #klein.weiter #p-ruf b { font-size: 20vw; }
+  #klein.anhalten #p-ruf span { font-size: 10vw; }
+  #klein.fertig b { font-size: 17vw; }
+  #klein.fertig button { font-size: 9vw; }
+}
 
 /* Ende */
 #ende { min-height: 100%; display: grid; place-items: center; padding: 24px; }
