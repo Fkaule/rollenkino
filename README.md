@@ -25,6 +25,7 @@ Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, 
 ## Was es tut
 
 - Trainer über Bluetooth FTMS (Kickr Core): Leistung und Trittfrequenz lesen, im ERG-Modus die Zielleistung setzen.
+- Filme von Netflix, Disney+, aus Mediatheken und anderen: Sie lassen sich nicht einbetten und laufen in einem anderen Tab. Beim Start öffnet Rollenkino ein kleines Fenster mit Zeit, Watt, Puls und Profil, das immer vorn bleibt, auch über einem Film im Vollbild (Document Picture-in-Picture, Chrome und Edge am Rechner). Vor harten Intervallen steht dort „Film anhalten“, danach „Film weiter“. Anhalten muss man selbst, eine Webseite kommt an den anderen Tab nicht heran.
 - Virtuelle Gänge für Räder ohne Schaltung (Zwift Cog), 24 Gänge, bei voller Kraft (FTP-Tests) und ohne ERG-Modus. Schalten mit Zwift Click, Play oder Ride, mit den Pfeiltasten oder den Knöpfen in der Leiste. Im ERG-Modus ändern dieselben Tasten die Intensität.
   - Rechnung (`js/gaenge.js`): aus Trittfrequenz und Gang folgt das Tempo auf einer gedachten Straße mit 1 % Steigung und daraus die Leistung; der Trainer bekommt die Steigung, bei der er im echten Gang genauso viel verlangt. Die echte Übersetzung misst die App aus Tempo und Trittfrequenz des Trainers.
   - Click v2 und Play bestehen aus zwei Teilen, jeder wird einzeln verbunden.
@@ -83,11 +84,11 @@ Geheimnisse bei Fly: `GOOGLE_ID`, `GOOGLE_SECRET`, `STRAVA_ID`, `STRAVA_SECRET`,
 
 ## Trainings
 
-Vorgaben in Prozent der FTP, Bereiche nach Coggan. Die Stufe ist eine Einschätzung. Die ersten 7 min sind in jedem Training gleich, für die Pulsmessung (siehe Analyse).
+Vorgaben in Prozent der FTP, Bereiche nach Coggan. Die Stufe ist eine Einschätzung. Die ersten 7 min sind in jedem Training außer den FTP-Tests gleich, für die Pulsmessung (siehe Analyse).
 
-24 Trainings folgen im Aufbau (Anzahl, Dauer, meist auch Pausen) einer Quelle, die unten auf der Startseite beim gewählten Training verlinkt ist. Die übrigen sind selbst zusammengestellt aus den üblichen Bausteinen des Radtrainings.
+25 Trainings folgen im Aufbau (Anzahl, Dauer, meist auch Pausen) einer Quelle, die unten auf der Startseite beim gewählten Training verlinkt ist. Die übrigen sind selbst zusammengestellt aus den üblichen Bausteinen des Radtrainings.
 
-FTP-Tests (Kategorie „Test“): Rampentest (jede Minute 6 % mehr, FTP = 75 % der besten Minute, endet von selbst, wenn die Leistung 3 s deutlich unter der Vorgabe bleibt), 20-Minuten-Test (95 %), 2 mal 8 Minuten (90 % des Mittels) und der Vier-Werte-Test nach dem Vorbild von Wahoo SYSTM Full Frontal (2 Sprints von 5 s, 5 min, 20 min, 1 min). In Abschnitten mit voller Kraft schaltet der Trainer auf flache Straße (FTMS-Simulation, 1 % Steigung), die Leistung kommt über die Gänge. Am Ende stehen die Werte in Watt und W/kg, die neue FTP übernimmt ein Klick. Simulator-Fahrten werden nicht ausgewertet.
+FTP-Tests (Kategorie „Test“): Rampentest (jede Minute 6 % mehr, FTP = 75 % der besten Minute, endet von selbst, wenn die Leistung 3 s deutlich unter der Vorgabe bleibt), 20-Minuten-Test (95 %), 2 mal 8 Minuten (90 % des Mittels), 3 und 12 Minuten (dazwischen 30 min locker, FTP = 97 % der kritischen Leistung aus beiden) und der Vier-Werte-Test nach dem Vorbild von Wahoo SYSTM Full Frontal (2 Sprints von 5 s, 5 min, 20 min, 1 min). In Abschnitten mit voller Kraft schaltet der Trainer auf flache Straße (FTMS-Simulation, 1 % Steigung), die Leistung kommt über die Gänge. Am Ende stehen die Werte in Watt und W/kg, die neue FTP übernimmt ein Klick. Simulator-Fahrten werden nicht ausgewertet.
 
 | Quelle | Aufbau |
 |---|---|
@@ -99,6 +100,7 @@ FTP-Tests (Kategorie „Test“): Rampentest (jede Minute 6 % mehr, FTP = 75 % d
 | [Stepto u. a. 1999](https://pubmed.ncbi.nlm.nih.gov/10331896/) | 8 mal 4 min |
 | [Gibala u. a. 2012](https://pmc.ncbi.nlm.nih.gov/articles/PMC3381816/) | 10 mal 1 min |
 | [Burgomaster u. a. 2008](https://pmc.ncbi.nlm.nih.gov/articles/PMC2375551/) | 6 mal 30 s |
+| [Simpson und Kordi 2017](https://pubmed.ncbi.nlm.nih.gov/27918663/), Pause nach [Karsten u. a. 2017](https://pubmed.ncbi.nlm.nih.gov/27531664/), FTP daraus nach [Karsten u. a. 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC7862708/) | Test 3 und 12 Minuten |
 | [CTS](https://trainright.com/huge-aerobic-engine-cycling-workouts/) | Tempo und Sweet Spot, 10 bis 60 min je Intervall |
 | [CTS, Zone 2](https://trainright.com/zone-2-training-and-indoor-cycling/) | Trittfrequenz-Wechsel |
 | [Rouvy](https://rouvy.com/blog/sweet-spot-training) | Sweet Spot 2 mal 20, 3 mal 15 min |
@@ -121,10 +123,11 @@ Bei Antritten von 15 s kommt der ERG-Modus kaum hinterher: dafür selbst kräfti
 - `js/gaenge.js`: virtuelle Gänge und Tasten der Zwift-Controller
 - `js/geraete.js`: Bluetooth und Simulator
 - `js/medien.js`: YouTube, Musik, Signaltöne
+- `js/klein.js`: das kleine Fenster für Filme in einem anderen Tab, `js/takt.js`: Taktgeber, damit die Fahrt hinter einem anderen Tab weiterläuft
 - `js/fit.js`: FIT-Export
 - `js/melden.js`: Fenster „Fehler oder Wunsch melden“, ohne Anmeldung
 - `meldungen/`: der Empfänger dazu (kleiner Dienst auf Fly.io, speichert nur die Meldung, keine IP-Adressen); `meldungen/holen.sh` holt und zeigt die Meldungen
 - `server.py`: lokaler Server (nur 127.0.0.1), listet die Musik, speichert die Fahrten
-- `tests/`: `npm install`, dann `npm test`. `fit_test.mjs` prüft den FIT-Export mit Garmins Leser, `puls_test.mjs`, dass das Video genau in den angezeigten Zeiten ausgeht, `form_test.mjs` das Urteil der Analyse an ausgedachten Fahrten, `blatt_test.mjs` Belastung, Verlauf und Zeit je Bereich, `konto_test.mjs` den Server
+- `tests/`: `npm install`, dann `npm test`. `fit_test.mjs` prüft den FIT-Export mit Garmins Leser, `ftp_test.mjs` die Auswertung der FTP-Tests, `puls_test.mjs`, dass das Video genau in den angezeigten Zeiten ausgeht, `form_test.mjs` das Urteil der Analyse an ausgedachten Fahrten, `blatt_test.mjs` Belastung, Verlauf und Zeit je Bereich, `konto_test.mjs` den Server
 
 Ansatz für Bluetooth nach [golden-hour-ride](https://github.com/jamiemarsland/golden-hour-ride) (MIT).

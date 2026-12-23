@@ -13,6 +13,7 @@ import { meldenEinrichten, fehlerMerken } from './melden.js';
 import { auswahlEinrichten, uhr as filmUhr } from './auswahl.js';
 import { filmeEinrichten, filmRest } from './filme.js';
 import { zusammen } from './abgleich.js';
+import { GEHT, kleinOeffnen, kleinZu, kleinZeigen, kleinMelden, kleinEnde } from './klein.js';
 import { kontoEinrichten, abgleichen, abgleichenJetzt, baldAbgleichen, fahrtFertig, bewertet, kontoName, liveMelden, RUFE, sicher } from './konto.js';
 
 const $ = id => document.getElementById(id);
@@ -28,7 +29,7 @@ const vorgabe = l => l.frei ? 'mit voller Kraft' : `bei ${l.min === l.max ? ziel
 // ---------- Einstellungen (bleiben im Browser, mit Konto kommen die aus APP zusätzlich auf den Server, nur ins eigene Konto) ----------
 const APP = ['quelle', 'spotify', 'videoAus', 'pauseMin', 'erg', 'videoImmer', 'ftp', 'gewicht', 'grenze'];
 const PERSON = { ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100 };   // gehört zum Fahrer, ein anderes Konto im selben Browser beginnt wieder so
-const E = { quelle: '', spotify: '', ...PERSON, erg: true, videoImmer: false, bildVideo: false, skala: 100, gaenge: false, videoAus: 106, pauseMin: 90, film: null, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
+const E = { quelle: '', spotify: '', ...PERSON, erg: true, videoImmer: false, anderswo: false, bildVideo: false, skala: 100, gaenge: false, videoAus: 106, pauseMin: 90, film: null, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
 try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } catch {}
 const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
 // Größe der Anzeige, je Gerät. Handy und Tablet: fester Viewport-Zoom, dann wächst alles mit und die Umschaltpunkte im CSS stimmen.
@@ -162,8 +163,13 @@ function trainingsZeigen() {
   }
 }
 
+// Der Film läuft in einem anderen Tab, zum Beispiel bei Netflix: dann kein YouTube, dafür das kleine Fenster (js/klein.js)
+const anderswo = () => GEHT && E.anderswo, quelle = () => anderswo() ? '' : E.quelle;
+$('woher').hidden = !GEHT;
+$('woher').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { einstellen({ anderswo: b.dataset.w === '1' }); startZeigen(); } });
+
 // Der gewählte Radfilm { id, titel, sek } läuft vor der eigenen Playlist, bis er zu Ende gesehen ist
-const film = () => E.film && videoStelle(E.film.id) !== 'x' ? E.film : null;
+const film = () => !anderswo() && E.film && videoStelle(E.film.id) !== 'x' ? E.film : null;
 const filmWaehlen = f => { E.film = f; sichern(); startZeigen(); };
 // Gesehene und bewertete Radfilme; Freunde mit Konto sehen sie als Tipp. sterne 0 = nur gesehen, eine Bewertung bleibt dann stehen
 function filmNotieren(f, sterne) {
@@ -174,6 +180,8 @@ const filmeZeigen = filmeEinrichten({ zeit: videoZeit, gewaehlt: film, waehlen: 
 
 function startZeigen() {
   trainingsZeigen(); filmeZeigen();
+  for (const b of $('woher').children) b.setAttribute('aria-pressed', (b.dataset.w === '1') === anderswo());
+  $('v-youtube').hidden = $('filme').hidden = anderswo(); $('v-anderswo').hidden = !anderswo();
   const m = gemerkt(E.quelle);
   $('merker').textContent = (film() ? `Zuerst läuft „${film().titel}“. ` : '') + (!E.quelle.trim() ? film() ? '' : 'Ohne Video läuft nur das Training.'
     : !quelleGueltig(E.quelle) ? 'Das ist keine YouTube-Adresse.'
@@ -272,6 +280,7 @@ function phasen(W) {
   const liste = [];
   if (E.videoImmer) return liste;
   for (const l of W.laeufe) {
+    if (anderswo() && l.max < E.videoAus) continue;   // für 30 s lohnt es nicht, den Film selbst anzuhalten: hier kommt nur der Hinweis
     const t = Math.max(0, l.t - VORLAUF), ende = l.max >= E.videoAus ? l.ende : Math.min(l.ende, l.t + NACHLAUF), vor = liste[liste.length - 1];
     if (vor && t - vor.ende < E.pauseMin) vor.ende = Math.max(vor.ende, ende); else liste.push({ t, ende });
   }
@@ -317,17 +326,21 @@ $('los').addEventListener('click', () => {
   // Der Download heißt wie das Training. Im Ordner fahrten/ kommt der Zeitpunkt dazu, sonst überschriebe dieselbe Fahrt die vom letzten Mal.
   S.name = `${dateiname()} ${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())} ${zwei(d.getHours())}${zwei(d.getMinutes())}.fit`;
   if (!werte.trainer) simStarten(() => S.pause ? 0 : S.gang ? gangWatt(S.gang, 85, E.gewicht + 9) : S.ziel, E.ftp);
-  $('start').hidden = true; $('fahrt').hidden = false;
+  $('start').hidden = true; $('fahrt').hidden = false; $('fern').hidden = !anderswo();
   if (TOUCH) document.documentElement.requestFullscreen?.().catch(() => {});   // am Handy zählt jeder Pixel; das iPhone kann das nicht
   groessen();
   piep(1, 0.01);                             // weckt den Ton, solange der Klick noch gilt
+  if (anderswo()) kleinAuf();
   musik.laden(E.spotify);
   S.film = film();
-  videoLaden(E.quelle, film()?.id);                      // die Fahrt wartet nicht auf das Video
+  videoLaden(quelle(), film()?.id);                      // die Fahrt wartet nicht auf das Video
   wach();
   S.zuletzt = performance.now();
   S.uhr = setInterval(takt, 250);
+  new Worker('js/takt.js').onmessage = () => { if (S.W && document.hidden) takt(); };
 });
+const kleinAuf = () => kleinOeffnen(t => TUN[t](), () => { $('b-klein').hidden = false; }).then(() => { $('b-klein').hidden = true; }, e => fehlerMerken('Kleines Fenster: ' + e.message));
+$('b-klein').addEventListener('click', kleinAuf);
 
 // Unterwegs zurück zur Startseite: die Fahrt hält an, Trainer, Pulsgurt und Aufzeichnung bleiben
 function einstellungen() {
@@ -342,10 +355,11 @@ function weiterfahren() {
   S.phasen = phasen(S.W);                    // „Video aus ab“ und „Video erst ab“ können sich geändert haben
   intensitaet(document.querySelector('[data-e=intensitaet]').value / 100 || S.bias); vorausschau();
   if (!E.erg && !E.gaenge) zielSetzen(null);
-  $('start').hidden = true; $('fahrt').hidden = false;
+  $('start').hidden = true; $('fahrt').hidden = false; $('fern').hidden = !anderswo();
   groessen(); zahlenWege();
   S.film = film() || S.film;
-  musik.wechseln(E.spotify); videoWechseln(E.quelle, film()?.id);
+  musik.wechseln(E.spotify); videoWechseln(quelle(), film()?.id);
+  if (anderswo()) kleinAuf(); else kleinZu();
   S.pauseHand = false; S.zuletzt = performance.now();
   anstossen();
 }
@@ -372,13 +386,14 @@ function takt() {
 
   // Video aus bei Pause, in den Phasen rund um die Intervalle und solange der Puls länger über der Grenze bleibt; Musik läuft bei den letzten beiden
   const laut = !S.pause && !!S.phase, halt = S.pause || laut;
-  if (laut !== S.laut) { S.laut = laut; laut ? musik.an() : musik.aus(); }
+  if (laut !== S.laut) { S.laut = laut; laut ? musik.an() : musik.aus(); S.rufBis = jetzt + (laut ? 1000 * VORLAUF : 6000); }
   if (halt !== S.halt) {                     // das Video läuft weiter, bis es verdeckt ist; zurück startet es sofort
     S.halt = halt; clearTimeout(S.auf);
     if (!halt) video.weiter(); else if (S.pause) video.halt(); else S.auf = setTimeout(() => video.halt(), UEBERGANG * 1000);
     zahlenWege(); anstossen();
   } else if (halt && S.p === 1) video.halt();   // ein Video, das erst jetzt fertig geladen hat, bleibt auch stehen
   if (!$('fahrt').hidden) zeichnen();
+  kleinZeigen({ W: S.W, t: S.t, gross: S.halt, pause: S.pauseHand, ton: S.ton, ruf: S.pause || !(jetzt < S.rufBis) ? '' : laut ? 'anhalten' : 'weiter', grund: S.phase === S.puls && `Dein Puls steigt über ${E.grenze}` });
 }
 
 // Freunden zeigen, dass gerade jemand fährt, und ihre Zurufe nacheinander einblenden. Nach 10 min Pause gilt die Fahrt als verlassen.
@@ -390,6 +405,7 @@ function anfeuern(jetzt) {
   }
   if (!S.jubel.length || jetzt < S.jubelBis) return;
   const { von, was } = S.jubel.shift(); S.jubelBis = jetzt + 1200; S.rufer.add(von);
+  kleinMelden(`${RUFE[was][1]} ${sicher(von)}`, 4000);
   steigen(was, von, 0);
   for (let i = 1; i <= 5; i++) steigen(was, '', i * 160 + Math.random() * 120);
 }
@@ -447,7 +463,7 @@ function fahren(dt) {
     S.sek = sek;
     for (const l of S.W.laeufe) {
       if (l.t - sek >= 1 && l.t - sek <= 3) piep(660, 0.12);
-      if (E.videoImmer && l.t - sek === VORLAUF) melden(`Gleich Intervall ${l.nr}: ${uhr(l.ende - l.t)} ${vorgabe(l)}`, 6000);
+      if ((E.videoImmer || anderswo() && l.max < E.videoAus) && l.t - sek === VORLAUF) melden(`Gleich Intervall ${l.nr}: ${uhr(l.ende - l.t)} ${vorgabe(l)}`, 6000);
       if (l.t === sek) piep(990, 0.5);
       if (l.ende === sek && l.ende - l.t >= 60) piep(440, 0.4);
     }
@@ -702,6 +718,7 @@ function regeln(r) {
   zeichnen();
 }
 function melden(html, ms) {
+  if (ms > 3000) kleinMelden(html, ms);      // kurze bestätigen nur einen Knopfdruck, das zeigt das kleine Fenster selbst
   $('meldung').innerHTML = html; $('meldung').classList.add('da');
   clearTimeout(S.meldung); S.meldung = setTimeout(() => $('meldung').classList.remove('da'), ms);
 }
@@ -798,7 +815,7 @@ async function beenden() {
   const W = S.W; S.W = null; S.id = W.id;
   if (E.erg) zielSetzen(null);
   S.videoId = S.film?.id || video.id();       // für das Bild der Fahrt
-  musik.aus(); video.merken(); video.halt();
+  musik.aus(); video.merken(); video.halt(); kleinEnde();
   if (document.fullscreenElement) document.exitFullscreen();
   $('fahrt').hidden = true; $('ende').hidden = false;
   if (S.live) liveMelden();

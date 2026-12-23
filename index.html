@@ -44,10 +44,14 @@
   <div id="quellen">
     <label><span class="kopf"><img src="bilder/video.svg" alt=""><span><b>Video</b>
       <small>Läuft beim Einfahren, in den Pausen und in leichten Intervallen. Wird es hart oder bleibt der Puls voraussichtlich länger über der Grenze, geht es aus.</small></span></span>
-      <input id="quelle" data-e="quelle" type="text" placeholder="YouTube-Playlist oder Video" spellcheck="false">
-      <button type="button" id="b-auswahl" hidden></button>
-      <span class="hinweis"><span id="merker"></span> <button id="b-vergessen" class="klein" hidden></button></span>
-      <span class="hinweis" id="weiter" hidden></span>
+      <span id="woher"><button type="button" data-w="0">YouTube</button><button type="button" data-w="1">Netflix und andere</button></span>
+      <span id="v-youtube">
+        <input id="quelle" data-e="quelle" type="text" placeholder="YouTube-Playlist oder Video" spellcheck="false">
+        <button type="button" id="b-auswahl" hidden></button>
+        <span class="hinweis"><span id="merker"></span> <button id="b-vergessen" class="klein" hidden></button></span>
+        <span class="hinweis" id="weiter" hidden></span>
+      </span>
+      <span class="hinweis" id="v-anderswo">Öffne den Film in einem anderen Tab. Beim Start kommt ein kleines Fenster mit Zeit, Watt und Puls, das immer vorn bleibt. Vor harten Intervallen steht dort „Film anhalten“, das machst du selbst.</span>
     </label>
     <label><span class="kopf"><img src="bilder/musik.svg" alt=""><span><b>Musik</b>
       <small>Übernimmt, sobald das Video ausgeht: kurz vor dem Intervall, in harten Intervallen und wenn der Puls länger über der Grenze bleibt.</small></span></span>
@@ -142,6 +146,7 @@
 <div id="fahrt" hidden>
   <div id="buehne">
     <div id="video"></div>
+    <div id="fern" hidden><p>Starte deinen Film in einem anderen Tab, das kleine Fenster bleibt vorn</p><button type="button" id="b-klein">Kleines Fenster öffnen</button></div>
     <div id="dunkel"></div>
     <div id="schau">
       <div id="s-kopf"></div>

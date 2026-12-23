@@ -46,6 +46,11 @@ button.klein { font-size: 13px; padding: 0; background: none; color: var(--text)
 #quellen .kopf { display: flex; align-items: center; gap: 18px; }
 #quellen .kopf img { width: 46px; height: 46px; flex: none; }
 #quellen .kopf span { display: flex; flex-direction: column; gap: 4px; }
+#woher { align-self: flex-start; display: flex; background: var(--flaeche); border-radius: 99px; padding: 4px; }
+#woher button { background: none; color: var(--leise); font-weight: 600; padding: 7px 18px; }
+#woher button:hover { color: var(--text); }
+#woher [aria-pressed=true] { background: var(--linie); color: var(--text); }
+#v-youtube { display: flex; flex-direction: column; gap: 10px; }
 input[type=text], input[type=number] { font: inherit; font-weight: 400; color: var(--text); background: var(--flaeche); border: 1px solid transparent; border-radius: 12px; padding: 12px 16px; width: 100%; transition: border-color .2s; }
 input::placeholder { color: #6b7a97; }
 input:focus { outline: none; border-color: var(--akzent); }
@@ -101,6 +106,8 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #fahrt { --profil: 84px; height: 100%; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #000; }
 #buehne { flex: 1; position: relative; min-height: 0; }
 #buehne > iframe, #video { width: 100%; height: 100%; display: block; border: 0; background: radial-gradient(circle at 50% 40%, #16203a, #05080f); }
+#fern { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: var(--leise); font-size: 21px; }
+#fern p { margin: 0; }
 #leiste { background: var(--grund); }
 #leiste.aus #zahlen { display: none; }
 #fahrt:has(#leiste.aus) { --profil: 0px; }
@@ -172,6 +179,37 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 #schau iframe { width: 340px; height: 80px; border-radius: 12px; }
 #spotify:empty { display: none; }
 .wert b.warn { color: var(--warn); }
+
+/* Kleines Fenster über einem Film in einem anderen Tab (js/klein.js): alles wächst mit seiner Größe */
+#klein { display: flex; flex-direction: column; justify-content: space-between; padding: 1em 1.2em .9em; font-size: min(2.67vw, 9.4vh); overflow: hidden; user-select: none; }
+#p-zahlen { display: grid; grid-template-columns: 1.4fr 1.3fr 1fr auto; gap: 1em; }
+#p-zahlen b { display: block; font-size: 3.6em; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+#p-zahlen small { color: var(--leise); font-size: 1.1em; white-space: nowrap; }
+#p-rest { color: var(--ton, var(--text)); }
+#p-zahlen .warn { color: var(--warn); }
+#p-unten { position: relative; display: flex; align-items: center; gap: .5em; }
+#p-profil { flex: 1; min-width: 0; height: 2.6em; border-radius: .3em; }
+#p-weg { fill: var(--grund); opacity: .72; }
+#p-jetzt { stroke: #fff; stroke-width: 2; }
+#p-gesamt { color: var(--leise); margin: 0 .6em; }
+#p-intens { min-width: 3.2em; text-align: center; font-weight: 600; }
+#klein button { font-size: 1em; padding: .45em .95em; }
+#p-meldung { position: absolute; inset: 0; margin: 0; display: none; align-items: center; gap: .6em; background: var(--grund); font-size: 1.25em; font-weight: 600; }
+#p-meldung.da { display: flex; }
+#p-meldung svg { width: 1.5em; height: 1.5em; fill: var(--akzent); }
+#p-ruf { display: none; line-height: 1.15; }
+#p-ruf b { display: block; font-size: 3em; letter-spacing: -.02em; }
+#p-ruf span { font-size: 1.35em; font-weight: 600; }
+#klein.anhalten #p-ruf, #klein.weiter #p-ruf { display: block; }
+#klein.anhalten #p-zahlen, #klein.weiter #p-zahlen { display: none; }
+#klein.anhalten { background: var(--verlauf); justify-content: center; }
+#klein.anhalten #p-ruf { color: #1d0b09; }
+#klein.anhalten #p-ruf b { font-size: 4.4em; }
+#klein.anhalten #p-ruf span { font-size: 1.45em; }
+#klein.anhalten #p-unten { display: none; }
+#klein.fertig { flex-direction: row; align-items: center; }
+#klein.fertig b { font-size: 3em; letter-spacing: -.02em; }
+#klein.fertig button { font-size: 1.4em; padding: .7em 1.4em; }
 
 /* Ende */
 #ende { min-height: 100%; display: grid; place-items: center; padding: 24px; }
