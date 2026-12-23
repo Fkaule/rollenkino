@@ -1,6 +1,7 @@
 // Trainings. Jeder Abschnitt: d = Dauer in s, a/b = Start und Ende in % der FTP,
 // art: 'w' Einfahren, 'i' Intervall, 'p' Erholung, 'c' Ausfahren.
 // Tests: frei = mit voller Kraft, der Trainer gibt die Leistung frei (a/b ist dann nur ein Richtwert); mess = was der Abschnitt misst (js/test.js).
+// tipp = Hinweis, der zu Beginn des Abschnitts erscheint.
 
 const sek = m => Math.round(m * 60);
 const i = (m, pct) => ({ d: sek(m), a: pct, b: pct, art: 'i' });
@@ -38,12 +39,12 @@ const QUELLEN = {
   ctsz2: ['CTS, Zone 2 auf der Rolle', 'https://trainright.com/zone-2-training-and-indoor-cycling/'],
   cw: ['Cycling Weekly, Under/Overs', 'https://cyclingweekly.com/fitness/training/cycling-workout-of-the-week-underovers-improve-your-ability-to-recover-while-still-pushing-the-pace-59-mins'],
   gibala: ['Gibala u. a. 2012', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3381816/'],
+  gotti: ['Gotti u. a. 2026', 'https://pubmed.ncbi.nlm.nih.gov/42933463/'],
   helgerud: ['Helgerud u. a. 2007', 'https://pubmed.ncbi.nlm.nih.gov/17414804/'],
   ronnestad20: ['Rønnestad u. a. 2020', 'https://pubmed.ncbi.nlm.nih.gov/31977120/'],
   ronnestad21: ['Rønnestad u. a. 2021', 'https://e-space.mmu.ac.uk/630338/'],
   rouvy: ['Rouvy, Sweet Spot', 'https://rouvy.com/blog/sweet-spot-training'],
   seiler: ['Seiler u. a. 2013', 'https://pubmed.ncbi.nlm.nih.gov/21812820/'],
-  simpson: ['Simpson und Kordi 2017', 'https://pubmed.ncbi.nlm.nih.gov/27918663/'],
   stepto: ['Stepto u. a. 1999', 'https://pubmed.ncbi.nlm.nih.gov/10331896/'],
   wahoo: ['Wahoo SYSTM, Full Frontal', 'https://support.wahoofitness.com/hc/en-us/articles/360021387420'],
   trainerroad: ['TrainerRoad, Over-Under', 'https://www.trainerroad.com/blog/over-under-intervals-the-science-behind-them-and-tips-for-success/'],
@@ -190,8 +191,8 @@ const LISTE = [
     seg: [eintest(5), { d: 120, a: 50, b: 50, art: 'w' }, { d: sek(20), a: 50, b: 170, art: 'i', mess: 'rampe' }, aus(8)] },
   { id: 'test8', kat: 'Test', name: 'Test 2 mal 8 Minuten', stufe: 5, text: '2 mal 8 min mit voller Kraft. FTP = 90 % des Mittels',
     seg: [eintest(6), ...antippen, p(3, 55), voll(8, 105, '8a'), p(10, 50), voll(8, 105, '8b'), aus(8)] },
-  { id: 'kritisch', kat: 'Test', name: 'Test 3 und 12 Minuten', stufe: 5, text: '3 min mit voller Kraft, 30 min locker, 12 min mit voller Kraft. Aus beiden ergibt sich die FTP', nach: 'simpson',   // Pause: Karsten u. a. 2017, 30 min reichen für die kritische Leistung
-    seg: [eintest(6), ...antippen, p(5, 55), voll(3, 125, '3'), p(30, 50), voll(12, 108, '12'), aus(8)] },
+  { id: 'rpo', kat: 'Test', name: 'RPO-Test 1 und 12 Minuten', stufe: 5, text: '1 min mit voller Kraft, 20 min locker, 12 min mit voller Kraft. FTP = Leistung über 12 min minus 5 % der Leistung über 1 min', nach: 'gotti',   // Ablauf ganz wie in der Quelle, auch die drei Antritte im Einfahren; locker heißt dort etwa 100 W
+    seg: [eintest(5), ...mal(3, { d: 15, a: 95, b: 95, art: 'w', tipp: '15 s schnell treten' }, { d: 85, a: 55, b: 55, art: 'w' }), p(2), voll(1, 180, '1'), p(20), voll(12, 109, '12'), aus(8)] },
   { id: 'test20', kat: 'Test', name: '20-Minuten-Test', stufe: 5, text: '20 min mit voller Kraft. FTP = 95 % davon',
     seg: [eintest(6), ...antippen, p(5, 55), voll(20, 100, '20'), aus(10)] },
   { id: 'vierwerte', kat: 'Test', name: 'Vier-Werte-Test', stufe: 5, text: 'Sprint, 5 min, 20 min und 1 min mit voller Kraft, ergibt vier Werte samt FTP', nach: 'wahoo',

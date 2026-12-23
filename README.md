@@ -88,7 +88,7 @@ Vorgaben in Prozent der FTP, Bereiche nach Coggan. Die Stufe ist eine Einschätz
 
 25 Trainings folgen im Aufbau (Anzahl, Dauer, meist auch Pausen) einer Quelle, die unten auf der Startseite beim gewählten Training verlinkt ist. Die übrigen sind selbst zusammengestellt aus den üblichen Bausteinen des Radtrainings.
 
-FTP-Tests (Kategorie „Test“): Rampentest (jede Minute 6 % mehr, FTP = 75 % der besten Minute, endet von selbst, wenn die Leistung 3 s deutlich unter der Vorgabe bleibt), 20-Minuten-Test (95 %), 2 mal 8 Minuten (90 % des Mittels), 3 und 12 Minuten (dazwischen 30 min locker, FTP = 97 % der kritischen Leistung aus beiden) und der Vier-Werte-Test nach dem Vorbild von Wahoo SYSTM Full Frontal (2 Sprints von 5 s, 5 min, 20 min, 1 min). In Abschnitten mit voller Kraft schaltet der Trainer auf flache Straße (FTMS-Simulation, 1 % Steigung), die Leistung kommt über die Gänge. Am Ende stehen die Werte in Watt und W/kg, die neue FTP übernimmt ein Klick. Simulator-Fahrten werden nicht ausgewertet.
+FTP-Tests (Kategorie „Test“): Rampentest (jede Minute 6 % mehr, FTP = 75 % der besten Minute, endet von selbst, wenn die Leistung 3 s deutlich unter der Vorgabe bleibt), 20-Minuten-Test (95 %), 2 mal 8 Minuten (90 % des Mittels), RPO-Test 1 und 12 Minuten (dazwischen 20 min locker, FTP = Leistung über 12 min minus 5 % der Leistung über 1 min) und der Vier-Werte-Test nach dem Vorbild von Wahoo SYSTM Full Frontal (2 Sprints von 5 s, 5 min, 20 min, 1 min). In Abschnitten mit voller Kraft schaltet der Trainer auf flache Straße (FTMS-Simulation, 1 % Steigung), die Leistung kommt über die Gänge. Am Ende stehen die Werte in Watt und W/kg, die neue FTP übernimmt ein Klick. Simulator-Fahrten werden nicht ausgewertet.
 
 | Quelle | Aufbau |
 |---|---|
@@ -100,7 +100,7 @@ FTP-Tests (Kategorie „Test“): Rampentest (jede Minute 6 % mehr, FTP = 75 % d
 | [Stepto u. a. 1999](https://pubmed.ncbi.nlm.nih.gov/10331896/) | 8 mal 4 min |
 | [Gibala u. a. 2012](https://pmc.ncbi.nlm.nih.gov/articles/PMC3381816/) | 10 mal 1 min |
 | [Burgomaster u. a. 2008](https://pmc.ncbi.nlm.nih.gov/articles/PMC2375551/) | 6 mal 30 s |
-| [Simpson und Kordi 2017](https://pubmed.ncbi.nlm.nih.gov/27918663/), Pause nach [Karsten u. a. 2017](https://pubmed.ncbi.nlm.nih.gov/27531664/), FTP daraus nach [Karsten u. a. 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC7862708/) | Test 3 und 12 Minuten |
+| [Gotti u. a. 2026](https://pubmed.ncbi.nlm.nih.gov/42933463/), Ablauf und Messfehler (16 W) nach [DB Endurance](https://dbendurance.com/en/rpo-1-12-test/) | RPO-Test 1 und 12 Minuten |
 | [CTS](https://trainright.com/huge-aerobic-engine-cycling-workouts/) | Tempo und Sweet Spot, 10 bis 60 min je Intervall |
 | [CTS, Zone 2](https://trainright.com/zone-2-training-and-indoor-cycling/) | Trittfrequenz-Wechsel |
 | [Rouvy](https://rouvy.com/blog/sweet-spot-training) | Sweet Spot 2 mal 20, 3 mal 15 min |

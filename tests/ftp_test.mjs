@@ -6,11 +6,12 @@ import { TRAININGS } from '../js/trainings.js';
 // Fahrt durch ein Training, je Abschnitt mit fester Leistung (Watt je mess, sonst 100 W)
 const fahrt = (id, watt, kuerzer = {}) => TRAININGS.find(w => w.id === id).seg.flatMap(s => Array.from({ length: s.d - (kuerzer[s.mess] || 0) }, () => ({ w: watt[s.mess] ?? 100, ...(s.mess && { m: s.mess }) })));
 
-// 3 min 320 W und 12 min 265 W: kritische Leistung (4 · 265 − 320) / 3 = 246,7 W, FTP 97 % davon
-const t = auswerten(fahrt('kritisch', { 3: 320, 12: 265 }));
-assert.equal(t.ftp, 239); assert.deepEqual(t.werte.map(x => x[1]), [320, 265, 247]);
-assert.equal(auswerten(fahrt('kritisch', { 3: 320, 12: 265 }, { 12: 60 })), null, 'zu früh abgebrochen');
-assert.equal(auswerten(fahrt('kritisch', { 3: 250, 12: 265 })), null, 'der kurze Teil war nicht mit voller Kraft');
+// Das Rechenbeispiel von GCN auf Deutsch (youtu.be/t6RgQnn0E6s): 1 min 583 W und 12 min 335 W ergeben 306 W
+const t = auswerten(fahrt('rpo', { 1: 583, 12: 335 }));
+assert.equal(t.ftp, 306); assert.deepEqual(t.werte.map(x => x[1]), [583, 335, 306]);
+assert.equal(auswerten(fahrt('rpo', { 1: 583, 12: 335 }, { 12: 60 })), null, 'zu früh abgebrochen');
+assert.equal(auswerten(fahrt('rpo', { 1: 583, 12: 335 }, { 12: 720 })), null, 'nach der Minute aufgehört');
+assert.equal(auswerten(fahrt('rpo', { 1: 320, 12: 335 })), null, 'die Minute war nicht mit voller Kraft');
 assert.equal(auswerten(fahrt('test20', { 20: 200 })).ftp, 190);
 assert.equal(auswerten(fahrt('test8', { '8a': 210, '8b': 190 })).ftp, 180);
 assert.equal(auswerten(fahrt('vierwerte', { sprint: 700, 5: 260, 20: 200, 1: 380 })).ftp, 190);

@@ -31,6 +31,7 @@ const APP = ['quelle', 'spotify', 'videoAus', 'pauseMin', 'erg', 'videoImmer', '
 const PERSON = { ftp: 200, grenze: 170, gewicht: 75, intensitaet: 100 };   // gehört zum Fahrer, ein anderes Konto im selben Browser beginnt wieder so
 const E = { quelle: '', spotify: '', ...PERSON, erg: true, videoImmer: false, anderswo: false, bildVideo: false, skala: 100, gaenge: false, videoAus: 106, pauseMin: 90, film: null, training: 'sweetspot37', kategorie: 'Alle', laenge: '' };
 try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } catch {}
+if (!TRAININGS.some(w => w.id === E.training)) E.training = 'sweetspot37';   // das gewählte Training gibt es nicht mehr
 const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
 // Größe der Anzeige, je Gerät. Handy und Tablet: fester Viewport-Zoom, dann wächst alles mit und die Umschaltpunkte im CSS stimmen.
 // Rechner (kennt keinen Viewport-Zoom): CSS-zoom über --skala für Startseite, Endseite und Fenster, über --leiste für die Fahrt.
@@ -470,6 +471,7 @@ function fahren(dt) {
     if (S.mess && s.seg.mess === 'puls' && sek === s.seg.t0) {   // je gleichmäßiger, desto genauer
       const { kad } = auswertung(E.ftp); melden(`Pulsmessung: 5 min gleichmäßig treten${kad ? `, am besten mit ${Math.round(kad)} U/min` : ''}`, 8000);
     }
+    if (s.seg.tipp && sek === s.seg.t0) melden(s.seg.tipp, 5000);
   }
 
   // Manche Handys starten das Video erst nach einem Tipp darauf, danach läuft es von selbst
