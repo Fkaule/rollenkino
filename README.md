@@ -53,7 +53,7 @@ Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, 
 
 ## Knöpfe und Tasten während der Fahrt
 
-Unten links in der Leiste: **Pause**, **Ändern** und **Beenden**. „Beenden“ geht jederzeit, zum Beispiel mitten im Ausfahren, und speichert alles bis dahin. „Ändern“ (Taste E) hält die Fahrt an und führt zurück zur Startseite. Dort lassen sich Pulsgrenze, FTP, Video, Musik oder das Training ändern, auch Trainer und Pulsgurt neu verbinden. „Weiterfahren“ macht an derselben Stelle weiter. Ein anderes Training beginnt von vorn, die Aufzeichnung bleibt eine einzige Fahrt.
+In der Leiste: **Pause**, **Ändern** und **Beenden**. „Beenden“ geht jederzeit, zum Beispiel mitten im Ausfahren, und speichert alles bis dahin. „Ändern“ (Taste E) hält die Fahrt an und führt zurück zur Startseite. Dort lassen sich Pulsgrenze, FTP, Video, Musik oder das Training ändern, auch Trainer und Pulsgurt neu verbinden. „Weiterfahren“ macht an derselben Stelle weiter. Ein anderes Training beginnt von vorn, die Aufzeichnung bleibt eine einzige Fahrt.
 
 Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 % (auch über die Knöpfe in der Leiste), Pfeil rechts Abschnitt überspringen, N Video als gesehen abhaken und weiter, Z eins davon zurücknehmen, H Leiste aus und ein, F Vollbild, Esc beenden. Im Simulator setzt P den Puls über die Grenze, zum Ausprobieren des Pulsmodells.
 
@@ -86,7 +86,7 @@ Geheimnisse bei Fly: `GOOGLE_ID`, `GOOGLE_SECRET`, `STRAVA_ID`, `STRAVA_SECRET`,
 
 Vorgaben in Prozent der FTP, Bereiche nach Coggan. Die Stufe ist eine Einschätzung. Die ersten 7 min sind in jedem Training außer den FTP-Tests gleich, für die Pulsmessung (siehe Analyse).
 
-25 Trainings folgen im Aufbau (Anzahl, Dauer, meist auch Pausen) einer Quelle, die unten auf der Startseite beim gewählten Training verlinkt ist. Die übrigen sind selbst zusammengestellt aus den üblichen Bausteinen des Radtrainings.
+25 Trainings folgen im Aufbau (Anzahl, Dauer, meist auch Pausen) einer Quelle, die auf der Startseite beim gewählten Training verlinkt ist. Die übrigen sind selbst zusammengestellt aus den üblichen Bausteinen des Radtrainings.
 
 FTP-Tests (Kategorie „Test“): Rampentest (jede Minute 6 % mehr, FTP = 75 % der besten Minute, endet von selbst, wenn die Leistung 3 s deutlich unter der Vorgabe bleibt), 20-Minuten-Test (95 %), 2 mal 8 Minuten (90 % des Mittels), RPO-Test 1 und 12 Minuten (dazwischen 20 min locker, FTP = Leistung über 12 min minus 5 % der Leistung über 1 min) und der Vier-Werte-Test nach dem Vorbild von Wahoo SYSTM Full Frontal (2 Sprints von 5 s, 5 min, 20 min, 1 min). In Abschnitten mit voller Kraft schaltet der Trainer auf flache Straße (FTMS-Simulation, 1 % Steigung), die Leistung kommt über die Gänge. Am Ende stehen die Werte in Watt und W/kg, die neue FTP übernimmt ein Klick. Simulator-Fahrten werden nicht ausgewertet.
 
