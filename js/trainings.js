@@ -43,6 +43,7 @@ const QUELLEN = {
   ronnestad21: ['Rønnestad u. a. 2021', 'https://e-space.mmu.ac.uk/630338/'],
   rouvy: ['Rouvy, Sweet Spot', 'https://rouvy.com/blog/sweet-spot-training'],
   seiler: ['Seiler u. a. 2013', 'https://pubmed.ncbi.nlm.nih.gov/21812820/'],
+  simpson: ['Simpson und Kordi 2017', 'https://pubmed.ncbi.nlm.nih.gov/27918663/'],
   stepto: ['Stepto u. a. 1999', 'https://pubmed.ncbi.nlm.nih.gov/10331896/'],
   wahoo: ['Wahoo SYSTM, Full Frontal', 'https://support.wahoofitness.com/hc/en-us/articles/360021387420'],
   trainerroad: ['TrainerRoad, Over-Under', 'https://www.trainerroad.com/blog/over-under-intervals-the-science-behind-them-and-tips-for-success/'],
@@ -189,6 +190,8 @@ const LISTE = [
     seg: [eintest(5), { d: 120, a: 50, b: 50, art: 'w' }, { d: sek(20), a: 50, b: 170, art: 'i', mess: 'rampe' }, aus(8)] },
   { id: 'test8', kat: 'Test', name: 'Test 2 mal 8 Minuten', stufe: 5, text: '2 mal 8 min mit voller Kraft. FTP = 90 % des Mittels',
     seg: [eintest(6), ...antippen, p(3, 55), voll(8, 105, '8a'), p(10, 50), voll(8, 105, '8b'), aus(8)] },
+  { id: 'kritisch', kat: 'Test', name: 'Test 3 und 12 Minuten', stufe: 5, text: '3 min mit voller Kraft, 30 min locker, 12 min mit voller Kraft. Aus beiden ergibt sich die FTP', nach: 'simpson',   // Pause: Karsten u. a. 2017, 30 min reichen für die kritische Leistung
+    seg: [eintest(6), ...antippen, p(5, 55), voll(3, 125, '3'), p(30, 50), voll(12, 108, '12'), aus(8)] },
   { id: 'test20', kat: 'Test', name: '20-Minuten-Test', stufe: 5, text: '20 min mit voller Kraft. FTP = 95 % davon',
     seg: [eintest(6), ...antippen, p(5, 55), voll(20, 100, '20'), aus(10)] },
   { id: 'vierwerte', kat: 'Test', name: 'Vier-Werte-Test', stufe: 5, text: 'Sprint, 5 min, 20 min und 1 min mit voller Kraft, ergibt vier Werte samt FTP', nach: 'wahoo',

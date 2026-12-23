@@ -23,6 +23,12 @@ export function auswerten(punkte) {
     if (!da('8a', 430) || !da('8b', 430)) return null;
     return { name: 'Test 2 mal 8 Minuten', ftp: Math.round(0.9 * (b('8a', 480) + b('8b', 480)) / 2), werte: [['Erster Versuch', b('8a', 480), '8 min'], ['Zweiter Versuch', b('8b', 480), '8 min']] };
   }
+  if (w['3'] || w['12']) {                               // kritische Leistung: was von der Arbeit in 12 min nach Abzug der 3 min übrig bleibt, auf die 9 min dazwischen verteilt
+    if (!da('3', 170) || !da('12', 690)) return null;
+    const kurz = b('3', 180), lang = b('12', 720), kritisch = (4 * lang - kurz) / 3;
+    if (kurz <= lang) return null;                       // dann war der kurze Teil nicht mit voller Kraft gefahren
+    return { name: 'Test 3 und 12 Minuten', ftp: Math.round(0.97 * kritisch), werte: [['Kurz', kurz, '3 min'], ['Lang', lang, '12 min'], ['Kritische Leistung', Math.round(kritisch), 'aus beiden']] };   // FTP im Mittel 3 % darunter: Karsten u. a. 2021
+  }
   if (w['20']) return da('20', 1080) ? { name: '20-Minuten-Test', ftp: Math.round(0.95 * b('20', 1200)), werte: [['20 Minuten', b('20', 1200), '20 min']] } : null;
   return null;
 }
