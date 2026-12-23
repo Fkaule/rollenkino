@@ -235,6 +235,6 @@ export const segFarbe = s => farbe(s.fest ? 70 : (s.a + s.b) / 2);   // das glei
 
 // Profil als SVG-Inhalt (viewBox 0 0 D 160, y nach unten)
 export const profil = w => w.seg.map(s => {
-  const e = s.t0 + s.d, x = e + w.D / 1000;   // reicht ein wenig unter den nächsten Abschnitt, sonst blitzt dazwischen eine Naht
+  const e = s.t0 + s.d, x = Math.max(e + w.D / 1000, s.t0 + w.D / 200);   // reicht ein wenig unter den nächsten Abschnitt, sonst blitzt dazwischen eine Naht; Sprints von 5 s bleiben so auf der Karte zu sehen
   return `<polygon fill="${segFarbe(s)}" points="${s.t0},160 ${s.t0},${160 - s.a} ${e},${160 - s.b} ${x},${160 - s.b} ${x},160"/>`;
 }).join('');

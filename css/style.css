@@ -65,6 +65,7 @@ button.klein { font-size: 13px; padding: 0; background: none; color: var(--text)
 .geraet:disabled em, .geraet:disabled:hover em { background: none; padding: 0; color: var(--leise); font-weight: 400; }
 #g-hinweis { margin: 2px 0 0; }
 #g-hinweis:empty { display: none; }
+#g-hinweis a { color: inherit; }
 #g-hinweis.wichtig { margin-top: 10px; font-size: 15px; padding: 14px 18px; border-radius: 14px; background: rgba(255, 99, 69, .14); color: var(--text); }
 #quellen { display: grid; gap: 14px; align-content: start; }
 #quellen label { display: flex; flex-direction: column; gap: 9px; }
@@ -147,7 +148,7 @@ input[type=checkbox]:disabled { opacity: .5; cursor: default; }
 kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--flaeche); border-radius: 6px; padding: 3px 8px; margin-right: 4px; }
 
 /* Leiste unten, solange „Start“ auf der Leinwand nicht zu sehen ist */
-#wahl { position: fixed; z-index: 3; inset: auto 0 0; background: rgba(11, 17, 32, .86); backdrop-filter: blur(18px); border-top: 1px solid var(--linie); transform: translateY(100%); visibility: hidden; transition: transform .25s, visibility .25s; }
+#wahl { position: fixed; z-index: 3; inset: auto 0 0; background: rgba(11, 17, 32, .96); border-top: 1px solid var(--linie); transform: translateY(100%); visibility: hidden; transition: transform .25s, visibility .25s; }
 #wahl.da { transform: none; visibility: visible; }
 #wahl > div { max-width: 1240px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; gap: 22px; }
 #l-kurve { width: 170px; height: 44px; flex: none; }
@@ -312,7 +313,7 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 
 /* Ende */
 #ende { min-height: 100%; display: grid; place-items: center; padding: 36px 28px; }
-#ende .karte { width: 100%; max-width: 1120px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px 48px; }
+#ende .karte { width: 100%; max-width: 1120px; display: flex; flex-wrap: wrap-reverse; align-items: flex-end; gap: 32px 48px; }   /* umgekehrt: ist nebeneinander kein Platz, steht das Bild unter den Zahlen */
 #ende .karte:has(#e-sichern[hidden]) #e-seite { display: none; }
 #e-seite { flex: 1 1 400px; max-width: 440px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 #e-bildvorschau { width: 100%; aspect-ratio: 1; border-radius: 24px; box-shadow: 0 30px 110px -30px rgba(255, 99, 69, .55); }
@@ -526,14 +527,16 @@ details.kasten li b { color: var(--text); font-weight: 600; }
 @media (max-width: 600px) { #f-woche { grid-template-columns: auto 1fr auto; } .w-vor { display: none; } }
 #f-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; margin-top: 16px; }
 .gefahren { position: relative; display: flex; }
-.gefahren > button:first-child { flex: 1; min-width: 0; text-align: left; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 2px; }
-.gefahren svg { width: 100%; height: 40px; margin-bottom: 8px; }
+.gefahren > button:first-child { flex: 1; min-width: 0; overflow: hidden; text-align: left; border-radius: 16px; padding: 14px 16px 0; display: flex; flex-direction: column; gap: 2px; }
+.gefahren > button:first-child:hover { background: #1a2540; }
+.gefahren svg { order: 1; flex: none; width: calc(100% + 32px); height: 62px; margin: auto -16px 0; }
+.gefahren span:last-of-type { margin-bottom: 10px; }
 .gefahren small { color: #ff9a66; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 20px; }
 .gefahren small i { font-style: normal; color: var(--leise); margin-left: 10px; }
 .gefahren b { font-weight: 600; }
 .gefahren span { color: var(--leise); font-size: 14px; }
 .gefahren .note { color: #ff9a66; }
-.gefahren .zu, .gefahren .zu:hover { position: absolute; right: 6px; top: 56px; width: 32px; height: 32px; padding: 0; background: none; color: var(--leise); font-size: 20px; line-height: 1; }
+.gefahren .zu, .gefahren .zu:hover { position: absolute; right: 6px; top: 8px; width: 32px; height: 32px; padding: 0; background: none; color: var(--leise); font-size: 20px; line-height: 1; }
 .gefahren .zu:hover { color: var(--text); }
 
 /* Blatt zu einer Fahrt */
@@ -695,7 +698,7 @@ details.kasten li b { color: var(--text); font-weight: 600; }
   #a-fuss { margin: 18px -18px 0; padding: 12px 18px; gap: 12px; }
   #ende { padding: 24px 16px; }
   #ende h1 { font-size: 40px; }
-  #e-seite { order: 1; max-width: none; }
+  #e-seite { max-width: none; }
   .kennzahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   #e-zahlen:has(div) { grid-template-columns: 1fr 1fr; }
   #e-bewertung, #e-film { flex-direction: column; align-items: flex-start; gap: 6px; }
@@ -719,8 +722,8 @@ button { touch-action: manipulation; }
   #zahlen .links { margin-left: 0; }
 }
 
-/* Handy und Tablet hochkant: die Leiste wird ein Bedienfeld, in der Intervall-Ansicht stehen Watt und Puls unter dem Ring */
-@media (max-width: 900px) and (orientation: portrait) {
+/* Hochkant: am Handy und Tablet wird die Leiste ein Bedienfeld, in der Intervall-Ansicht stehen Watt und Puls überall unter dem Ring */
+@media (max-width: 900px) and (orientation: portrait) and (pointer: coarse) {
   #fahrt { --profil: 68px; }
   #zahlen { grid-template-columns: 1fr auto; gap: 12px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); }
   #zahlen .links b { font-size: 28px; }
@@ -740,6 +743,8 @@ button { touch-action: manipulation; }
   #regler > span { flex-direction: row; align-items: baseline; gap: 10px; }
   #regler small { font-size: 16px; }
   #regler b { font-size: 24px; }
+}
+@media (max-width: 900px) and (orientation: portrait) {
   #kurve { height: 20vh; }
   #schau { inset: 0 0 calc(20vh - var(--profil)); gap: 2vh; }
   #schau:has(iframe) { padding-top: 98px; }
@@ -761,10 +766,12 @@ button { touch-action: manipulation; }
 }
 
 /* niedrig und hochkant, zum Beispiel iPhone mit Adresszeile */
-@media (max-height: 830px) and (max-width: 900px) and (orientation: portrait) {
+@media (max-height: 830px) and (max-width: 900px) and (orientation: portrait) and (pointer: coarse) {
   #fahrt { --profil: 56px; }
   #zahlen { gap: 8px; padding-top: 6px; }
   #regler button { height: 42px; }
+}
+@media (max-height: 830px) and (max-width: 900px) and (orientation: portrait) {
   #kurve { height: 15vh; }
   #schau { inset: 0 0 calc(15vh - var(--profil)); gap: 1.5vh; }
   #s-kopf { font-size: 18px; }
@@ -813,7 +820,15 @@ button { touch-action: manipulation; }
   #zurueck, #b-neu { right: max(12px, var(--rechts)); bottom: 12px; font-size: 16px; padding: 11px 18px 11px 14px; }
   #b-neu { right: auto; left: max(12px, var(--links)); }
   #meldung b { font-size: 22px; }
-  #start { padding-left: max(20px, var(--links)); padding-right: max(20px, var(--rechts)); padding-top: 20px; }
+  #start { padding-left: max(20px, var(--links)); padding-right: max(20px, var(--rechts)); padding-top: 14px; }
+  #start header { margin-bottom: 14px; }
+  #ende { padding: 24px max(28px, var(--rechts)) 24px max(28px, var(--links)); }
+  #ende .karte { column-gap: 32px; }
+  #e-seite { flex-basis: 240px; }
+  #leinwand > div { min-height: 0; padding-top: 20px; }
+  #w-name { margin: 4px 0 6px; font-size: 38px; }
+  #leinwand .reihe { margin: 14px 0 12px; }
+  #w-kurve { flex: none; height: 84px; }
   #wahl > div { padding: 8px max(20px, var(--rechts)) calc(8px + var(--unten)) max(20px, var(--links)); }
   /* zu schmal für die ganze Zeile, gemessen ohne den Rand für die Kamera: erst kleiner, dann ohne Trittfrequenz, dann ohne Ziel.
      Die Grenzen gelten für dreistellige Werte in der iPhone-Schrift, die ist breiter als die in Chrome */

@@ -42,8 +42,8 @@ function skalieren() {
   // Rechner: die Umschaltpunkte im CSS sehen die echte Fensterbreite, daher zweispaltig mindestens 740 px, einspaltig 360 px lassen
   const w = document.documentElement.clientWidth, zr = Math.min(z, Math.max(1, w / (w > 720 ? 740 : 360)));
   document.documentElement.style.setProperty('--skala', TOUCH ? 1 : zr);
-  // Leiste in der Fahrt: eine Zeile braucht 1375 px, in der kleinen Fassung (bis 1410 px Fenster) 1130, sonst werden es zwei. Die brauchen 920 und 720 px. Der Knopf „Neu verbinden“ braucht 80 mehr
-  S.leiste = TOUCH ? 1 : Math.min(z, Math.max(1, w / (w > 1410 ? 920 : 720)));
+  // Leiste in der Fahrt: eine Zeile braucht 1375 px, in der kleinen Fassung (bis 1410 px Fenster) 1130, sonst werden es zwei. Die brauchen 920 und 720 px, darunter schrumpft sie. Der Knopf „Neu verbinden“ braucht 80 mehr
+  S.leiste = TOUCH ? 1 : Math.min(z, w / (w > 1410 ? 920 : 720));
   document.documentElement.style.setProperty('--leiste', S.leiste);
   $('leiste').classList.toggle('zwei', !TOUCH && w / S.leiste < (w > 1410 ? 1375 : 1130) + ($('k-neu').hidden ? 0 : 80));
   $('g-wert').textContent = $('z-skala').textContent = `${Math.round(z * 100)} %`;
