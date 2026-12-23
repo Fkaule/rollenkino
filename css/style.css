@@ -68,18 +68,24 @@ button.klein { font-size: 13px; padding: 0; background: none; color: var(--text)
 #g-hinweis a { color: inherit; }
 #g-hinweis.wichtig { margin-top: 10px; font-size: 15px; padding: 14px 18px; border-radius: 14px; background: rgba(255, 99, 69, .14); color: var(--text); }
 #quellen { display: grid; gap: 14px; align-content: start; }
-#quellen label { display: flex; flex-direction: column; gap: 9px; }
-#quellen .kopf { display: flex; align-items: center; gap: 16px; min-height: 40px; }
+#quellen > * { display: flex; flex-direction: column; gap: 9px; }
+#quellen .kopf { display: flex; align-items: center; gap: 16px; }
 #quellen .kopf img { width: 32px; height: 32px; flex: none; }
 #quellen .kopf small { margin-left: auto; color: var(--leise); font-size: 14px; }
 #quellen .reihe { gap: 8px; }
 #quellen .reihe button { background: var(--linie); font-size: 14.5px; padding: 8px 17px; }
 #quellen .reihe button:hover { background: #2d3d5c; }
-#woher { margin-left: auto; display: flex; background: var(--grund); border-radius: 99px; padding: 4px; }
-#woher button { background: none; color: var(--leise); font-size: 14.5px; font-weight: 600; padding: 6px 14px; }
-#woher button:hover { color: var(--text); }
-#woher [aria-pressed=true] { background: var(--linie); color: var(--text); }
+#woher { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }    /* das Bild zeigt den Unterschied: Leiste unter dem Video oder Fenster über dem Film */
+#woher button { display: flex; flex-direction: column; text-align: left; background: var(--grund); border-radius: 16px; padding: 10px 10px 11px; }
+#woher svg { width: 100%; max-height: 90px; opacity: .55; transition: opacity .2s; }
+#woher text { font-size: 13px; font-weight: 700; fill: var(--text); }
+#woher b { font-size: 15px; line-height: 1.25; margin: 8px 0 2px; }
+#woher small { color: var(--leise); font-size: 13px; line-height: 1.35; }
+#woher [aria-pressed=true] { box-shadow: 0 0 0 2px var(--akzent); }
+#woher [aria-pressed=true] svg, #woher button:hover svg { opacity: 1; }
 #v-youtube { display: flex; flex-direction: column; gap: 9px; }
+#v-anderswo { padding-left: 1.3em; line-height: 1.4; }
+#v-anderswo li + li { margin-top: 5px; }
 input[type=text], input[type=number] { font: inherit; font-weight: 400; color: var(--text); background: var(--grund); border: 1px solid transparent; border-radius: 12px; padding: 11px 15px; width: 100%; text-overflow: ellipsis; transition: border-color .2s; }
 input::placeholder { color: #6b7a97; }
 input:focus { outline: none; border-color: var(--akzent); }
@@ -237,8 +243,9 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 .wert b.warn { color: var(--warn); }
 
 /* Kleines Fenster über einem Film in einem anderen Tab (js/klein.js), in jeder Form zu gebrauchen: sehr flach, Streifen, zwei Zeilen, Block, Säule.
-   --b und --h: so viel em braucht die Anordnung im längsten Fall, daraus folgt die größte Schrift, die passt. Gewechselt wird dort, wo die nächste größere Zahlen erlaubt */
-#klein { --b: 29.8; --h: 8; --zahl: 3.2em; display: flex; flex-direction: column; gap: .55em; padding: .6em 1em; font-size: min(100vw / var(--b), 100vh / var(--h)); line-height: 1.2; overflow: hidden; user-select: none; }
+   --b und --h: so viel em braucht die Anordnung im längsten Fall, daraus folgt die größte Schrift, die passt. Gewechselt wird dort, wo die nächste größere Zahlen erlaubt.
+   Die Leiste darüber gehört Chrome und lässt sich nicht ausschalten. Ihre Farbe ist fest (#202124), der Grund hier ist derselbe, dann wirkt beides wie ein Stück */
+#klein { --grund: #202124; --flaeche: #35363b; --linie: #484a50; --leise: #9aa0a6; --b: 29.8; --h: 8; --zahl: 3.2em; display: flex; flex-direction: column; gap: .55em; padding: .6em 1em; font-size: min(100vw / var(--b), 100vh / var(--h)); line-height: 1.2; overflow: hidden; user-select: none; }
 #p-oben { display: grid; }
 #p-oben > * { grid-area: 1 / 1; }              /* der Aufruf steht dort, wo sonst die Zahlen stehen, daneben bleibt alles liegen */
 #p-zahlen { display: grid; grid-template-columns: 7.8fr 5.9fr 5.2fr 5.2em; gap: .5em 1.2em; }

@@ -56,16 +56,23 @@
         <p class="hinweis" id="g-hinweis"></p>
       </div>
       <div id="quellen">
-        <label for="quelle"><span class="kopf"><img src="bilder/video.svg" alt=""><b>Video</b>
-          <span id="woher"><button type="button" data-w="0">YouTube</button><button type="button" data-w="1">Netflix &amp; Co.</button></span></span>
-          <span id="v-youtube">
-            <input id="quelle" data-e="quelle" type="text" placeholder="YouTube-Playlist oder Video" spellcheck="false">
+        <div><span class="kopf"><img src="bilder/video.svg" alt=""><b>Video</b></span>
+          <div id="woher">
+            <button type="button" data-w="0"><svg viewBox="0 0 140 60" aria-hidden="true"><rect width="140" height="60" rx="8" fill="#22304a"/><circle cx="70" cy="21" r="12" fill="#ff6345"/><path fill="#1d0b09" d="M66.5 15v12l9.5-6Z"/><path fill="#0b1120" d="M0 42h140v10a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8Z"/><rect x=".5" y=".5" width="139" height="59" rx="7.5" fill="none" stroke="#3a4a6b"/><text x="10" y="55.5">218 W</text><path fill="#5b74a8" d="M76 55v-4h10v4Z"/><path fill="#ff8547" d="M86 55v-9h8v9ZM98 55v-9h8v9ZM110 55v-9h8v9Z"/><path fill="#3a4a6b" d="M94 55v-3h4v3ZM106 55v-3h4v3ZM118 55v-3h10v3Z"/></svg><b>Hier im Rollenkino</b><small>YouTube</small></button>
+            <button type="button" data-w="1"><svg viewBox="0 0 140 60" aria-hidden="true"><rect width="140" height="60" rx="8" fill="#22304a"/><path fill="#3a4a6b" d="M0 9V8a8 8 0 0 1 8-8h124a8 8 0 0 1 8 8v1Z"/><path fill="#22304a" d="M10 9V5a2.5 2.5 0 0 1 2.5-2.5h30A2.5 2.5 0 0 1 45 5v4Z"/><circle cx="106" cy="21" r="6" fill="#ffb27d"/><path fill="#3f5381" d="M0 42 34 17l26 18 22-11 58 22v6a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8Z"/><rect x="12" y="32" width="116" height="22" rx="5" fill="#0b1120" stroke="#f4f6fb" stroke-opacity=".7"/><text x="20" y="47.5">218 W</text><path fill="#5b74a8" d="M68 47v-4h10v4Z"/><path fill="#ff8547" d="M78 47v-9h8v9ZM90 47v-9h8v9ZM102 47v-9h8v9Z"/><path fill="#3a4a6b" d="M86 47v-3h4v3ZM98 47v-3h4v3ZM110 47v-3h10v3Z"/></svg><b>Kleines Fenster über dem Film</b><small>Netflix, Mediathek …</small></button>
+          </div>
+          <div id="v-youtube">
+            <input id="quelle" data-e="quelle" type="text" placeholder="YouTube-Playlist oder Video" aria-label="YouTube-Playlist oder Video" spellcheck="false">
             <span class="reihe"><button type="button" id="b-auswahl" hidden></button><button type="button" id="b-filme">Radfilme</button></span>
             <span class="hinweis"><span id="merker"></span> <button id="b-vergessen" class="klein" hidden></button></span>
             <span class="hinweis" id="weiter" hidden></span>
-          </span>
-          <span class="hinweis" id="v-anderswo">Öffne den Film in einem anderen Tab. Beim Start kommt ein kleines Fenster mit Zeit, Watt und Puls, das immer vorn bleibt. Vor harten Intervallen steht dort „Film anhalten“, das machst du selbst.</span>
-        </label>
+          </div>
+          <ol class="hinweis" id="v-anderswo">
+            <li>Öffne den Film in einem anderen Tab</li>
+            <li>Klick hier auf Start: Zeit, Watt und Puls liegen dann über dem Film, auch im Vollbild</li>
+            <li>Geh zurück zum Film<span id="v-aus">. Vor harten Intervallen steht im Fenster „Film anhalten“, das machst du selbst</span></li>
+          </ol>
+        </div>
         <label><span class="kopf"><img src="bilder/musik.svg" alt=""><b>Musik</b><small>spielt, wenn das Video aus ist</small></span>
           <input id="spotify-adresse" data-e="spotify" type="text" placeholder="Spotify-Playlist, freiwillig" spellcheck="false">
           <span class="hinweis" id="s-hinweis"></span>

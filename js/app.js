@@ -197,10 +197,11 @@ function startZeigen() {
   trainingsZeigen(); filmeZeigen();
   for (const b of $('woher').children) b.setAttribute('aria-pressed', (b.dataset.w === '1') === anderswo());
   $('v-youtube').hidden = $('filme').hidden = anderswo(); $('v-anderswo').hidden = !anderswo();
+  $('v-aus').hidden = E.videoImmer;
   const m = gemerkt(E.quelle);
-  $('merker').textContent = (film() ? `Zuerst läuft „${film().titel}“. ` : '') + (!E.quelle.trim() ? film() ? '' : 'Ohne Video läuft nur das Training.'
+  $('merker').textContent = (film() ? `Zuerst läuft „${film().titel}“. ` : '') + (!E.quelle.trim() ? film() ? '' : (E.videoImmer ? '' : 'Vor harten Intervallen geht das Video von selbst aus. ') + 'Ohne Adresse läuft nur das Training.'
     : !quelleGueltig(E.quelle) ? 'Das ist keine YouTube-Adresse.'
-    : m?.titel ? `Zuletzt: ${m.titel}, Minute ${Math.floor(m.zeit / 60)}.` : E.videoImmer ? '' : 'Vor harten Intervallen geht es aus.');
+    : m?.titel ? `Zuletzt: ${m.titel}, Minute ${Math.floor(m.zeit / 60)}.` : E.videoImmer ? '' : 'Vor harten Intervallen geht es von selbst aus.');
   $('kurz').innerHTML = [['FTP', E.ftp + ' W'], ['Pulsgrenze', E.grenze], ['Gewicht', E.gewicht + ' kg'], ['Intensität', E.intensitaet + ' %']].map(([name, wert]) => `<span>${name} <b>${sicher(wert)}</b></span>`).join('');
   const wahl = istPlaylist(E.quelle) ? auswahl(E.quelle).length : 0;
   $('b-auswahl').hidden = !istPlaylist(E.quelle);
