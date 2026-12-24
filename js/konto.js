@@ -121,6 +121,16 @@ function anfeuernEinrichten() {
 // ---------- Mitteilung, wenn ein Freund losfährt: je Gerät, angezeigt von konto/mitteilung.js ----------
 // rk-mitteilung: hier eingeschaltet. Ausschalten nimmt das Gerät nur vom Server: nach einer Abmeldung im Browser lehnt Google eine neue erst einmal ab
 const abo = async () => (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+async function aboHolen() {                  // ein neues, wenn es hier noch keins gibt
+  await navigator.serviceWorker.register('/mitteilung.js');
+  return (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ich.ausweis });
+}
+// Beim Öffnen: Kennt der Server dieses Gerät nicht mehr, hat der Mitteilungsdienst es abgemeldet, dann hilft nur ein neues Abo. Sonst bliebe es stumm, obwohl der Schalter an ist
+async function mitteilungPruefen() {
+  const a = await abo(); if (a && (await ruf('geraet/da', a)).da) return;
+  await a?.unsubscribe(); const neu = await aboHolen();   // das kann dauern
+  if (localStorage.getItem('rk-mitteilung')) await ruf('geraet', neu);   // sonst inzwischen ausgeschaltet
+}
 async function mitteilungAus() { const a = await abo(); if (a) await ruf('geraet/weg', a); localStorage.removeItem('rk-mitteilung'); }
 async function mitteilungEinrichten() {
   const haken = $('f-mitteilung').querySelector('input'), text = t => { $('f-mitteilung').querySelector('small').textContent = t; };
@@ -128,17 +138,16 @@ async function mitteilungEinrichten() {
   haken.disabled = !('Notification' in window && 'PushManager' in window);
   if (haken.disabled) return text(iPhone ? 'Auf iPhone und iPad geht das als App: diese Seite in Safari öffnen und anmelden, auf „Teilen“ und „Zum Home-Bildschirm“ tippen, dann Rollenkino von dort öffnen und hier einschalten.' : 'Dieser Browser kann keine Mitteilungen anzeigen.');
   text(immer);
-  const a = localStorage.getItem('rk-mitteilung') && await abo(); haken.checked = !!a; if (a) ruf('geraet', a).catch(() => {});
+  haken.checked = !!localStorage.getItem('rk-mitteilung') && Notification.permission === 'granted';
+  if (haken.checked) mitteilungPruefen().catch(async () => { if (!await abo()) haken.checked = false; });   // ohne Netz bleibt er an, dann klappt es beim nächsten Öffnen
   haken.addEventListener('change', async () => {
     const an = haken.checked; haken.disabled = true; text('Einen Moment …');
     try {
       if (an) {
         const ja = await Notification.requestPermission();   // als Erstes, sonst gilt der Klick am iPhone nicht mehr
         if (ja !== 'granted') throw new Error(ja === 'default' ? 'Ohne deine Erlaubnis geht es nicht' : `Mitteilungen sind hier gesperrt. Erlaube sie ${iPhone ? 'in den Einstellungen unter „Mitteilungen“, „Rollenkino“' : 'links neben der Adresse'}`);
-        await navigator.serviceWorker.register('/mitteilung.js');
-        const a = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ich.ausweis });
-        await ruf('geraet', { ...a.toJSON(), probe: true }); localStorage.setItem('rk-mitteilung', '1');
-        text('Gleich kommt eine zur Probe. Nichts gesehen? Dann erlaube sie deinem Browser in den Einstellungen des Systems.' + (iPhone ? '' : ' Am Rechner muss der Browser dafür laufen, nur bei Safari nicht.'));
+        await ruf('geraet', { ...(await aboHolen()).toJSON(), probe: true }); localStorage.setItem('rk-mitteilung', '1');
+        text('Gleich kommt eine zur Probe, manchmal dauert es eine Viertelminute. Nichts gesehen? Dann erlaube sie deinem Browser in den Einstellungen des Systems.' + (iPhone ? '' : ' Am Rechner muss der Browser dafür laufen, nur bei Safari nicht.'));
       } else { await mitteilungAus(); text(immer); }
     } catch (e) {
       haken.checked = !an;

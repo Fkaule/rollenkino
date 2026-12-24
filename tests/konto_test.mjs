@@ -159,10 +159,22 @@ try {
   await klaus.ruf('live', { training: 'sweetspot37', rest: D - 61 }); await klaus.ruf('live', { training: 'sweetspot37', rest: D - 76 });
   let da = await angekommen(); assert.deepEqual(da.map(x => x.an), ['uhr'], 'einmal, nur an den Freund'); assert.deepEqual(uhr.lies(da[0]), ['<b>Klaus</b> fährt gerade', `${name}, noch ${Math.ceil((D - 61) / 60)} min`, '/#freunde', D - 61]);
   await felix.ruf('live', { training: 'sweetspot37', rest: 1000 }); assert.equal((await angekommen()).length, 0, 'wer selbst fährt, bekommt nichts'); await felix.ruf('live'); await klaus.ruf('live');
-  await felix.ruf('geraet', laptop); mitteilungen.code = 410; assert.equal((await felix.ruf('geraet', { ...uhr, probe: true })).code, 502, 'abgelehnt: die Seite erfährt es'); mitteilungen.code = 201; await angekommen();
+  await felix.ruf('geraet', laptop); mitteilungen.code = 403; assert.equal((await felix.ruf('geraet', { ...uhr, probe: true })).code, 502, 'abgelehnt: die Seite erfährt es'); mitteilungen.code = 201; await angekommen();
   const gemerkt = () => { const d = new DatabaseSync(datei, { readOnly: true }), l = d.prepare('SELECT n.name, g.adresse FROM geraet g JOIN nutzer n ON n.id = g.nutzer ORDER BY 2').all().map(x => [x.name, x.adresse.split('/').pop()]); d.close(); return l; };
   assert.deepEqual(gemerkt().map(x => x[1]), ['fremd', 'laptop'], 'abgelehnte Geräte sind vergessen'); assert.equal(gemerkt()[1][0], 'Felix', 'ein Gerät gehört dem, der dort zuletzt angemeldet war');
   await klaus.ruf('geraet/weg', laptop); assert.equal(gemerkt().length, 2, 'fremde Geräte kann man nicht abmelden'); await felix.ruf('geraet/weg', laptop); assert.equal(gemerkt().length, 1); await felix.ruf('geraet', uhr);
+
+  // Google meldet ein frisch angemeldetes Gerät manchmal einige Sekunden lang als abgemeldet: neu versuchen, ohne dass die Seite darauf wartet, und es erst vergessen, wenn es dabei bleibt
+  const alleVersuche = async () => { await new Promise(r => setTimeout(r, 700)); return angekommen(); }, kennt = async (b, g) => (await b.ruf('geraet/da', g)).da;
+  mitteilungen.erst = [410, 500, 0]; assert.equal((await felix.ruf('geraet', { ...uhr, probe: true })).code, 200); assert.equal(mitteilungen.da.length, 1, 'die Seite wartet nur auf den ersten Versuch');
+  da = await alleVersuche(); assert.deepEqual([da.length, uhr.lies(da[3])[0], await kennt(felix, uhr), await kennt(klaus, uhr)], [4, 'Mitteilungen sind an', true, false], 'beim vierten Versuch angenommen, das Gerät bleibt');
+  const nochmal = new DatabaseSync(datei); nochmal.exec('UPDATE nutzer SET gemeldet = 0'); nochmal.close();   // sonst käme die nächste erst in drei Stunden
+  mitteilungen.erst = [410]; await klaus.ruf('live', { training: 'sweetspot37', rest: D - 61 }); await klaus.ruf('live');
+  da = await alleVersuche(); assert.deepEqual([da.length, uhr.lies(da[1])[0], await kennt(felix, uhr)], [2, '<b>Klaus</b> fährt gerade', true], 'auch beim Losfahren');
+  mitteilungen.code = 410; await felix.ruf('geraet', { ...uhr, probe: true }); await felix.ruf('geraet/weg', uhr); assert.equal((await alleVersuche()).length, 1, 'inzwischen ausgeschaltet: kein weiterer Versuch');
+  mitteilungen.code = 503; await felix.ruf('geraet', { ...uhr, probe: true }); assert.deepEqual([(await alleVersuche()).length, await kennt(felix, uhr)], [4, true], 'eine Störung des Dienstes kostet kein Gerät');
+  mitteilungen.code = 410; await felix.ruf('geraet', { ...uhr, probe: true }); assert.deepEqual([(await alleVersuche()).length, await kennt(felix, uhr), gemerkt().length], [4, false, 1], 'bleibt es dabei, ist das Gerät vergessen');
+  mitteilungen.code = 201; await felix.ruf('geraet', uhr);
 
   // Anfeuern: nur Freunde, nur während der Fahrt, jeder Zuruf kommt einmal an
   const wer = async b => (await b.ruf('live/freunde')).faehrt;

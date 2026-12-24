@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
-export const mitteilungen = { da: [], code: 201 };   // was beim Mitteilungsdienst ankam und was er antwortet
+export const mitteilungen = { da: [], code: 201, erst: [] };   // was beim Mitteilungsdienst ankam und was er antwortet, davor der Reihe nach die Codes aus erst (0: Verbindung bricht ab)
 export const strava = { uploads: [], getrennt: 0, erneuert: 0, art: 'gut' };
 export async function starten(port, vorher) {          // vorher: bereitet die Datenbank vor, bevor der Server startet
   const basis = `http://localhost:${port + 1}`, body = async req => { const t = []; for await (const x of req) t.push(x); return Buffer.concat(t); };
@@ -19,7 +19,7 @@ export async function starten(port, vorher) {          // vorher: bereitet die D
       const t = d => Buffer.from(JSON.stringify(d)).toString('base64url');
       return json({ id_token: [t({}), t({ iss: 'https://accounts.google.com', aud: 'g-id', sub: c.sub, nonce: c.nonce, exp: Date.now() / 1000 + 3600 }), 'x'].join('.') });
     }
-    if (u.pathname.startsWith('/geraet/')) { mitteilungen.da.push({ an: u.pathname.slice(8), kopf: req.headers, inhalt: await body(req) }); return json({}, mitteilungen.code); }
+    if (u.pathname.startsWith('/geraet/')) { mitteilungen.da.push({ an: u.pathname.slice(8), kopf: req.headers, inhalt: await body(req) }); const code = mitteilungen.erst.shift() ?? mitteilungen.code; return code ? json({}, code) : req.socket.destroy(); }
     if (u.pathname === '/oauth/authorize') return weiter({ state: q.get('state'), code: 'abc', scope: strava.art === 'ohne' ? 'read' : 'read,' + q.get('scope') });
     if (u.pathname === '/oauth/token') {
       const f = new URLSearchParams((await body(req)).toString()); if (f.get('client_secret') !== 's-geheim') return json({}, 401);
@@ -38,7 +38,7 @@ export async function starten(port, vorher) {          // vorher: bereitet die D
   const ordner = mkdtempSync(tmpdir() + '/rollenkino-'), datei = ordner + '/test.sqlite'; vorher?.(datei);
   const kind = spawn(process.execPath, ['--no-warnings', 'konto/server.js'], {
     cwd: new URL('..', import.meta.url), stdio: ['ignore', 'pipe', 'inherit'],
-    env: { PORT: port, ADRESSE: `http://localhost:${port}`, DATEI: datei, GOOGLE_ID: 'g-id', GOOGLE_SECRET: 'g-geheim', GOOGLE_AN: basis + '/google', GOOGLE_TAUSCH: basis + '/google/tausch', STRAVA: basis, STRAVA_ID: '1', STRAVA_SECRET: 's-geheim', SCHLUESSEL: 'test', DIENSTE: `^${basis}/geraet/` },
+    env: { PORT: port, ADRESSE: `http://localhost:${port}`, DATEI: datei, GOOGLE_ID: 'g-id', GOOGLE_SECRET: 'g-geheim', GOOGLE_AN: basis + '/google', GOOGLE_TAUSCH: basis + '/google/tausch', STRAVA: basis, STRAVA_ID: '1', STRAVA_SECRET: 's-geheim', SCHLUESSEL: 'test', DIENSTE: `^${basis}/geraet/`, PAUSEN: '300,50,50' },
   });
   await new Promise(r => kind.stdout.once('data', r));
   return { adresse: `http://localhost:${port}`, datei, ende: () => { kind.kill(); fremd.close(); fremd.closeAllConnections(); } };

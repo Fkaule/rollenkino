@@ -229,15 +229,22 @@ function verschluesseln(text, g) {
   const c = createCipheriv('aes-128-gcm', ableiten(geheim, salz, 'Content-Encoding: aes128gcm\0', 16), ableiten(geheim, salz, 'Content-Encoding: nonce\0', 12));
   return Buffer.concat([salz, Buffer.of(0, 0, 16, 0, offen.length), offen, c.update(text + '\x02'), c.final(), c.getAuthTag()]);
 }
+// Google meldet ein frisch angemeldetes Gerät manchmal bis zu 9 s lang als abgemeldet (gemessen am 24.12.2026). Deshalb nach so vielen ms neu versuchen und es erst vergessen, wenn es dabei bleibt
+const PAUSEN = (U.PAUSEN || '4000,12000,40000').split(',').map(Number);
 // dauer: so viele Sekunden lang lohnt sich die Zustellung noch. Der Aufbau (8030) ist der, den Safari ab iOS 18.4 selbst anzeigt, sonst liest ihn konto/mitteilung.js
-async function mitteilen(g, title, body, dauer, tag) {
+// Wartet nur auf den ersten Versuch, die weiteren laufen nebenher. false: der Dienst nimmt sie auch später nicht an
+async function mitteilen(g, title, body, dauer, tag, pausen = PAUSEN) {
   try {
+    if (!geraetDa(g.nutzer, g.adresse)) return false;   // inzwischen ausgeschaltet
     const r = await fetch(g.adresse, { method: 'POST', signal: AbortSignal.timeout(15000), body: verschluesseln(JSON.stringify({ web_push: 8030, notification: { title, body, tag, lang: 'de', navigate: ADRESSE + '/#freunde' } }), g),
-      headers: { Authorization: ausweisen(g.adresse), TTL: String(dauer), Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream' } });
-    if (r.status === 404 || r.status === 410) sql('DELETE FROM geraet WHERE adresse = ?', g.adresse);   // dort abgeschaltet
-    else if (!r.ok) console.error('Mitteilung', new URL(g.adresse).host, r.status, (await r.text()).slice(0, 200));
-    return r.ok;
-  } catch (e) { console.error('Mitteilung', e.message); return false; }
+      headers: { Authorization: ausweisen(g.adresse), TTL: String(dauer), Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream' } }).catch(e => new Response(e.message, { status: 503 }));   // keine Verbindung
+    if (r.ok) return true;
+    const weg = r.status === 404 || r.status === 410;
+    if ((weg || r.status === 429 || r.status >= 500) && pausen.length) { setTimeout(mitteilen, pausen[0], g, title, body, dauer, tag, pausen.slice(1)); return true; }
+    console.error('Mitteilung', new URL(g.adresse).host, r.status, (await r.text()).slice(0, 200));
+    if (weg) sql('DELETE FROM geraet WHERE adresse = ?', g.adresse);   // dort abgeschaltet, siehe mitteilungPruefen() in js/konto.js
+  } catch (e) { console.error('Mitteilung', e.message); }
+  return false;
 }
 // Erst nach einer Minute Fahrt und höchstens einmal in drei Stunden. Wer selbst gerade fährt, bekommt nichts
 function losgefahren(ich, { name, D }, rest) {
@@ -302,13 +309,14 @@ const API = {
     if (l.jubel.length < 10) l.jubel.push({ von: ich.name, was });
   },
   'POST /api/geraet': async (ich, d) => {    // Mitteilungen auf diesem Gerät, mit probe kommt gleich eine
-    const g = { adresse: String(d.endpoint).slice(0, 1000), p256dh: String(d.keys?.p256dh), auth: String(d.keys?.auth) };
+    const g = { nutzer: ich.id, adresse: String(d.endpoint).slice(0, 1000), p256dh: String(d.keys?.p256dh), auth: String(d.keys?.auth) };
     try { verschluesseln('', g); } catch { throw new Fehler(400, 'unvollständig'); }
     if (!DIENSTE.test(g.adresse)) throw new Fehler(400, 'Mitteilungen gehen in diesem Browser nicht');
     sql('INSERT INTO geraet VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET nutzer = excluded.nutzer, p256dh = excluded.p256dh, auth = excluded.auth', g.adresse, ich.id, g.p256dh, g.auth);
     sql('DELETE FROM geraet WHERE nutzer = ? AND rowid NOT IN (SELECT rowid FROM geraet WHERE nutzer = ? ORDER BY rowid DESC LIMIT 10)', ich.id, ich.id);
     if (d.probe && !await mitteilen(g, 'Mitteilungen sind an', 'So meldet sich Rollenkino, wenn ein Freund losfährt.', 60, 'probe')) { geraetWeg(ich, g.adresse); throw new Fehler(502, 'Der Mitteilungsdienst deines Browsers hat nicht angenommen'); }
   },
+  'POST /api/geraet/da': (ich, d) => ({ da: geraetDa(ich.id, String(d.endpoint)) }),   // beim Öffnen der Seite: kennt der Server dieses Gerät noch?
   'POST /api/geraet/weg': (ich, d) => { geraetWeg(ich, String(d.endpoint)); },
   'POST /api/fahrt/weg': (ich, d) => { sql('DELETE FROM fahrt WHERE nutzer = ? AND zeit = ?', ich.id, ganz(d.zeit, 1, 1e11) || 0); },
   'POST /api/einladung': ich => {            // ein Link gilt sieben Tage, auch für mehrere Freunde
@@ -326,6 +334,7 @@ const API = {
   'POST /api/konto/loeschen': async ich => { await stravaTrennen(ich); live.delete(ich.id); sql('DELETE FROM nutzer WHERE id = ?', ich.id); },
   'POST /api/abmelden': ich => { sql('DELETE FROM sitzung WHERE hash = ?', ich.hash); },
 };
+const geraetDa = (nutzer, adresse) => sql('SELECT 1 FROM geraet WHERE nutzer = ? AND adresse = ?', nutzer, adresse).length > 0;
 const geraetWeg = (ich, adresse) => sql('DELETE FROM geraet WHERE nutzer = ? AND adresse = ?', ich.id, adresse);
 function einlader(ich, d) {
   const [n] = sql('SELECT id, name FROM nutzer WHERE einladung = ? AND einladung_bis > ?', String(d.code), Date.now());
