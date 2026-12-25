@@ -58,7 +58,7 @@ export async function fahrtBild({ titel, art, datum, punkte, ftp, k, video }) {
   felder.forEach(([name, wert], i) => {
     const xx = L + 28 + i * breite;
     g.fillStyle = '#8a98b3'; g.font = schrift(26, 400); g.fillText(name, xx, 906);
-    g.fillStyle = '#f4f6fb'; g.font = schrift(46, 700); g.fillText(wert, xx, 968, breite - 30);
+    g.fillStyle = '#f4f6fb'; g.font = schrift(42, 700); g.fillText(wert, xx, 968, breite - 30);
   });
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
