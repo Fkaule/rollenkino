@@ -199,10 +199,13 @@ function schilderZeigen() {
     belegt.push({ m, breit, unten });
     p.style.cssText = `left:${x(s.t)}px;width:${x(s.ende) - x(s.t)}px;bottom:${unten}px`; text.style.transform = `translateX(${m - mitte}px)`;
   }
-  for (let a = 0, t = 1; t <= w.D; t++) if (t === w.D || aus[t] !== aus[a]) {
-    const breit = x(t - a), lang = breit > 90 || breit > 50 && w.laeufe.filter(l => l.t < t && l.ende > a).length > 1;   // mit Strichen, wo es über mehr als ein Intervall geht
-    if (aus[a] && breit > 19) feld.insertAdjacentHTML('beforeend', `<i${lang ? ' class="lang"' : ''} style="left:${x(a)}px;width:${breit}px"><svg viewBox="0 0 24 24"><path d="M3 6.5h18v11H3ZM2 20 22 4"/></svg></i>`);
-    a = t;
+  const zeiten = [];
+  for (let a = 0, t = 1; t <= w.D; t++) if (t === w.D || aus[t] !== aus[a]) { if (aus[a] && x(t - a) > 19) zeiten.push([a, t]); a = t; }
+  feld.style.setProperty('--zeichen', Math.min(22, ...zeiten.map(([a, t]) => x(t - a) - 4)) + 'px');   // alle gleich groß, passend für die kürzeste Zeit ohne Video
+  for (const [a, t] of zeiten) {
+    const breit = x(t - a), darin = w.laeufe.filter(l => l.t < t && l.ende > a), lang = breit > 90 || breit > 50 && darin.length > 1;   // mit Strichen, wo es über mehr als ein Intervall geht
+    const [von, bis] = darin.length === 1 && !lang && a <= darin[0].t && t >= darin[0].ende ? [darin[0].t, darin[0].ende] : [a, t];   // mitten auf dem Intervall, auch wenn das Video etwas später zurückkommt
+    feld.insertAdjacentHTML('beforeend', `<i${lang ? ' class="lang"' : ''} style="left:${x(von)}px;width:${x(bis - von)}px"><svg viewBox="0 0 24 24"><path d="M3 6.5h18v11H3ZM2 20 22 4"/></svg></i>`);
   }
 }
 new ResizeObserver(schilderZeigen).observe($('w-schilder')); document.fonts.ready.then(schilderZeigen);   // Fenster, Reiter und Schrift ändern den Platz

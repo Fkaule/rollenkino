@@ -64,7 +64,7 @@ button.klein { font-size: 13px; padding: 0; background: none; color: var(--text)
 #w-schilder b { display: block; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
 #w-schilder .mehrere::after { content: ''; position: absolute; inset: auto 0 -6px; height: 6px; border: solid rgba(255, 255, 255, .35); border-width: 1.5px 1.5px 0; border-radius: 3px 3px 0 0; }
 #w-schilder i { position: absolute; bottom: 30px; display: flex; align-items: center; justify-content: center; gap: 10px; }
-#w-schilder i svg { flex: none; width: min(22px, 100% - 4px); height: 22px; fill: none; stroke: rgba(255, 255, 255, .85); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#w-schilder i svg { flex: none; width: var(--zeichen); height: 22px; fill: none; stroke: rgba(255, 255, 255, .85); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #w-schilder .lang::before, #w-schilder .lang::after { content: ''; flex: 1; height: 1.5px; background: rgba(255, 255, 255, .3); }
 
 /* Daneben: Geräte, Video, Musik */
