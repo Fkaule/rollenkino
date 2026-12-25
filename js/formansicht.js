@@ -76,7 +76,7 @@ export function analyseEinrichten(a) {
   };
   $('an-bild').addEventListener('pointermove', waehlen); $('an-bild').addEventListener('pointerdown', waehlen);
   $('an-bild').addEventListener('pointerleave', () => { $('an-punkt').textContent = LEGENDE; for (const x of $('an-bild').querySelectorAll('.an')) x.classList.remove('an'); });
-  addEventListener('resize', () => { if (!$('t-analyse').hidden && $('an-verlauf').clientWidth !== gezeigt) analyseZeigen(); });
+  new ResizeObserver(() => { if (!$('t-analyse').hidden && $('an-verlauf').clientWidth !== gezeigt) analyseZeigen(); }).observe($('an-verlauf'));   // auch wenn sich nur die Größe der Anzeige ändert
   $('an-test').addEventListener('click', () => app.testWaehlen($('an-test').dataset.name));
   $('an-merken').addEventListener('click', async () => {
     const knopf = $('an-merken'), an = knopf.value === 'merken', f = form();   // was auf dem Knopf steht: ein anderes Fenster kann es inzwischen umgestellt haben
