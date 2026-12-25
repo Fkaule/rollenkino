@@ -44,7 +44,7 @@ try {
   const inhalt = async (b, weg) => { const r = await b.geh(weg); return r.status === 200 ? (await r.text()).includes('id="tor"') ? 'Anmeldeseite' : 'Datei' : r.headers.get('location') || r.status; };
   assert.equal(await inhalt(felix, '/'), 'Anmeldeseite');
   for (const weg of ['/js/app.js', '/index.html', '/konto/tor.html', '/gibtsnicht', '/konto/server.js']) assert.equal(await inhalt(felix, weg), 'https://fkaule.github.io/rollenkino/', weg + ' nur mit Anmeldung');
-  for (const weg of ['/datenschutz.html', '/css/style.css', '/tor.js', '/bilder/symbol.svg', '/manifest.webmanifest', '/bilder/icon-192.png', '/mitteilung.js']) assert.equal(await inhalt(felix, weg), 'Datei', weg);
+  for (const weg of ['/datenschutz.html', '/css/style.css', '/tor.js', '/bilder/symbol.svg', '/manifest.webmanifest', '/bilder/icon-192.png', '/mitteilung.js', '/css/schrift/400.woff2', '/css/schrift/800.woff2']) assert.equal(await inhalt(felix, weg), 'Datei', weg);
   assert.equal((await felix.ruf('stand')).code, 401, 'ohne Anmeldung geht nichts');
   starten.sub = '111'; assert.equal(await felix.kette('/anmelden'), '/#angemeldet');
   assert.deepEqual([await inhalt(felix, '/'), await inhalt(felix, '/js/app.js'), await inhalt(felix, '/konto/server.js')], ['Datei', 'Datei', 404]);

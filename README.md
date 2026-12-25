@@ -14,9 +14,9 @@ Drei Wege, Bluetooth geht jeweils nur in Chrome oder Edge (Rechner oder Android)
 
 Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, getrennt je Adresse.
 
-**Am Handy und Tablet:** quer und hochkant, mit Knöpfen statt Tasten. Am Handy quer blendet der Pfeil nach unten die Leiste aus, dann füllt das Video den Schirm. Auf Android in Chrome mit Trainer und Pulsgurt. Auf iPhone und iPad kann kein üblicher Browser Bluetooth, dort braucht es einen eigenen wie [Bluefy](https://apps.apple.com/de/app/id1492822055), das Trainer und Pulsgurt verbindet. Bluefy legt die Seite am iPhone quer zwischen Kerbe und rundes Eck und färbt den Streifen daneben selbst; die App nutzt dort die ganze Seite, den Streifen erreicht sie nicht. Startet das Video nicht von selbst, einmal darauf tippen. Während der Fahrt in der Seite bleiben: im Hintergrund hält das Handy sie an.
+**Am Handy und Tablet:** quer und hochkant, mit Knöpfen statt Tasten. Am Handy quer hat die Leiste vier große Knöpfe, alles Seltenere liegt beschriftet hinter den drei Punkten. „Nur Video“ blendet sie aus, dann füllt das Video den Schirm. Auf Android in Chrome mit Trainer und Pulsgurt. Auf iPhone und iPad kann kein üblicher Browser Bluetooth, dort braucht es einen eigenen wie [Bluefy](https://apps.apple.com/de/app/id1492822055), das Trainer und Pulsgurt verbindet. Bluefy legt die Seite am iPhone quer zwischen Kerbe und rundes Eck und färbt den Streifen daneben selbst; die App nutzt dort die ganze Seite, den Streifen erreicht sie nicht. Startet das Video nicht von selbst, einmal darauf tippen. Während der Fahrt in der Seite bleiben: im Hintergrund hält das Handy sie an.
 
-1. Adresse einer YouTube-Playlist einfügen. Sie geht bei dem Video weiter, das zuletzt lief, an der gemerkten Stelle. Gesehene Videos werden übersprungen (gemerkt in Rollenkino, nicht im YouTube-Konto). Über „Videos auswählen“ lassen sich aus den noch offenen Videos welche aussuchen, sie laufen in der Reihenfolge des Antippens, danach geht es mit den übrigen weiter (YouTube nennt höchstens die ersten 200 einer Playlist). Bei jedem Video steht, ob es in die Zeit passt, in der das gewählte Training Video zeigt. Andere angefangene Playlists stehen darunter zum Antippen. Das Häkchen an einem Video heißt: schon gesehen (den Verlauf von YouTube kann keine App lesen).
+1. Adresse einer YouTube-Playlist einfügen. Statt der Adresse stehen danach Name und Bild da, ein Klick darauf öffnet sie wieder (bei der Musik genauso). Die Playlist geht bei dem Video weiter, das zuletzt lief, an der gemerkten Stelle. Gesehene Videos werden übersprungen (gemerkt in Rollenkino, nicht im YouTube-Konto). Über „Videos auswählen“ lassen sich aus den noch offenen Videos welche aussuchen, sie laufen in der Reihenfolge des Antippens, danach geht es mit den übrigen weiter (YouTube nennt höchstens die ersten 200 einer Playlist). Bei jedem Video steht, ob es in die Zeit passt, in der das gewählte Training Video zeigt. Andere angefangene Playlists stehen darunter zum Antippen. Das Häkchen an einem Video heißt: schon gesehen (den Verlauf von YouTube kann keine App lesen).
 - Radfilme: nach „Filme zeigen“ schlägt die Startseite Filme vor, die in die Zeit ohne Intervalle passen: eine feste Auswahl (`js/filme.js`), dazu einmal am Tag das Neueste ab 15 min aus drei Kanälen. Der gewählte Film läuft zuerst, danach die eigene Playlist.
 2. Training wählen: 58 Stück, 30 min bis 2 h, fünf Stufen, filterbar nach Art (Grundlage, Tempo, Sweet Spot, Schwelle, VO2max, Sprint, Gemischt) und Länge.
 3. Trainer und Pulsgurt verbinden. Ohne Trainer läuft ein Simulator.
@@ -53,7 +53,7 @@ Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, 
 
 ## Knöpfe und Tasten während der Fahrt
 
-In der Leiste: **Pause**, **Ändern** und **Beenden**. „Beenden“ geht jederzeit, zum Beispiel mitten im Ausfahren, und speichert alles bis dahin. „Ändern“ (Taste E) hält die Fahrt an und führt zurück zur Startseite. Dort lassen sich Pulsgrenze, FTP, Video, Musik oder das Training ändern, auch Trainer und Pulsgurt neu verbinden. „Weiterfahren“ macht an derselben Stelle weiter. Ein anderes Training beginnt von vorn, die Aufzeichnung bleibt eine einzige Fahrt.
+In der Leiste stehen nur Zahlen und was als Nächstes kommt. Am Rechner erscheinen die Knöpfe, sobald sich die Maus bewegt: Intensität, Größe, **Pause**, **Abschnitt** (überspringen), **Video** (nächstes), **Ändern** und **Beenden**. „Beenden“ geht jederzeit, zum Beispiel mitten im Ausfahren, und speichert alles bis dahin. „Ändern“ (Taste E) hält die Fahrt an und führt zurück zur Startseite. Dort lassen sich Pulsgrenze, FTP, Video, Musik oder das Training ändern, auch Trainer und Pulsgurt neu verbinden. „Weiterfahren“ macht an derselben Stelle weiter. Ein anderes Training beginnt von vorn, die Aufzeichnung bleibt eine einzige Fahrt.
 
 Leertaste Pause, Pfeil hoch und runter Intensität in Schritten von 5 % (auch über die Knöpfe in der Leiste), Pfeil rechts Abschnitt überspringen, N Video als gesehen abhaken und weiter, Z eins davon zurücknehmen, H Leiste aus und ein, F Vollbild, Esc beenden. Im Simulator setzt P den Puls über die Grenze, zum Ausprobieren des Pulsmodells.
 
@@ -68,7 +68,7 @@ Server ohne fremde Pakete in `konto/server.js` (Node, SQLite), auf Fly.io. Er li
 - **Nur im eigenen Konto:** FTP, Gewicht und Pulsgrenze gehen mit auf alle Geräte; Freunde sehen sie nie (der Server gibt aus dem Stand anderer nur die Radfilme heraus).
 - **Nur auf Wunsch im eigenen Konto:** die Messungen der Analyse, nach einem Klick auf „Im Konto merken“. „Vom Server löschen“ gilt für alle Geräte, in den Browsern bleiben sie. Mit „Konto löschen“ verschwinden sie auch aus dem Browser.
 - **Nur im Browser:** Intensität, Pulsmodell und sein Verlauf (zu einer gemerkten Messung gehören auch die Schläge je Watt). Wechseln sich zwei Konten in einem Browser ab, behält jedes seinen Verlauf.
-- **Nur auf diesem Gerät:** Größe der Anzeige (70 bis 160 %, Knöpfe − und + in den Einstellungen und am Rechner in der Leiste der Fahrt, dort auch die Tasten + und −) und virtuelle Gänge. Handy und Tablet vergrößern über den Viewport-Zoom, der Rechner über CSS-zoom; passt die Leiste dort nicht mehr in eine Zeile, bekommt sie zwei. Damit nichts überläuft, ist die Vergrößerung je nach Fensterbreite gedeckelt.
+- **Nur auf diesem Gerät:** Größe der Anzeige (70 bis 160 %, Knöpfe − und + in den Einstellungen und am Rechner in der Leiste der Fahrt, dort auch die Tasten + und −) und virtuelle Gänge. Handy und Tablet vergrößern über den Viewport-Zoom, der Rechner über CSS-zoom; die Leiste bleibt immer eine Zeile, in schmalen oder flachen Fenstern werden ihre Zahlen kleiner. Damit nichts überläuft, ist die Vergrößerung je nach Fensterbreite gedeckelt.
 - **Freunde:** über einen Einladungslink, sieben Tage gültig. Neue Konten gibt es nur über einen Link des Gastgebers, das ist, wer sich auf dem Server als Erster angemeldet hat; Links von anderen verbinden nur bestehende Konten. Sichtbar sind Training, Dauer, Intensität, Belastung und Sterne, dazu Watt, Puls, Verlauf und Fitness, wenn der Fahrer es im Konto erlaubt. Auf dem Server hat diese Erlaubnis drei Stufen (`werte`): 0 nichts, 1 nur Mittelwerte und Höchstpuls (Haken von vor dem 18.12.2026), 2 alles.
 - **Wochenvergleich:** nach Belastung in Punkten, Stunden × (Normalized Power / FTP)² × 100, also wie der Training Stress Score: 1 h an der eigenen FTP sind 100 Punkte. So zählen harte Minuten mehr als lockere, und jeder wird an sich selbst gemessen. Für Fahrten ohne gemessenen Wert rechnet der Server aus dem Plan des Trainings.
 - **Blatt je Fahrt:** ein Klick auf eine Fahrt zeigt Kennzahlen, Fitness am Tag der Fahrt, Verlauf von Watt und Puls und die Zeit je Bereich. Die FTP steht nirgends, aus Watt und Belastung lässt sie sich aber ausrechnen. Eigene Werte liegen im Browser (die letzten 30 Fahrten), zum Server geht nur, was Freunde sehen dürfen; der Verlauf kommt erst beim Öffnen.
@@ -112,9 +112,10 @@ Bei Antritten von 15 s kommt der ERG-Modus kaum hinterher: dafür selbst kräfti
 
 ## Aufbau
 
-- `index.html`, `css/style.css`: Oberfläche
+- `index.html`, `css/style.css`: Oberfläche; `css/schrift/`: die Schrift, aus Inter auf die nötigen Zeichen verkleinert, die Lizenz liegt daneben
 - `js/app.js`: Ablauf der Fahrt
-- `js/trainings.js`: die Trainings (Abschnitte in Prozent der FTP)
+- `js/trainings.js`: die Trainings (Abschnitte in Prozent der FTP) und ihre Schilder auf der Startseite
+- `js/titel.js`: Name und Bild zu den eingetragenen Adressen
 - `js/test.js`: Auswertung der FTP-Tests
 - `js/puls.js`: Pulsmodell, Vorhersage und Lernen
 - `js/form.js`: Messung im Einfahren, Verlauf und Urteil; `js/formansicht.js`: wie das aussieht (nicht `analyse.js`, den Namen sperren Werbeblocker)
@@ -128,6 +129,6 @@ Bei Antritten von 15 s kommt der ERG-Modus kaum hinterher: dafür selbst kräfti
 - `js/melden.js`: Fenster „Fehler oder Wunsch melden“, ohne Anmeldung
 - `meldungen/`: der Empfänger dazu (kleiner Dienst auf Fly.io, speichert nur die Meldung, keine IP-Adressen); `meldungen/holen.sh` holt und zeigt die Meldungen
 - `server.py`: lokaler Server (nur 127.0.0.1), listet die Musik, speichert die Fahrten
-- `tests/`: `npm install`, dann `npm test`. `fit_test.mjs` prüft den FIT-Export mit Garmins Leser, `ftp_test.mjs` die Auswertung der FTP-Tests, `puls_test.mjs`, dass das Video genau in den angezeigten Zeiten ausgeht, `form_test.mjs` das Urteil der Analyse an ausgedachten Fahrten, `blatt_test.mjs` Belastung, Verlauf und Zeit je Bereich, `konto_test.mjs` den Server
+- `tests/`: `npm install`, dann `npm test`. `fit_test.mjs` prüft den FIT-Export mit Garmins Leser, `schilder_test.mjs` die Schilder über den Trainings, `ftp_test.mjs` die Auswertung der FTP-Tests, `puls_test.mjs`, dass das Video genau in den angezeigten Zeiten ausgeht, `form_test.mjs` das Urteil der Analyse an ausgedachten Fahrten, `blatt_test.mjs` Belastung, Verlauf und Zeit je Bereich, `konto_test.mjs` den Server
 
 Ansatz für Bluetooth nach [golden-hour-ride](https://github.com/jamiemarsland/golden-hour-ride) (MIT).

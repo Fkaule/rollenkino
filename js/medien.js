@@ -51,6 +51,7 @@ export const istPlaylist = text => !!zerlegen(text).liste;
 export const auswahl = text => wahl(zerlegen(text).liste);
 export function auswahlSetzen(text, ids) { const k = zerlegen(text).liste; stellen[k] = { id: '', zeit: 0, titel: '', ...stellen[k], auswahl: ids, am: Date.now() }; standSichern(); }
 export const videoStelle = id => stand[id];
+export const quelleAuskunft = text => { const { liste, film } = zerlegen(text); return liste || film ? 'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/' + (liste ? 'playlist?list=' + liste : 'watch?v=' + film)) : ''; };   // dort steht, wie sie heißt (js/titel.js)
 export function videosGesehen(ids) { for (const id of ids) stand[id] = 'x'; standSichern(); }
 
 let istListe = false, gestartet = false, aktuell = '';
@@ -305,6 +306,8 @@ function spotifyUri(text) {
   return m ? `spotify:${m[1]}:${m[2]}` : null;
 }
 export const spotifyGueltig = text => !!spotifyUri(text);
+export const spotifyArt = text => ({ playlist: 'Playlist', album: 'Album', track: 'Lied', artist: 'Künstler' })[spotifyUri(text)?.split(':')[1]];
+export const spotifyAuskunft = text => { const [, art, id] = spotifyUri(text)?.split(':') || []; return id ? 'https://open.spotify.com/oembed?url=' + encodeURIComponent(`https://open.spotify.com/${art}/${id}`) : ''; };
 // Der Player lässt sich nicht bei einem bestimmten Lied starten, aber wer ans Ende eines Liedes spult, landet beim nächsten.
 // So geht eine Playlist beim nächsten Training nach dem zuletzt gehörten Lied weiter. Je Musikstart höchstens 12 Lieder oder 10 s, den Rest beim nächsten Mal.
 const liedSchluessel = uri => uri.replaceAll(':', '-');

@@ -1,7 +1,8 @@
-import { TRAININGS, STUFEN, KATEGORIEN, LAENGEN, MESS, segBei, profil, farbe, segFarbe } from './trainings.js';
+import { TRAININGS, STUFEN, KATEGORIEN, LAENGEN, MESS, segBei, profil, schilder, farbe, segFarbe } from './trainings.js';
 import { werte, beiAenderung, trainerVerbinden, gurtVerbinden, schaltungVerbinden, beiSchalten, zielSetzen, simStarten, weg, funkVerlauf } from './geraete.js';
 import { GAENGE, gangWatt, gangFuer, gangSteigung, ECHT } from './gaenge.js';
-import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, angefangen, videoStand, videoStandSetzen, videoStelle, istPlaylist, auswahl, quelleGueltig, gesehenAnzahl, gesehenVergessen, spotifyGueltig, liedStelle, LOKAL } from './medien.js';
+import { videoLaden, videoWechseln, video, musik, spektrum, piep, gemerkt, angefangen, videoStand, videoStandSetzen, videoStelle, istPlaylist, auswahl, quelleGueltig, quelleAuskunft, gesehenAnzahl, gesehenVergessen, spotifyGueltig, spotifyArt, spotifyAuskunft, liedStelle, LOKAL } from './medien.js';
+import { titelZu } from './titel.js';
 import { fitDatei, kennzahlen } from './fit.js';
 import { fahrtBild } from './bild.js';
 import { auswerten } from './test.js';
@@ -21,6 +22,7 @@ const uhr = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':
 const NAMEN = { w: 'Einfahren', p: 'Erholung', c: 'Ausfahren' };
 const VORLAUF = 10, NACHLAUF = 20;           // Video aus: Sekunden vor dem Start eines Intervalls und, bei leichten Intervallen, danach
 const TOUCH = matchMedia('(pointer: coarse)').matches;   // Handy und Tablet: Knöpfe statt Tasten
+const QUER = matchMedia('(pointer: coarse) and (max-height: 500px) and (orientation: landscape)');   // Handy quer
 const zielW = pct => Math.round(E.ftp * pct / 100 * S.bias);
 // Vorgabe in Watt zu einem Stand aus segBei(). mess: Watt der Pulsmessung, dann folgt das gleiche Einfahren (fest) nicht der Intensität, sonst wäre der Puls nicht vergleichbar
 const vorgabeW = (s, bias, mess) => s.seg.fest && mess ? mess * s.pct / MESS : E.ftp * s.pct / 100 * bias;
@@ -34,7 +36,7 @@ try { Object.assign(E, JSON.parse(localStorage.getItem('rk-einstellungen'))); } 
 if (!TRAININGS.some(w => w.id === E.training)) E.training = 'sweetspot37';   // das gewählte Training gibt es nicht mehr
 const sichern = () => localStorage.setItem('rk-einstellungen', JSON.stringify(E));
 // Größe der Anzeige, je Gerät. Handy und Tablet: fester Viewport-Zoom, dann wächst alles mit und die Umschaltpunkte im CSS stimmen.
-// Rechner (kennt keinen Viewport-Zoom): CSS-zoom über --skala für Startseite, Endseite und Fenster, über --leiste für die Fahrt.
+// Rechner (kennt keinen Viewport-Zoom): CSS-zoom über --skala für Startseite, Endseite und Fenster, in der Fahrt über --leiste für Meldungen und Knöpfe, über --zahlen für die Leiste.
 const skala = () => Math.min(1.6, Math.max(0.7, (+E.skala || 100) / 100));
 const VIEWPORT = document.querySelector('meta[name=viewport]').content;
 function skalieren() {
@@ -42,10 +44,13 @@ function skalieren() {
   // Rechner: die Umschaltpunkte im CSS sehen die echte Fensterbreite, daher zweispaltig mindestens 740 px, einspaltig 360 px lassen
   const w = document.documentElement.clientWidth, zr = Math.min(z, Math.max(1, w / (w > 720 ? 740 : 360)));
   document.documentElement.style.setProperty('--skala', TOUCH ? 1 : zr);
-  // Leiste in der Fahrt: eine Zeile braucht 1375 px, in der kleinen Fassung (bis 1410 px Fenster) 1130, sonst werden es zwei. Die brauchen 920 und 720 px, darunter schrumpft sie. Der Knopf „Neu verbinden“ braucht 80 mehr
-  S.leiste = TOUCH ? 1 : Math.min(z, w / (w > 1410 ? 920 : 720));
-  document.documentElement.style.setProperty('--leiste', S.leiste);
-  $('leiste').classList.toggle('zwei', !TOUCH && w / S.leiste < (w > 1410 ? 1375 : 1130) + ($('k-neu').hidden ? 0 : 80));
+  // Die Zahlen brauchen mit den längsten Texten 1460 px, und in einem flachen Fenster soll die Leiste nicht die halbe Höhe nehmen. Der Knopf „Neu verbinden“ (78) steht daneben.
+  // Die Knöpfe (640) liegen rechts darüber: höchstens so hoch wie die Leiste und so breit, dass die Zeit (500) stehen bleibt, bis hinab zu 80 % auch die Watt (820)
+  const neu = $('k-neu').hidden ? 0 : 78;
+  S.leiste = TOUCH ? 1 : Math.min(z, w / 740);
+  S.zahlen = TOUCH ? 1 : Math.min(S.leiste, innerHeight / 700, (w - neu * S.leiste) / 1460);
+  const platz = px => (w - px * S.zahlen) / (640 + neu), knoepfe = TOUCH ? 1 : Math.min(S.leiste, 1.8 * S.zahlen, platz(500), Math.max(0.8 * S.leiste, platz(820)));
+  for (const [name, wert] of [['--leiste', S.leiste], ['--zahlen', S.zahlen], ['--knoepfe', knoepfe / S.zahlen]]) document.documentElement.style.setProperty(name, wert);
   $('g-wert').textContent = $('z-skala').textContent = `${Math.round(z * 100)} %`;
   if (TOUCH) {                               // Layout-Breite selbst setzen: mit device-width bliebe sie gleich und man müsste seitlich wischen
     const quer = matchMedia('(orientation: landscape)').matches, lang = Math.max(screen.width, screen.height), kurz = Math.min(screen.width, screen.height);
@@ -103,7 +108,7 @@ const S = {
   bias: 1, ziel: 0, v: 0, dist: 0, punkte: [], grenzen: [],
   still: 0, pauseHand: false, pause: false, phasen: [], phase: null,
   puls: null, pulsSek: -1, M: null, z: null, plan: [],
-  laut: false, halt: false, auf: 0, p: 0, laeuft: false, name: '', namen: [],
+  laut: false, halt: false, auf: 0, p: 0, laeuft: false, name: '', namen: [], wachBis: 0,
 };
 
 // ---------- Reiter: Training, Freunde (nur mit Konto), Analyse. Stehen in der Adresse, so führt „Zurück“ wieder zum Training ----------
@@ -170,7 +175,37 @@ function trainingsZeigen() {
     $('los').textContent = $('l-los').textContent = w === S.W ? 'Weiterfahren' : 'Wechseln';
     $('w-lauf').textContent = w === S.W ? `Angehalten, noch ${uhr(S.W.D - S.t)}` : `Beginnt von vorn, die ${uhr(S.zeit)} bisher bleiben in der Aufzeichnung`;
   }
+  schilderZeigen();
 }
+
+// Auf der Leinwand über den Intervallen Dauer und Watt, unten ein durchgestrichener Bildschirm, wo kein Video läuft, und in einer Zeile, wie lange es läuft
+function schilderZeigen() {
+  const w = TRAININGS.find(w => w.id === E.training), feld = $('w-schilder'), B = feld.clientWidth, H = feld.clientHeight; if (!B) return;   // ein anderer Reiter ist offen
+  const { ab, aus, frei } = videoZeit(), mit = Math.round(frei / 60), ohne = Math.round((w.D - ab) / 60) - mit;
+  $('w-zeit').innerHTML = E.videoImmer || !(film() || anderswo() || quelleGueltig(E.quelle)) ? '' :   // ohne Video gibt es nichts aufzuteilen
+    `<span><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10 9l5 3-5 3Z"/></svg><b>${mit} min</b> mit Video</span>`
+    + (ohne > 0 ? ` <span><svg viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg><b>${ohne} min</b> ${spotifyGueltig(E.spotify) ? 'mit Musik' : 'ohne'}</span>` : '');
+  const watt = pct => Math.round(E.ftp * pct / 100 * (w === S.W ? S.bias : E.intensitaet / 100)), liste = schilder(w);
+  feld.innerHTML = liste.map(s => `<p${s.mal > 1 ? ' class="mehrere"' : ''}><span><b>${s.name}</b> ${s.frei ? 'volle Kraft' : `${s.min === s.max ? '' : watt(s.min) + ' bis '}${watt(s.max)} W`}</span></p>`).join('');
+  const texte = [...feld.querySelectorAll('span')], kopf = texte[0].offsetHeight + 22, hoch = Math.max(100, ...w.seg.map(s => Math.max(s.a, s.b))) * H / (H - kopf);   // so bleibt über dem höchsten Intervall Platz
+  $('w-kurve').setAttribute('viewBox', `0 ${160 - hoch} ${w.D} ${hoch}`);
+  const belegt = [], x = t => t / w.D * B;
+  for (const [s, text] of liste.map((s, k) => [s, texte[k]]).sort(([a], [b]) => b.ende - b.t - a.ende + a.t)) {   // die langen zuerst: ist über einem kürzeren kein Platz mehr, rückt sein Schild etwas zur Seite oder fällt weg
+    const p = text.parentNode, breit = text.offsetWidth / 2, mitte = (x(s.t) + x(s.ende)) / 2, unten = s.max / hoch * H + (s.mal > 1 ? 10 : 0);
+    const [m] = [0, 1, -1, 2, -2, 3, -3].map(d => [Math.min(B - breit - 12, Math.max(breit + 12, mitte + d * breit / 4)), d]).find(([m, d]) =>
+      !belegt.some(b => Math.abs(b.m - m) < b.breit + breit + 10 && Math.abs(b.unten - unten) < kopf - 14)
+      && !w.seg.some(q => x(q.t0) < m + breit + 3 && x(q.t0 + q.d) > m - breit - 3 && (Math.max(q.a, q.b) / hoch * H > unten + 1 || d && q.art === 'i' && (q.t0 < s.t || q.t0 >= s.ende)))) || [];   // nie vor ein höheres Intervall, verschoben auch nicht über ein anderes
+    if (!m) { p.remove(); continue; }
+    belegt.push({ m, breit, unten });
+    p.style.cssText = `left:${x(s.t)}px;width:${x(s.ende) - x(s.t)}px;bottom:${unten}px`; text.style.transform = `translateX(${m - mitte}px)`;
+  }
+  for (let a = 0, t = 1; t <= w.D; t++) if (t === w.D || aus[t] !== aus[a]) {
+    const breit = x(t - a), lang = breit > 90 || breit > 50 && w.laeufe.filter(l => l.t < t && l.ende > a).length > 1;   // mit Strichen, wo es über mehr als ein Intervall geht
+    if (aus[a] && breit > 19) feld.insertAdjacentHTML('beforeend', `<i${lang ? ' class="lang"' : ''} style="left:${x(a)}px;width:${breit}px"><svg viewBox="0 0 24 24"><path d="M3 6.5h18v11H3ZM2 20 22 4"/></svg></i>`);
+    a = t;
+  }
+}
+new ResizeObserver(schilderZeigen).observe($('w-schilder')); document.fonts.ready.then(schilderZeigen);   // Fenster, Reiter und Schrift ändern den Platz
 
 // Die Leiste unten kommt erst, wenn „Start“ auf der Leinwand nicht mehr zu sehen ist
 new IntersectionObserver(([e]) => $('wahl').classList.toggle('da', !e.isIntersecting)).observe($('los'));
@@ -193,14 +228,36 @@ function filmNotieren(f, sterne) {
 }
 const filmeZeigen = filmeEinrichten({ zeit: videoZeit, gewaehlt: film, waehlen: filmWaehlen, geaendert: () => { startZeigen(); baldAbgleichen(); }, tipps: () => freundTipps, notieren: filmNotieren });
 
+// Statt der eingetragenen Adresse stehen Bild und Titel da. Das Feld liegt dahinter und kommt nach vorn, solange man darin schreibt (CSS .eingabe)
+function titelZeigen(feld, auskunft, zeile) {
+  if (feld === document.activeElement) return;
+  const karte = feld.previousElementSibling, t = titelZu(auskunft, startZeigen), [bild, name, klein] = karte.querySelectorAll('img, b, small');
+  karte.hidden = !t; if (!t) return;
+  bild.hidden = !t.bild; if (bild.src !== t.bild) bild.src = t.bild;
+  name.textContent = t.titel; klein.textContent = zeile(t);
+}
+for (const id of ['quelle', 'spotify-adresse']) {
+  $(id).addEventListener('focus', e => e.target.select());
+  $(id).addEventListener('blur', () => startZeigen());
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+  $(id).addEventListener('paste', e => setTimeout(() => { if (quelleGueltig(e.target.value) || spotifyGueltig(e.target.value)) e.target.blur(); }));
+}
+// Wo das Video weiterläuft (js/medien.js einstieg), sonst von wem es ist
+function videoZeile({ von }) {
+  const liste = istPlaylist(E.quelle), m = gemerkt(E.quelle), [erstes = m?.id] = liste ? auswahl(E.quelle) : [], s = m?.titel && erstes === m.id ? videoStelle(m.id) : 0;
+  return s > 15 ? `weiter bei ${filmUhr(s)}${liste ? ' · ' + m.titel : ''}` : s === 'x' && liste ? `weiter nach „${m.titel}“` : (liste ? 'Playlist' : 'Video') + (von && ' von ' + von);
+}
+
 function startZeigen() {
   trainingsZeigen(); filmeZeigen();
+  titelZeigen($('quelle'), quelleAuskunft(E.quelle), videoZeile);
+  titelZeigen($('spotify-adresse'), spotifyAuskunft(E.spotify), () => spotifyArt(E.spotify) + (liedStelle(E.spotify) ? `, weiter mit Lied ${liedStelle(E.spotify) + 1}` : ''));
   for (const b of $('woher').children) b.setAttribute('aria-pressed', (b.dataset.w === '1') === anderswo());
   $('v-youtube').hidden = $('filme').hidden = anderswo(); $('v-anderswo').hidden = !anderswo();
   $('v-aus').hidden = E.videoImmer;
-  const m = gemerkt(E.quelle);
+  const m = gemerkt(E.quelle), titel = id => !$(id).previousElementSibling.hidden;
   $('merker').textContent = (film() ? `Zuerst läuft „${film().titel}“. ` : '') + (!E.quelle.trim() ? film() ? '' : (E.videoImmer ? '' : 'Vor harten Intervallen geht das Video von selbst aus. ') + 'Ohne Adresse läuft nur das Training.'
-    : !quelleGueltig(E.quelle) ? 'Das ist keine YouTube-Adresse.'
+    : !quelleGueltig(E.quelle) ? 'Das ist keine YouTube-Adresse.' : titel('quelle') ? ''
     : m?.titel ? `Zuletzt: ${m.titel}, Minute ${Math.floor(m.zeit / 60)}.` : E.videoImmer ? '' : 'Vor harten Intervallen geht es von selbst aus.');
   $('kurz').innerHTML = [['FTP', E.ftp + ' W'], ['Pulsgrenze', E.grenze], ['Gewicht', E.gewicht + ' kg'], ['Intensität', E.intensitaet + ' %']].map(([name, wert]) => `<span>${name} <b>${sicher(wert)}</b></span>`).join('');
   const wahl = istPlaylist(E.quelle) ? auswahl(E.quelle).length : 0;
@@ -210,13 +267,14 @@ function startZeigen() {
   $('weiter').hidden = !auch.length;
   $('weiter').replaceChildren('Auch angefangen: ', ...auch.map(a => Object.assign(document.createElement('button'), { type: 'button', className: 'klein', textContent: `${a.titel}, Minute ${Math.floor(a.zeit / 60)}`, onclick: () => { if (!istPlaylist(a.quelle)) return filmWaehlen({ id: a.quelle, titel: a.titel, sek: a.zeit + 1200 }); einstellen({ quelle: a.quelle, am: Date.now() }); baldAbgleichen(); startZeigen(); } })));
   $('s-hinweis').textContent = !E.spotify.trim() ? (LOKAL ? 'Sonst spielt der Ordner musik/ oder ein einfacher Takt.' : 'Sonst spielt ein einfacher Takt.')
-    : spotifyGueltig(E.spotify) ? (liedStelle(E.spotify) ? `Geht mit Lied ${liedStelle(E.spotify) + 1} weiter. ` : '') + 'Ganze Lieder nur mit Anmeldung bei Spotify.' : 'Das ist keine Spotify-Adresse.';
+    : spotifyGueltig(E.spotify) ? (!titel('spotify-adresse') && liedStelle(E.spotify) ? `Geht mit Lied ${liedStelle(E.spotify) + 1} weiter. ` : '') + 'Ganze Lieder nur mit Anmeldung bei Spotify.' : 'Das ist keine Spotify-Adresse.';
   $('b-vergessen').hidden = !gesehenAnzahl();
   $('b-vergessen').textContent = `Gesehene vergessen (${gesehenAnzahl()})`;
+  $('merker').parentNode.hidden = !$('merker').textContent && !gesehenAnzahl();
   geraeteZeigen();
 }
 
-// Kacheln für Trainer und Pulsgurt: verbunden zeigen sie den laufenden Messwert
+// Kacheln für Trainer und Pulsgurt: verbunden zeigen sie den laufenden Messwert. Eine Schaltung hat kaum jemand: ohne sie steht dort nur eine kleine Zeile
 const OHNE = 'Ohne Trainer startet ein Simulator zum Ausprobieren.';
 let hinweisVor = OHNE;
 function geraeteZeigen() {
@@ -228,7 +286,9 @@ function geraeteZeigen() {
   kachel('b-trainer', werte.trainer, werte.erg ? ', steuert die Leistung' : ', nur Leistung', `${werte.watt ?? '·'} W`);
   kachel('b-gurt', werte.gurt, '', werte.hf ? Math.round(werte.hf) : '·');
   kachel('b-schaltung', werte.schaltung, werte.taste ? '' : ', drücke + oder − zum Testen', werte.taste || '·');
-  if (!werte.schaltung) $('b-schaltung').querySelector('small').textContent = 'Zwift Click oder Play';
+  const klein = !werte.schaltung && !E.gaenge, b = $('b-schaltung'); b.classList.toggle('knapp', klein); b.hidden = klein && !navigator.bluetooth;
+  if (!werte.schaltung) b.querySelector('small').textContent = klein ? 'Schaltung verbinden (Zwift Click oder Play)' : 'Zwift Click oder Play';
+  if (klein) b.querySelector('em').textContent = '';
   const s = /Teile/.test(werte.schaltung) ? '' : werte.schaltung, hinweis = werte.gesperrt ? 'Zwift hat die Tasten am linken Teil des Click gesperrt. Schalte rechts: + hoch, B herunter. Lass den linken trotzdem verbunden, er hält den rechten wach.'
     : /Click/.test(s) ? 'Hat dein Click zwei Teile, verbinde beide, auch wenn du nur rechts schaltest: Allein schläft der rechte nach gut einer Minute ohne Tastendruck ein. Drück links eine Taste, tippe noch einmal auf „Schaltung“ und wähle den anderen Click.'
     : /Play/.test(s) ? 'Hat dein Controller zwei Teile, tippe noch einmal auf „Schaltung“ und verbinde den zweiten.' : werte.trainer ? '' : OHNE;
@@ -304,11 +364,11 @@ function phasen(W) {
   return liste;
 }
 
-// Wie lange das gewählte Training Video zeigt, unterwegs nur der Rest
+// Wie lange das gewählte Training Video zeigt, unterwegs nur der Rest. aus: je Sekunde 1 = ohne Video
 function videoZeit() {
   const w = TRAININGS.find(w => w.id === E.training), ab = Math.floor(w === S.W ? S.t : 0), aus = new Uint8Array(w.D);
   for (const f of [...phasen(w), ...pulsVorher(w, ab)]) aus.fill(1, Math.max(0, Math.floor(f.t)), Math.min(w.D, Math.ceil(f.ende)));
-  return { name: w.name, frei: aus.subarray(ab).filter(x => !x).length };
+  return { name: w.name, ab, aus, frei: aus.subarray(ab).filter(x => !x).length };
 }
 // Vorhergesagte Pulsphasen: unterwegs ab dem jetzigen Zustand, sonst ab Ruhe
 function pulsVorher(w, ab) {
@@ -351,7 +411,7 @@ $('los').addEventListener('click', () => {
   musik.laden(E.spotify);
   S.film = film();
   videoLaden(quelle(), film()?.id);                      // die Fahrt wartet nicht auf das Video
-  wach();
+  wach(); wecken(8000);                      // am Anfang länger, damit man sieht, was es gibt
   S.zuletzt = performance.now();
   S.uhr = setInterval(takt, 250);
   new Worker('js/takt.js').onmessage = () => { if (S.W && document.hidden) takt(); };
@@ -510,12 +570,30 @@ function vorausschau() {
   S.oben = 5 * Math.ceil((Math.max(E.grenze + 8, ...p, ...S.hf.filter(Boolean)) + 2) / 5);   // obere Kante des Pulsfelds, Schläge
 }
 
+// Ein Abschnitt in Worten: „2:00 bei 283 W“ oder „2:00 Erholung“. d: Sekunden, watt: mit Watt statt Namen
+const benannt = s => S.mess && s.mess ? 'Pulsmessung' : NAMEN[s.art];
+const inWorten = (s, d, watt = s.art === 'i') => `${uhr(d)} ${watt ? vorgabe({ min: Math.min(s.a, s.b), max: Math.max(s.a, s.b), frei: s.frei }) : benannt(s)}`;
+// Was ab der Stelle t kommt, dazu seine Farbe. Folgt auf Einfahren wieder Einfahren, sagen nur die Watt etwas
+function folgt(t) {
+  const k = S.W.seg.findIndex(s => s.t0 >= t), s = S.W.seg[k], l = S.W.laeufe.find(l => l.t === s?.t0);
+  return !s ? ['geschafft', 'transparent'] : l ? [`${uhr(l.ende - l.t)} ${vorgabe(l)}`, farbe(l.max)] : [inWorten(s, s.d, benannt(s) === benannt(S.W.seg[k - 1])), segFarbe(s)];
+}
+
+// Rechner: Die Knöpfe liegen rechts über den Zahlen. Sie kommen, wenn sich die Maus bewegt, und gehen wieder; was sie verdecken, blendet solange aus.
+// Über dem Video bekommt die Seite von der Maus nichts mit, dort kommen sie erst, wenn sie die Leiste erreicht
+function wecken(ms) { S.wachBis = performance.now() + ms; $('leiste').classList.add('wach'); }
+for (const art of ['mousemove', 'mousedown']) addEventListener(art, () => wecken(4000));
+function verdecken() {
+  const x = $('bedienung').getBoundingClientRect().left;
+  for (const z of $('zahlen').querySelectorAll('.links, .mitte > *, #z-gesamt, #z-danach')) z.classList.toggle('verdeckt', z.getBoundingClientRect().right > x);
+}
+
 function zeichnen() {
   const s = S.s || segBei(S.W, S.t), W = S.W;
-  $('z-seg').textContent = s.seg.art === 'i' ? `Intervall ${s.seg.nr}/${W.laeufe.length}` : S.mess && s.seg.mess ? 'Pulsmessung' : NAMEN[s.seg.art];
+  $('z-seg').textContent = s.seg.art === 'i' ? `Intervall ${s.seg.nr}/${W.laeufe.length}` : benannt(s.seg);
   $('z-rest').textContent = uhr(s.rest);
   $('z-watt').textContent = werte.watt ?? '·';
-  $('z-ziel').textContent = s.seg.frei ? 'volle Kraft' : `Ziel ${S.ziel} W`;
+  $('z-ziel').innerHTML = s.seg.frei ? 'volle Kraft' : `Ziel ${S.ziel}<u> W</u>`;   // das W steht am Rechner schon darüber
   if ($('m-ziel')) $('m-ziel').textContent = `Ziel ${S.ziel} W`;
   $('z-regelt').textContent = S.gang ? 'Gang' : 'Intensität';
   $('z-intens').textContent = S.gang || `${Math.round(S.bias * 100)} %`; $('z-intens').classList.toggle('anders', !S.gang && Math.round(S.bias * 100) !== 100);
@@ -523,31 +601,35 @@ function zeichnen() {
   $('z-hf').classList.toggle('warn', werte.hf >= E.grenze);
   $('z-kad').textContent = werte.kad ?? '·';
   $('z-watt').classList.toggle('warn', s.seg.art === 'i' && !s.seg.frei && werte.watt !== null && Math.abs(werte.watt - S.ziel) > 0.15 * S.ziel);
-  $('z-status').textContent = werte.sim ? 'Simulator' : '';
+  $('z-status').textContent = werte.sim ? 'Simulator' : ''; $('z-att').textContent = werte.sim ? ' simuliert' : 'att';
   const fehlt = weg(), steht = fehlt === 'trainer' && !werte.sim;   // ein Gerät kam nicht von selbst wieder. Ohne Trainer steht die Fahrt: dafür der große Knopf
   const klein = !!fehlt && !steht && !TOUCH;   // am Handy verbindet sich ein Gerät von selbst neu
   $('b-neu').hidden = !steht;
   if (klein) $('k-neu').lastElementChild.textContent = GERAETE[fehlt][0];
   if ($('k-neu').hidden === klein) { $('k-neu').hidden = !klein; skalieren(); }
   $('knoepfe').classList.toggle('pause', S.pauseHand); $('k-pause').textContent = S.pauseHand ? 'Weiter' : 'Pause';
-  $('z-gesamt').textContent = 'noch ' + uhr(W.D - S.t);
+  const noch = 'noch ' + uhr(W.D - S.t);
+  $('z-gesamt').lastElementChild.textContent = uhr(W.D - S.t); $('z-danach').lastElementChild.textContent = noch;
+  $('z-farbe').style.background = segFarbe(s.seg);
+  $('z-dann').textContent = QUER.matches ? noch : 'dann ' + folgt(s.seg.t0 + s.seg.d)[0];
+  if (!TOUCH) { $('leiste').classList.toggle('wach', performance.now() < S.wachBis || S.pauseHand || $('bedienung').matches(':focus-within')); verdecken(); }
   if (!S.laeuft) kurve(0);
 
   if (!S.halt) return;                       // beim Ausblenden bleibt der letzte Stand stehen
 
   // Ansicht ohne Video: Ring mit der Zeit, links Leistung, rechts Puls, darunter der Ausschnitt des Trainings
   const f = S.phase;
-  let kopf, gross, unten, ton, anteil; S.vonZiel = 0; S.bisZiel = W.D;
+  let kopf, gross, unten, ton, anteil, bis; S.vonZiel = 0; S.bisZiel = W.D;
   if (S.pause) {
     kopf = 'Pause'; gross = uhr(W.D - S.t); ton = '#8a98b3'; anteil = S.t / W.D;
     unten = S.pauseHand ? TOUCH ? 'weiter mit dem Knopf' : 'weiter mit der Leertaste' : werte.trainer ? 'lostreten, dann geht es weiter' : 'Trainer nicht verbunden';
   } else if (f === S.puls && !W.laeufe.some(l => S.t < l.ende && l.t < f.ende && l.t - S.t <= 180)) {   // Puls über der Grenze, kein Intervall in den nächsten 3 min: der laufende Abschnitt
     S.vonZiel = Math.max(0, f.t - 20); S.bisZiel = Math.min(W.D, f.ende + 40);
-    kopf = NAMEN[s.seg.art] || `Intervall ${s.seg.nr}`; gross = uhr(s.rest); unten = `bei ${S.ziel} W`; ton = farbe(s.pct); anteil = s.rest / s.seg.d;
+    kopf = NAMEN[s.seg.art] || `Intervall ${s.seg.nr}`; gross = uhr(s.rest); unten = `bei ${S.ziel} W`; ton = farbe(s.pct); anteil = s.rest / s.seg.d; bis = s.seg.t0 + s.seg.d;
   } else {
     S.vonZiel = Math.max(0, f.t - 20); S.bisZiel = Math.min(W.D, f.ende + 40);
     const l = W.laeufe.find(l => S.t < l.ende && l.ende > f.t) || W.laeufe[W.laeufe.length - 1];   // das laufende oder das nächste Intervall
-    kopf = `Intervall ${l.nr} von ${W.laeufe.length}`; ton = farbe(l.max);
+    kopf = `Intervall ${l.nr} von ${W.laeufe.length}`; ton = farbe(l.max); bis = l.ende;
     if (S.t < l.t) {                         // davor: herunterzählen, bei einer kurzen Erholung zwischen zwei Intervallen genauso
       const lang = s.seg.art === 'p' ? Math.min(s.seg.d, l.t - f.t) : VORLAUF;
       gross = l.t - S.t > 60 ? uhr(l.t - S.t) : Math.ceil(l.t - S.t); anteil = 1 - (l.t - S.t) / lang;
@@ -555,6 +637,8 @@ function zeichnen() {
       if (s.seg.art === 'p' && S.t > f.t + VORLAUF) kopf = `Erholung, gleich ${kopf}`;
     } else { gross = uhr(l.ende - S.t); anteil = (l.ende - S.t) / (l.ende - l.t); unten = S.t < l.t + 4 ? 'Los' : s.seg.frei ? `im Schnitt ${schnitt(s.k)} W` : `bei ${S.ziel} W`; }
   }
+  const [was, danach] = S.pause ? [inWorten(s.seg, s.rest), segFarbe(s.seg)] : folgt(bis);   // die Zeit steht im Ring, in der Leiste, was danach kommt
+  $('z-danach').querySelector('i').textContent = S.pause ? 'Weiter mit' : 'Danach'; $('z-danach').querySelector('u').textContent = was; $('z-danach').style.setProperty('--ton', danach);
   $('schau').style.setProperty('--ton', ton); S.ton = ton;
   $('s-kopf').textContent = kopf; $('s-gross').textContent = gross; $('s-unten').textContent = unten;
   $('s-bogen').style.strokeDashoffset = 578.05 * (1 - Math.max(0, Math.min(1, anteil)));
@@ -593,7 +677,7 @@ function zahlenWege() {
     const b = $(gross), vorher = b.style.transform; b.style.transform = 'none';
     const a = $(klein).getBoundingClientRect(), z = b.getBoundingClientRect(); b.style.transform = vorher;
     if (!a.width) return { b, dx: 0, dy: innerHeight - z.y, s: 0.4 };   // Leiste ausgeblendet: von unten
-    return { b, dx: a.x + a.width / 2 - z.x - z.width / 2, dy: a.y + a.height / 2 - z.y - z.height / 2, s: S.leiste * parseFloat(getComputedStyle($(klein)).fontSize) / parseFloat(getComputedStyle(b).fontSize) };
+    return { b, dx: a.x + a.width / 2 - z.x - z.width / 2, dy: a.y + a.height / 2 - z.y - z.height / 2, s: S.zahlen * parseFloat(getComputedStyle($(klein)).fontSize) / parseFloat(getComputedStyle(b).fontSize) };
   });
 }
 
@@ -609,7 +693,7 @@ function bild(jetzt) {
     document.querySelector('#buehne > iframe, #video').style.transform = `scale(${1 + 0.08 * e})`;
     $('schau').style.setProperty('--r', weich((S.p - 0.35) / 0.65));
     $('schau').style.setProperty('--s', weich((S.p - 0.75) / 0.25));   // Beschriftung erst, wenn die Zahlen da sind
-    document.querySelector('#zahlen .mitte').style.opacity = 1 - weich(S.p * 2.5);
+    $('zahlen').style.setProperty('--da', 1 - weich(S.p * 2.5)); $('zahlen').style.setProperty('--danach', weich((S.p - 0.6) / 0.4));
     for (const [klein] of WEGE) $(klein).style.visibility = S.p ? 'hidden' : '';
     for (const w of wege) { w.b.style.opacity = S.p ? 1 : 0; w.b.style.transform = `translate(${w.dx * (1 - e)}px, ${w.dy * (1 - e)}px) scale(${misch(w.s, 1, e)})`; }
   }
@@ -796,7 +880,11 @@ addEventListener('keydown', e => {
 $('b-leiste').addEventListener('click', () => TUN.h());
 $('zurueck').addEventListener('click', () => TUN.z());
 $('b-neu').addEventListener('click', () => TUN.v());
-$('knoepfe').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) TUN[b.dataset.t](); });
+$('knoepfe').addEventListener('click', e => {
+  const b = e.target.closest('button'), k = $('knoepfe').classList;
+  k.toggle('offen', b?.id === 'b-mehr' && !k.contains('offen'));   // Handy quer: die seltenen Knöpfe hinter den drei Punkten. Jede Wahl und jeder Tipp daneben schließt sie wieder
+  if (b?.dataset.t && S.W) TUN[b.dataset.t]();
+});
 // Nach einem Klick ins Video landen die Tasten bei YouTube: den Fokus zurückholen
 addEventListener('blur', () => setTimeout(() => { if (S.W && document.activeElement?.tagName === 'IFRAME') { document.activeElement.blur(); window.focus(); } }, 1500));
 

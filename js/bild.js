@@ -5,7 +5,8 @@ import { farbe } from './trainings.js';
 
 export async function fahrtBild({ titel, art, datum, punkte, ftp, k, video }) {
   const B = 1080, c = Object.assign(document.createElement('canvas'), { width: B, height: B }), g = c.getContext('2d');
-  const schrift = (gr, dick = 600) => `${dick} ${gr}px Inter, -apple-system, "Helvetica Neue", sans-serif`, L = 72, R = B - 72;
+  const schrift = (gr, dick = 600) => `${dick} ${gr}px Rollenkino, -apple-system, "Helvetica Neue", sans-serif`, L = 72, R = B - 72;
+  await Promise.all([400, 700, 800].map(d => document.fonts.load(schrift(40, d)).catch(() => {})));   // das Canvas wartet nicht auf die Schrift
   g.fillStyle = '#0b1120'; g.fillRect(0, 0, B, B);
   const vor = video && await vorschau(video);
   if (vor) {                                   // 16:9 auf das Quadrat: Höhe füllen, Mitte zeigen, dann abdunkeln, oben und unten stärker
@@ -21,12 +22,12 @@ export async function fahrtBild({ titel, art, datum, punkte, ftp, k, video }) {
   const logo = new Image(); logo.src = 'bilder/symbol.svg';
   try { await logo.decode(); g.drawImage(logo, L, 70, 106, 70); } catch {}
   g.fillStyle = '#f4f6fb'; g.font = schrift(46, 800); g.fillText('Rollenkino', L + 124, 123);
-  g.fillStyle = '#8a98b3'; g.font = schrift(30, 500); g.textAlign = 'right'; g.fillText(datum, R, 120); g.textAlign = 'left';
+  g.fillStyle = '#8a98b3'; g.font = schrift(30, 400); g.textAlign = 'right'; g.fillText(datum, R, 120); g.textAlign = 'left';
 
   // Name des Trainings, bei langen Namen kleiner
   let gr = 68; do g.font = schrift(gr--, 800); while (g.measureText(titel).width > R - L && gr > 40);
   g.fillStyle = '#f4f6fb'; g.fillText(titel, L, 262, R - L);
-  g.fillStyle = '#ff9a66'; g.font = schrift(32, 500); g.fillText(art, L, 314);
+  g.fillStyle = '#ff9a66'; g.font = schrift(32, 400); g.fillText(art, L, 314);
 
   // Kurve: x = Sekunde der Fahrt, y = Watt
   const Y0 = 760, Y1 = 410, n = punkte.length, mitSoll = punkte.some(p => p.soll);
@@ -43,7 +44,7 @@ export async function fahrtBild({ titel, art, datum, punkte, ftp, k, video }) {
   const glatt = punkte.map((_, i) => { const st = punkte.slice(Math.max(0, i - 4), i + 1); return st.reduce((s, p) => s + (p.w || 0), 0) / st.length; });   // über 5 s
   const linie = () => { g.beginPath(); glatt.forEach((v, i) => i ? g.lineTo(x(i + .5), y(v)) : g.moveTo(x(.5), y(v))); g.stroke(); };
   g.lineJoin = 'round'; g.strokeStyle = 'rgba(11,17,32,.85)'; g.lineWidth = 9; linie(); g.strokeStyle = '#fff'; g.lineWidth = 3.5; linie();
-  g.fillStyle = '#8a98b3'; g.font = schrift(24, 500);
+  g.fillStyle = '#8a98b3'; g.font = schrift(24, 400);
   g.fillText('0', L, Y0 + 36); g.textAlign = 'right'; g.fillText(`${Math.round(n / 60)} min`, R, Y0 + 36);
   g.fillText('gefahren', mitSoll ? R - 164 : R, Y1 - 54); g.fillStyle = '#fff'; g.fillRect((mitSoll ? R - 164 : R) - g.measureText('gefahren').width - 46, Y1 - 64, 34, 5);
   if (mitSoll) { g.fillStyle = '#8a98b3'; g.fillText('Vorgabe', R, Y1 - 54); g.fillStyle = '#ff8547'; g.fillRect(R - g.measureText('Vorgabe').width - 34, Y1 - 72, 22, 22); }
@@ -56,7 +57,7 @@ export async function fahrtBild({ titel, art, datum, punkte, ftp, k, video }) {
   g.fillStyle = '#131c30'; g.beginPath(); g.roundRect(L - 8, 850, R - L + 16, 160, 28); g.fill();
   felder.forEach(([name, wert], i) => {
     const xx = L + 28 + i * breite;
-    g.fillStyle = '#8a98b3'; g.font = schrift(26, 500); g.fillText(name, xx, 906);
+    g.fillStyle = '#8a98b3'; g.font = schrift(26, 400); g.fillText(name, xx, 906);
     g.fillStyle = '#f4f6fb'; g.font = schrift(46, 700); g.fillText(wert, xx, 968, breite - 30);
   });
   return new Promise(r => c.toBlob(r, 'image/png'));

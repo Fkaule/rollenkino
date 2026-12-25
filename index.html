@@ -33,8 +33,9 @@
         <p id="w-art"></p>
         <h2 id="w-name"></h2>
         <p id="w-satz"><span id="w-text"></span> <a id="w-quelle" target="_blank" rel="noopener" title="Woher der Aufbau stammt"></a></p>
+        <p id="w-zeit"></p>
         <div class="reihe"><button id="los" class="haupt">Start</button><button type="button" id="b-anderes">Anderes Training</button></div>
-        <svg id="w-kurve" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="w-feld"><svg id="w-kurve" preserveAspectRatio="none" aria-hidden="true"></svg><div id="w-schilder"></div></div>
       </div>
     </div>
     <div id="neben">
@@ -62,7 +63,10 @@
             <button type="button" data-w="1"><svg viewBox="0 0 140 60" aria-hidden="true"><rect width="140" height="60" rx="8" fill="#22304a"/><path fill="#3a4a6b" d="M0 9V8a8 8 0 0 1 8-8h124a8 8 0 0 1 8 8v1Z"/><path fill="#22304a" d="M10 9V5a2.5 2.5 0 0 1 2.5-2.5h30A2.5 2.5 0 0 1 45 5v4Z"/><circle cx="106" cy="21" r="6" fill="#ffb27d"/><path fill="#3f5381" d="M0 42 34 17l26 18 22-11 58 22v6a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8Z"/><rect x="12" y="32" width="116" height="22" rx="5" fill="#0b1120" stroke="#f4f6fb" stroke-opacity=".7"/><text x="20" y="47.5">218 W</text><path fill="#5b74a8" d="M68 47v-4h10v4Z"/><path fill="#ff8547" d="M78 47v-9h8v9ZM90 47v-9h8v9ZM102 47v-9h8v9Z"/><path fill="#3a4a6b" d="M86 47v-3h4v3ZM98 47v-3h4v3ZM110 47v-3h10v3Z"/></svg><b>Kleines Fenster über dem Film</b><small>Netflix, Mediathek …</small></button>
           </div>
           <div id="v-youtube">
-            <input id="quelle" data-e="quelle" type="text" placeholder="YouTube-Playlist oder Video" aria-label="YouTube-Playlist oder Video" spellcheck="false">
+            <div class="eingabe">
+              <label class="titel" for="quelle" hidden><img alt=""><span><b></b><small></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19ZM13.500 7l3.500 3.500"/></svg></label>
+              <input id="quelle" data-e="quelle" type="text" placeholder="YouTube-Playlist oder Video" aria-label="YouTube-Playlist oder Video" spellcheck="false">
+            </div>
             <span class="reihe"><button type="button" id="b-auswahl" hidden></button><button type="button" id="b-filme">Radfilme</button></span>
             <span class="hinweis"><span id="merker"></span> <button id="b-vergessen" class="klein" hidden></button></span>
             <span class="hinweis" id="weiter" hidden></span>
@@ -73,10 +77,13 @@
             <li>Geh zurück zum Film<span id="v-aus">. Vor harten Intervallen steht im Fenster „Film anhalten“, das machst du selbst</span></li>
           </ol>
         </div>
-        <label><span class="kopf"><img src="bilder/musik.svg" alt=""><b>Musik</b><small>spielt, wenn das Video aus ist</small></span>
-          <input id="spotify-adresse" data-e="spotify" type="text" placeholder="Spotify-Playlist, freiwillig" spellcheck="false">
+        <div><span class="kopf"><img src="bilder/musik.svg" alt=""><b>Musik</b><small>spielt, wenn das Video aus ist</small></span>
+          <div class="eingabe">
+            <label class="titel" for="spotify-adresse" hidden><img alt=""><span><b></b><small></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19ZM13.500 7l3.500 3.500"/></svg></label>
+            <input id="spotify-adresse" data-e="spotify" type="text" placeholder="Spotify-Playlist, freiwillig" aria-label="Spotify-Playlist" spellcheck="false">
+          </div>
           <span class="hinweis" id="s-hinweis"></span>
-        </label>
+        </div>
       </div>
     </div>
   </div>
@@ -205,34 +212,39 @@
   <div id="leiste">
     <div id="profil"><canvas id="kurve"></canvas></div>
     <div id="zahlen">
-      <span class="links"><span id="z-seg"></span><b id="z-rest"></b><span id="z-status"></span></span>
+      <span class="links"><i id="z-farbe"></i><span id="z-seg"></span><b id="z-rest"></b><span id="z-status"></span><span id="z-dann"></span></span>
       <span class="mitte">
-        <span><b id="z-watt"></b><i>W</i></span>
-        <span id="z-ziel"></span>
+        <span class="paar"><span><b id="z-watt"></b><i>W<u id="z-att">att</u></i></span><span id="z-ziel"></span></span>
         <span><b id="z-hf"></b><i>Puls</i></span>
         <span><b id="z-kad"></b><i>U/min</i></span>
       </span>
-      <span class="rechts">
-        <span id="regler">
-          <button data-s="-5" tabindex="-1" title="leichter, Taste Pfeil runter">↓</button>
-          <span><small id="z-regelt">Intensität</small><b id="z-intens"></b></span>
-          <button data-s="5" tabindex="-1" title="härter, Taste Pfeil hoch">↑</button>
+      <span id="z-gesamt"><i>noch</i> <b></b></span>
+      <span id="z-danach"><b><i></i> <u></u></b><small></small></span>
+      <span id="bedienung">
+        <span class="rechts">
+          <span id="regler">
+            <button data-s="-5" tabindex="-1" title="leichter, Taste Pfeil runter">↓</button>
+            <span><small id="z-regelt">Intensität</small><b id="z-intens"></b></span>
+            <button data-s="5" tabindex="-1" title="härter, Taste Pfeil hoch">↑</button>
+          </span>
+          <span id="z-groesse">
+            <button data-g="-10" tabindex="-1" title="Anzeige kleiner, Taste −" aria-label="Anzeige kleiner">−</button>
+            <span><small>Größe</small><b id="z-skala"></b></span>
+            <button data-g="10" tabindex="-1" title="Anzeige größer, Taste +" aria-label="Anzeige größer">+</button>
+          </span>
         </span>
-        <span id="z-gesamt"></span>
-        <span id="z-groesse">
-          <button data-g="-10" tabindex="-1" title="Anzeige kleiner, Taste −" aria-label="Anzeige kleiner">−</button>
-          <span><small>Größe</small><b id="z-skala"></b></span>
-          <button data-g="10" tabindex="-1" title="Anzeige größer, Taste +" aria-label="Anzeige größer">+</button>
+        <span id="knoepfe">
+          <button data-t=" " title="Pause, Leertaste" aria-label="Pause"><svg viewBox="0 0 24 24"><path class="halten" d="M8 5v14M16 5v14"/><path class="weiter" d="M8 5l11 7-11 7Z"/></svg><small id="k-pause">Pause</small></button>
+          <span id="mehr">
+            <button data-t="ArrowRight" title="Abschnitt überspringen, Pfeil rechts" aria-label="Abschnitt überspringen"><svg viewBox="0 0 24 24"><path d="M2 19h11M3 19v-6h4.500v6M7.500 13V6H12v13M15.500 12.500h6M19 9.500l3 3-3 3"/></svg><small>Abschnitt</small></button>
+            <button data-t="n" aria-label="Nächstes Video"><svg viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="3"/><path d="M8 9l4 3-4 3ZM15.500 9v6"/></svg><small>Video</small></button>
+            <button data-t="e" title="Einstellungen und Training ändern, Taste E" aria-label="Einstellungen und Training ändern"><svg viewBox="0 0 24 24"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg><small>Ändern</small></button>
+            <button data-t="h" aria-label="Leiste ausblenden, nur Video"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg><small>Nur Video</small></button>
+            <button data-t="Escape" title="Fahrt beenden, Esc" aria-label="Beenden"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><small>Beenden</small></button>
+          </span>
+          <button id="b-mehr" aria-label="Mehr"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+          <button id="k-neu" data-t="v" title="Neu verbinden, Taste V" hidden><svg viewBox="0 0 24 24"><path d="M20 11A8 8 0 0 0 5.500 7L3 9.500M4 13a8 8 0 0 0 14.500 4l2.500-2.500M3 4.500v5h5M21 19.500v-5h-5"/></svg><small></small></button>
         </span>
-      </span>
-      <span id="knoepfe">
-        <button data-t=" " title="Pause, Leertaste" aria-label="Pause"><svg viewBox="0 0 24 24"><path class="halten" d="M8 5v14M16 5v14"/><path class="weiter" d="M8 5l11 7-11 7Z"/></svg><small id="k-pause">Pause</small></button>
-        <button data-t="ArrowRight" aria-label="Abschnitt überspringen"><svg viewBox="0 0 24 24"><path d="M2 19h11M3 19v-6h4.500v6M7.500 13V6H12v13M15.500 12.500h6M19 9.500l3 3-3 3"/></svg><small>Abschnitt</small></button>
-        <button data-t="n" aria-label="Nächstes Video"><svg viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="3"/><path d="M8 9l4 3-4 3ZM15.500 9v6"/></svg><small>Video</small></button>
-        <button data-t="e" title="Einstellungen und Training ändern, Taste E" aria-label="Einstellungen und Training ändern"><svg viewBox="0 0 24 24"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg><small>Ändern</small></button>
-        <button data-t="h" aria-label="Leiste ausblenden, nur Video"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
-        <button data-t="Escape" title="Fahrt beenden, Esc" aria-label="Beenden"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><small>Beenden</small></button>
-        <button id="k-neu" data-t="v" title="Neu verbinden, Taste V" hidden><svg viewBox="0 0 24 24"><path d="M20 11A8 8 0 0 0 5.500 7L3 9.500M4 13a8 8 0 0 0 14.500 4l2.500-2.500M3 4.500v5h5M21 19.500v-5h-5"/></svg><small></small></button>
       </span>
     </div>
   </div>

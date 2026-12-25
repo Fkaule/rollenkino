@@ -238,3 +238,16 @@ export const profil = w => w.seg.map(s => {
   const e = s.t0 + s.d, x = Math.max(e + w.D / 1000, s.t0 + w.D / 200);   // reicht ein wenig unter den nächsten Abschnitt, sonst blitzt dazwischen eine Naht; Sprints von 5 s bleiben so auf der Karte zu sehen
   return `<polygon fill="${segFarbe(s)}" points="${s.t0},160 ${s.t0},${160 - s.a} ${e},${160 - s.b} ${x},${160 - s.b} ${x},160"/>`;
 }).join('');
+
+// Schilder über dem Profil: gleiche Intervalle nacheinander bekommen eins zusammen, „6 mal 2 min“. Deutlich längere Pausen trennen Sätze, „3 Sätze mit 9 mal 30 s“
+const dauer = s => s < 60 ? `${s} s` : `${s % 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s / 60} min`;
+export function schilder(w) {
+  const liste = [];
+  for (const l of w.laeufe) {
+    const d = Math.round(l.ende - l.t), s = liste.at(-1), pause = s && l.t - s.ende;
+    if (s?.d !== d || s.min !== l.min || s.max !== l.max || s.frei !== l.frei) { liste.push({ ...l, d, saetze: [1] }); continue; }
+    s.pause ||= pause; s.ende = l.ende;
+    if (pause > 1.5 * s.pause) s.saetze.push(1); else s.saetze[s.saetze.length - 1]++;
+  }
+  return liste.map(({ t, ende, min, max, frei, d, saetze: [n, ...weitere] }) => ({ t, ende, min, max, frei, mal: n * (weitere.length + 1), name: (weitere.length ? `${weitere.length + 1} Sätze mit ` : '') + (n > 1 ? n + ' mal ' : '') + dauer(d) }));
+}

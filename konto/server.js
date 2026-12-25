@@ -56,19 +56,19 @@ function auf(text) {
 }
 
 // ---------- Seite: nur diese Dateien, beim Start gelesen ----------
-const ARTEN = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const ARTEN = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const ORT = new URL('../', import.meta.url), seite = new Map();
 const FREI = 'https://fkaule.github.io/rollenkino/';        // die Fassung ohne Konto, dorthin geht, wer nicht angemeldet ist
 // Was die Anmeldeseite braucht. Das Manifest, seine Symbole und die Datei für Mitteilungen holt der Browser ohne Cookie
-const OFFEN = new Set(['/datenschutz.html', '/css/style.css', '/konto/tor.js', '/konto/mitteilung.js', '/manifest.webmanifest', ...['symbol.svg', 'favicon-32.png', 'favicon-48.png', 'icon-180.png', 'icon-192.png', 'icon-512.png'].map(d => '/bilder/' + d)]);
-for (const pfad of ['index.html', 'konto/tor.html', 'konto/tor.js', 'konto/mitteilung.js', 'datenschutz.html', 'manifest.webmanifest', ...['css', 'js', 'bilder'].flatMap(o => readdirSync(new URL(o, ORT)).map(d => `${o}/${d}`))]) {
+const OFFEN = new Set(['/datenschutz.html', '/css/style.css', '/konto/tor.js', '/konto/mitteilung.js', '/manifest.webmanifest', ...['symbol.svg', 'favicon-32.png', 'favicon-48.png', 'icon-180.png', 'icon-192.png', 'icon-512.png'].map(d => '/bilder/' + d), ...[400, 600, 700, 800].map(d => `/css/schrift/${d}.woff2`)]);
+for (const pfad of ['index.html', 'konto/tor.html', 'konto/tor.js', 'konto/mitteilung.js', 'datenschutz.html', 'manifest.webmanifest', ...['css', 'css/schrift', 'js', 'bilder'].flatMap(o => readdirSync(new URL(o, ORT)).map(d => `${o}/${d}`))]) {
   const art = ARTEN[extname(pfad)]; if (!art) continue;
-  const roh = readFileSync(new URL(pfad, ORT)), klein = art.startsWith('image/png') ? null : gzipSync(roh);
+  const roh = readFileSync(new URL(pfad, ORT)), klein = /png|woff2/.test(art) ? null : gzipSync(roh);
   seite.set(pfad === 'index.html' ? '/' : '/' + pfad, { art, roh, klein, marke: `"${hash(roh).slice(0, 20)}"` });
 }
 const KOPF = {                               // Skripte nur von hier, YouTube und Spotify, nichts Eingeschleustes; Spotifys Player braucht eval
   'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-eval' https://www.youtube.com https://s.ytimg.com https://open.spotify.com https://embed-cdn.spotifycdn.com; "
-    + "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com; font-src 'self'; manifest-src 'self'; connect-src 'self' https://rollenkino-meldungen.fly.dev https://www.youtube.com; "
+    + "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com https://*.scdn.co https://*.spotifycdn.com; font-src 'self'; manifest-src 'self'; connect-src 'self' https://rollenkino-meldungen.fly.dev https://www.youtube.com https://open.spotify.com; "
     + "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',      // YouTube verlangt die Herkunft, sonst startet kein Video
