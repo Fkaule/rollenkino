@@ -47,5 +47,8 @@ const erstes = m.lapMesgs[w.seg.findIndex(s => s.art === 'i')];
 assert.equal(erstes.avgPower, 200);
 assert.equal(erstes.totalTimerTime, 300);
 assert.ok(Math.abs(sitzung.totalDistance - w.D * 8) < 1);
+// Zweimal „Abschnitt“ in derselben Sekunde: dazwischen liegt kein Punkt, also auch keine Runde
+const doppelt = new Decoder(Stream.fromByteArray(Array.from(fitDatei(punkte, [grenzen[0], grenzen[0], ...grenzen], ftp)))).read();
+assert.deepEqual([doppelt.errors.length, doppelt.messages.lapMesgs.length, doppelt.messages.recordMesgs.length], [0, w.seg.length, w.D], 'doppelte Grenzen zählen einmal');
 console.log('\nFIT in Ordnung:', bytes.length, 'Bytes,', m.recordMesgs.length, 'Punkte,', m.lapMesgs.length, 'Runden');
 console.log('Sitzung:', { avgPower: sitzung.avgPower, normalizedPower: sitzung.normalizedPower, tss: sitzung.trainingStressScore, if: sitzung.intensityFactor, kcal: sitzung.totalCalories, km: sitzung.totalDistance / 1000 });

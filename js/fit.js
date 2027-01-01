@@ -67,7 +67,7 @@ export function fitDatei(punkte, grenzen, ftp) {
   msg(21, [[253, 'u32', zeit(alles.ende)], [0, 'enum', 0], [1, 'enum', 4]]);                                      // Timer Stopp
 
   const summen = k => [[2, 'u32', zeit(k.start)], [7, 'u32', (k.ende - k.start + 1) * 1000], [8, 'u32', k.sekunden * 1000], [9, 'u32', k.strecke * 100]];
-  const starts = [0, ...grenzen.filter(g => g > 0 && g < punkte.length)];
+  const starts = [...new Set([0, ...grenzen])].filter(g => g < punkte.length);   // jede einmal: zwei Wechsel in derselben Sekunde ergäben eine leere Runde
   starts.forEach((von, nr) => {
     const k = kennzahlen(punkte.slice(von, starts[nr + 1] ?? punkte.length), ftp);
     msg(19, [[254, 'u16', nr], [253, 'u32', zeit(k.ende)], [0, 'enum', 9], [1, 'enum', 1], ...summen(k),
