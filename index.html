@@ -23,6 +23,7 @@
   </header>
 
   <div id="f-live" hidden></div>
+  <div id="w-offen" hidden></div>
 
   <section id="t-training">
   <div id="cockpit">
@@ -39,7 +40,7 @@
       </div>
     </div>
     <div id="neben">
-      <div>
+      <div id="g-block">
         <div id="geraete">
           <button id="b-trainer" class="geraet">
             <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19"/><circle cx="24" cy="24" r="5"/><path d="M24 5v14M24 29v14M5 24h14M29 24h14"/></svg>
@@ -186,6 +187,7 @@
 </main>
 
 <div id="fahrt" hidden>
+  <button id="b-sim" hidden>Simulator, zählt nicht<u>Trainer verbinden</u></button>
   <div id="buehne">
     <div id="video"></div>
     <div id="fern" hidden><p>Starte deinen Film in einem anderen Tab, das kleine Fenster bleibt vorn</p><button type="button" id="b-klein">Kleines Fenster öffnen</button></div>
@@ -283,6 +285,14 @@
     </div>
   </div>
 </div>
+
+<dialog id="fehlt" class="fenster" tabindex="-1" autofocus>
+  <button type="button" class="zu" aria-label="Schließen">×</button>
+  <h2 id="f-titel"></h2>
+  <p id="f-text"></p>
+  <div id="f-geraete"></div>
+  <button type="button" id="f-los"></button>
+</dialog>
 
 <dialog id="schluss" class="fenster" tabindex="-1">
   <h2>Fahrt beenden?</h2>

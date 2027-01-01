@@ -15,7 +15,8 @@ import { auswahlEinrichten, uhr as filmUhr } from './auswahl.js';
 import { filmeEinrichten, filmRest } from './filme.js';
 import { zusammen } from './abgleich.js';
 import { GEHT, kleinOeffnen, kleinZu, kleinZeigen, kleinMelden, kleinEnde } from './klein.js';
-import { kontoEinrichten, abgleichen, abgleichenJetzt, baldAbgleichen, fahrtFertig, bewertet, kontoName, liveMelden, RUFE, sicher } from './konto.js';
+import { kontoEinrichten, abgleichen, abgleichenJetzt, baldAbgleichen, fahrtFertig, bewertet, kontoName, kontoId, liveMelden, RUFE, sicher, wann } from './konto.js';
+import { fahrtSichern, offeneFahrten, fahrtVergessen } from './ablage.js';
 
 const $ = id => document.getElementById(id);
 const uhr = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -294,9 +295,22 @@ function geraeteZeigen() {
   if (klein) b.querySelector('em').textContent = '';
   const s = /Teile/.test(werte.schaltung) ? '' : werte.schaltung, hinweis = werte.gesperrt ? 'Zwift hat die Tasten am linken Teil des Click gesperrt. Schalte rechts: + hoch, B herunter. Lass den linken trotzdem verbunden, er hält den rechten wach.'
     : /Click/.test(s) ? 'Hat dein Click zwei Teile, verbinde beide, auch wenn du nur rechts schaltest: Allein schläft der rechte nach gut einer Minute ohne Tastendruck ein. Drück links eine Taste, tippe noch einmal auf „Schaltung“ und wähle den anderen Click.'
-    : /Play/.test(s) ? 'Hat dein Controller zwei Teile, tippe noch einmal auf „Schaltung“ und verbinde den zweiten.' : werte.trainer ? '' : OHNE;
+    : /Play/.test(s) ? 'Hat dein Controller zwei Teile, tippe noch einmal auf „Schaltung“ und verbinde den zweiten.' : werte.trainer || $('fehlt').open && navigator.bluetooth ? '' : OHNE;   // im Fenster vor dem Start steht es schon
   if (hinweis !== hinweisVor) $('g-hinweis').textContent = hinweisVor = hinweis;   // nur bei einer Änderung, sonst wäre „Verbinden hat nicht geklappt“ sofort wieder weg
+  const ohne = [!werte.trainer && 'Trainer', !werte.gurt && 'Pulsgurt'].filter(Boolean);
+  $('f-titel').textContent = ohne.length ? `${ohne.join(' und ')} ${ohne.length > 1 ? 'fehlen' : 'fehlt'}` : 'Alles verbunden';
+  $('f-text').textContent = !werte.trainer ? 'Ohne Trainer sind die Werte erfunden, und die Fahrt zählt nicht.' : !werte.gurt ? 'Ohne Pulsgurt fehlen der Puls in der Datei und die Messung für die Analyse.' : '';
+  $('f-los').textContent = !werte.trainer ? 'Nur ausprobieren' : !werte.gurt ? 'Ohne Puls starten' : 'Start'; $('f-los').classList.toggle('haupt', !ohne.length);
 }
+// Vor dem Start fehlt Trainer oder Pulsgurt: nachfragen, sonst fährt man im Simulator, ohne es zu merken. Die Kacheln wandern solange ins Fenster
+function fehltFragen() {
+  const block = $('g-block'), platz = document.createElement('div'); platz.style.height = block.offsetHeight + 'px';
+  block.replaceWith(platz); $('f-geraete').append(block);
+  $('fehlt').addEventListener('close', () => { platz.replaceWith(block); geraeteZeigen(); }, { once: true });
+  $('fehlt').showModal(); $('fehlt').focus(); geraeteZeigen();   // Fokus aufs Fenster, damit die Eingabetaste nichts auslöst
+}
+$('fehlt').querySelector('.zu').addEventListener('click', () => $('fehlt').close());
+$('f-los').addEventListener('click', () => { $('fehlt').close(); losfahren(); });
 setInterval(() => { if (!$('start').hidden && (werte.trainer || werte.gurt || werte.schaltung)) geraeteZeigen(); }, 500);
 beiAenderung(startZeigen);
 $('b-vergessen').addEventListener('click', () => { if (confirm('Alle Videos wieder als ungesehen behandeln?')) { gesehenVergessen(); abgleichen(); startZeigen(); } });
@@ -314,7 +328,7 @@ if (!navigator.bluetooth) {                  // z. B. DuckDuckGo, Safari, Firefo
       ? 'Auf iPhone und iPad geht das nur in einem Browser mit Bluetooth, zum Beispiel <a href="https://apps.apple.com/de/app/id1492822055" target="_blank" rel="noopener">Bluefy</a>. Sonst nimm Chrome am Rechner oder auf einem Android-Handy.'
       : 'Öffne die Seite in Chrome oder Edge, am Rechner oder auf einem Android-Handy.') + ' Hier geht nur der Simulator.';
   $('g-hinweis').classList.add('wichtig');
-  $('b-trainer').disabled = $('b-gurt').disabled = $('b-schaltung').disabled = true;
+  $('b-trainer').disabled = $('b-gurt').disabled = $('b-schaltung').disabled = $('b-sim').disabled = true;
 }
 async function geraetWaehlen(verbinden) {
   $('g-hinweis').textContent = hinweisVor;   // die Meldung vom letzten Versuch
@@ -347,7 +361,7 @@ kontoEinrichten({
     startZeigen(); analyseZeigen();
   },
   leeren() { videoStandSetzen({ videos: {}, stellen: {}, vergessen: 0 }); bewertungen = {}; filmnoten = {}; E.film = null; einstellen({ quelle: '', spotify: '', ...PERSON, am: 0 }); startZeigen(); analyseZeigen(); },
-  tipps(t) { freundTipps = t; filmeZeigen(); },
+  tipps(t) { freundTipps = t; filmeZeigen(); offenZeigen(); },   // das Konto ist geladen
   waehlen(id) { E.training = id; E.kategorie = 'Alle'; E.laenge = ''; sichern(); startZeigen(); reiter('training'); },
 });
 
@@ -395,8 +409,8 @@ function trainingSetzen() {
 }
 const dateiname = () => 'Rollenkino - ' + S.namen.join(' + ').replace(/ *\/ */g, '-');   // aus 30 / 15 wird 30-15
 
-$('los').addEventListener('click', () => {
-  if (S.W) return weiterfahren();
+$('los').addEventListener('click', () => S.W ? weiterfahren() : werte.trainer && werte.gurt ? losfahren() : fehltFragen());
+function losfahren() {
   trainingSetzen();
   S.phasen = phasen(S.W);
   S.bias = E.intensitaet / 100 || 1;
@@ -406,6 +420,7 @@ $('los').addEventListener('click', () => {
   // Der Download heißt wie das Training. Im Ordner fahrten/ kommt der Zeitpunkt dazu, sonst überschriebe dieselbe Fahrt die vom letzten Mal.
   S.name = `${dateiname()} ${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())} ${zwei(d.getHours())}${zwei(d.getMinutes())}.fit`;
   if (!werte.trainer) simStarten(() => S.pause ? 0 : S.gang ? gangWatt(S.gang, 85, E.gewicht + 9) : S.ziel, E.ftp);
+  $('b-sim').hidden = !werte.sim;
   $('start').hidden = true; $('fahrt').hidden = false; $('fern').hidden = !anderswo();
   if (TOUCH) document.documentElement.requestFullscreen?.().catch(() => {});   // am Handy zählt jeder Pixel; das iPhone kann das nicht
   groessen();
@@ -418,7 +433,7 @@ $('los').addEventListener('click', () => {
   S.zuletzt = performance.now();
   S.uhr = setInterval(takt, 250);
   new Worker('js/takt.js').onmessage = () => { if (S.W && document.hidden) takt(); };
-});
+}
 const kleinAuf = () => kleinOeffnen(t => TUN[t](), () => { $('b-klein').hidden = false; }).then(() => { $('b-klein').hidden = true; }, e => fehlerMerken('Kleines Fenster: ' + e.message));
 $('b-klein').addEventListener('click', kleinAuf);
 
@@ -446,7 +461,7 @@ function weiterfahren() {
 
 // Bildschirm bleibt an. Nach einem Wechsel in eine andere App ist das vergessen, also neu anfordern.
 function wach() { navigator.wakeLock?.request('screen').catch(() => {}); }
-document.addEventListener('visibilitychange', () => { if (!S.W) return; if (document.hidden) { video.merken(); abgleichen(); } else wach(); });
+document.addEventListener('visibilitychange', () => { if (!S.W) return; if (document.hidden) { video.merken(); abgleichen(); zwischenlagern(); } else wach(); });
 
 function takt() {
   const jetzt = performance.now(), dt = Math.min(5, (jetzt - S.zuletzt) / 1000);
@@ -511,7 +526,12 @@ function widerstand() {
 }
 
 function fahren(dt) {
-  S.t += dt; S.zeit += dt; S.simuliert ||= werte.sim;
+  S.t += dt; S.zeit += dt;
+  if (S.simuliert && !werte.sim) {           // unterwegs doch verbunden: die erfundenen Werte fallen weg, ab hier zählt die Fahrt
+    S.punkte.length = S.grenzen.length = zurueck.length = S.zeit = S.dist = 0; zurueckZeigen();
+    melden('Trainer verbunden, ab jetzt zählt die Fahrt', 5000);
+  }
+  S.simuliert = werte.sim;
   if (S.t >= S.W.D) return beenden();
   const s = S.s = segBei(S.W, S.t);
   S.ziel = Math.round(vorgabeW(s, S.bias, S.mess));
@@ -534,6 +554,7 @@ function fahren(dt) {
     const vor = S.punkte[S.punkte.length - 1];
     schritt(S.M, S.z, watt); messen(S.M, S.z, werte.hf);
     S.punkte.push({ t: Math.max(vor ? vor.t + 1 : 0, Math.round(Date.now() / 1000)), w: watt, hf: werte.hf, kad: werte.kad, v: S.v, dist: S.dist, soll: S.ziel, ...(s.seg.mess && { m: s.seg.mess, mk: s.k }) });
+    if (S.punkte.length % 10 === 0) zwischenlagern();
     if (S.punkte.length % 60 === 0) { S.sichert = speichern(); video.merken(); if (!zurueck.length) abgleichen(); }   // auf dem Server bliebe ein Video gesehen, auch wenn man es gleich zurücknimmt
   }
 
@@ -608,6 +629,7 @@ function zeichnen() {
   const fehlt = weg(), steht = fehlt === 'trainer' && !werte.sim;   // ein Gerät kam nicht von selbst wieder. Ohne Trainer steht die Fahrt: dafür der große Knopf
   const klein = !!fehlt && !steht && !TOUCH;   // am Handy verbindet sich ein Gerät von selbst neu
   $('b-neu').hidden = !steht;
+  if ($('b-sim').hidden === werte.sim) { $('b-sim').hidden = !werte.sim; groessen(); zahlenWege(); }   // der Streifen oben nimmt der Bühne Platz
   if (klein) $('k-neu').lastElementChild.textContent = GERAETE[fehlt][0];
   if ($('k-neu').hidden === klein) { $('k-neu').hidden = !klein; skalieren(); }
   $('knoepfe').classList.toggle('pause', S.pauseHand); $('k-pause').textContent = S.pauseHand ? 'Weiter' : 'Pause';
@@ -849,7 +871,7 @@ function abschnittWeiter() {
   }]);
   zurueckZeigen();
 }
-for (const id of ['regler', 'z-groesse', 'knoepfe', 'zurueck', 'b-neu']) $(id).addEventListener('mousedown', e => e.preventDefault());   // kein Fokus, sonst löst die Leertaste den Knopf aus
+for (const id of ['regler', 'z-groesse', 'knoepfe', 'zurueck', 'b-neu', 'b-sim']) $(id).addEventListener('mousedown', e => e.preventDefault());   // kein Fokus, sonst löst die Leertaste den Knopf aus
 $('regler').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) regeln(Math.sign(b.dataset.s)); });
 $('z-groesse').addEventListener('click', e => { const b = e.target.closest('button'); if (b && S.W) groesser(+b.dataset.g); });
 
@@ -883,6 +905,7 @@ addEventListener('keydown', e => {
 $('b-leiste').addEventListener('click', () => TUN.h());
 $('zurueck').addEventListener('click', () => TUN.z());
 $('b-neu').addEventListener('click', () => TUN.v());
+$('b-sim').addEventListener('click', () => geraetWaehlen(trainerVerbinden));
 $('knoepfe').addEventListener('click', e => {
   const b = e.target.closest('button'), k = $('knoepfe').classList;
   k.toggle('offen', b?.id === 'b-mehr' && !k.contains('offen'));   // Handy quer: die seltenen Knöpfe hinter den drei Punkten. Jede Wahl und jeder Tipp daneben schließt sie wieder
@@ -907,6 +930,7 @@ $('b-verwerfen').addEventListener('click', async () => {
   if (S.live) liveMelden();
   musik.aus(); video.merken(); video.halt();
   if (document.fullscreenElement) document.exitFullscreen();
+  await vergessen();
   if (LOKAL) { await S.sichert; await fetch('/api/verwerfen?name=' + encodeURIComponent(S.name), { method: 'POST' }).catch(() => {}); }   // die zwischengespeicherte Datei
   await abgleichen();                        // nur die Stellen im Video, keine Fahrt
   location.reload();
@@ -919,7 +943,43 @@ async function speichern() {
   try { return (await (await fetch('/api/fahrt?name=' + encodeURIComponent(S.name), { method: 'POST', body: datei() })).json()).pfad; } catch { return null; }
 }
 
+// ---------- Keine Fahrt geht verloren ----------
+// Alle 10 s liegt der Stand der Fahrt im Browser. Er fällt erst weg, wenn die Datei irgendwo gesichert ist oder jemand die Fahrt verwirft. Der Tab hält dazu ein Schloss,
+// das mit ihm verschwindet: sonst böte ein zweiter Tab die laufende Fahrt an
+function zwischenlagern() {
+  if (S.simuliert || S.punkte.length < 30) return;
+  const zeit = S.punkte[0].t, { id, kat } = S.W, { namen, bias, messZ, punkte, grenzen } = S;
+  if (S.lager !== zeit) { S.lager = zeit; navigator.locks?.request('rk-fahrt-' + zeit, () => new Promise(() => {})); }
+  fahrtSichern({ nutzer: kontoId(), zeit, id, kat, namen, bias, messZ, punkte, grenzen }).catch(e => fehlerMerken('Sichern: ' + e.message));
+}
+const vergessen = () => S.lager && fahrtVergessen(kontoId(), S.lager).catch(() => {});
+const wartet = new Set();                    // auf diese Schlösser: der Tab mit der Fahrt ist noch offen oder nach dem Neuladen noch nicht ganz weg
+async function offenZeigen() {
+  const nutzer = kontoId(), tabs = (await navigator.locks?.query())?.held.map(l => l.name) || [];
+  const alle = await offeneFahrten(nutzer).catch(() => []), da = alle.filter(f => !tabs.includes('rk-fahrt-' + f.zeit));
+  if (nutzer !== kontoId()) return;          // inzwischen ist das Konto geladen
+  for (const { zeit } of alle) if (!wartet.has(zeit) && tabs.includes('rk-fahrt-' + zeit)) {
+    wartet.add(zeit); navigator.locks.request('rk-fahrt-' + zeit, () => {}).then(() => { wartet.delete(zeit); offenZeigen(); });
+  }
+  $('w-offen').hidden = !da.length;
+  $('w-offen').innerHTML = da.map(f => `<div><p><b>Diese Fahrt ist noch nicht gespeichert</b><span>${sicher(f.namen.join(' + '))}, ${wann(f.zeit)} um ${new Date(f.zeit * 1000).toLocaleTimeString('de', { hour: 'numeric', minute: '2-digit' })}, ${uhr(f.punkte.length)} gefahren</span></p>
+    <div class="rufe"><button type="button" class="haupt">Speichern</button><button type="button">Verwerfen</button></div></div>`).join('');
+  da.forEach((f, k) => {
+    const [ja, nein] = $('w-offen').children[k].querySelectorAll('button');
+    ja.onclick = () => { Object.assign(S, { W: f, namen: f.namen, bias: f.bias, messZ: f.messZ, punkte: f.punkte, grenzen: f.grenzen, simuliert: false }); $('start').hidden = true; beenden(); };
+    nein.onclick = async () => { if (confirm('Diese Fahrt endgültig löschen?')) { await fahrtVergessen(nutzer, f.zeit); offenZeigen(); } };
+  });
+}
+offenZeigen();
+$('e-laden').addEventListener('click', () => { if ($('e-laden').href) vergessen(); });
 async function beenden() {
+  zwischenlagern();
+  try { await abschliessen(); } catch (e) {
+    fehlerMerken('Ende der Fahrt: ' + e.message); $('e-sichern').hidden = true; $('e-datei').classList.add('wichtig');
+    $('e-datei').textContent = 'Beim Speichern ist ein Fehler aufgetreten. Die Fahrt ist nicht verloren: Sie liegt in diesem Browser und steht nach „Neue Fahrt“ auf der Startseite. Bitte melde den Fehler.';
+  }
+}
+async function abschliessen() {
   clearInterval(S.uhr);
   const W = S.W; S.W = null; S.id = W.id;
   if (E.erg) zielSetzen(null);
@@ -929,19 +989,19 @@ async function beenden() {
   $('fahrt').hidden = true; $('ende').hidden = false;
   if (S.live) liveMelden();
   $('e-jubel').textContent = S.rufer.size ? `Angefeuert von ${new Intl.ListFormat('de').format(S.rufer)}` : '';
-  $('e-titel').textContent = `${S.namen.join(' + ')} · ${Math.round(S.bias * 100)} %`;
+  $('e-titel').textContent = `${S.namen.join(' + ')} · ${Math.round(S.bias * 100)} %${S.simuliert ? ' · Simulator, zählt nicht' : ''}`;
   if (S.punkte.length < 30) { $('e-zahlen').textContent = 'Zu kurz zum Speichern (unter 30 Sekunden).'; $('e-sichern').hidden = true; return; }
   const k = kennzahlen(S.punkte, E.ftp), zahl = (wert, name) => `<div><b>${wert}</b><span>${name}</span></div>`;
   $('e-zahlen').innerHTML = zahl(uhr(k.sekunden), 'Fahrzeit') + zahl(Math.round(k.watt) + ' W', 'Leistung im Mittel') + zahl(Math.round(k.np) + ' W', 'Normalized Power')
     + zahl(k.hf ? Math.round(k.hf) : '·', 'Puls im Mittel') + zahl(k.hfMax ? Math.round(k.hfMax) : '·', 'Puls höchstens') + zahl(Math.round(k.kj) + ' kJ', 'Arbeit') + zahl((k.strecke / 1000).toFixed(1).replace('.', ',') + ' km', 'Strecke');
-  const pfad = await speichern();
+  const pfad = await speichern(); if (pfad) vergessen();
   $('e-datei').textContent = pfad ? 'Gespeichert: ' + pfad : LOKAL ? 'Der Server hat die Datei nicht gespeichert, bitte herunterladen.' : '';
   $('e-zeigen').hidden = !pfad;
   const fit = new File([datei()], dateiname() + '.fit', { type: 'application/octet-stream' });
   $('e-laden').href = URL.createObjectURL(fit);
   $('e-laden').download = dateiname() + '.fit';
   if (TOUCH && navigator.canShare?.({ files: [fit] })) {   // iPhone: in Dateien sichern oder an eine andere App geben
-    $('e-teilen').hidden = false; $('e-teilen').onclick = () => navigator.share({ files: [fit] }).catch(() => {});
+    $('e-teilen').hidden = false; $('e-teilen').onclick = () => navigator.share({ files: [fit] }).then(vergessen, () => {});
   }
   const test = auswerten(S.punkte); testZeigen(test);
   if (!S.simuliert) {

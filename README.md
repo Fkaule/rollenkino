@@ -19,7 +19,7 @@ Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, 
 1. Adresse einer YouTube-Playlist einfügen. Statt der Adresse stehen danach Name und Bild da, ein Klick darauf öffnet sie wieder (bei der Musik genauso). Die Playlist geht bei dem Video weiter, das zuletzt lief, an der gemerkten Stelle. Gesehene Videos werden übersprungen (gemerkt in Rollenkino, nicht im YouTube-Konto). Über „Videos auswählen“ lassen sich aus den noch offenen Videos welche aussuchen, sie laufen in der Reihenfolge des Antippens, danach geht es mit den übrigen weiter (YouTube nennt höchstens die ersten 200 einer Playlist). Bei jedem Video steht, ob es in die Zeit passt, in der das gewählte Training Video zeigt. Andere angefangene Playlists stehen darunter zum Antippen. Das Häkchen an einem Video heißt: schon gesehen (den Verlauf von YouTube kann keine App lesen).
 - Radfilme: nach „Filme zeigen“ schlägt die Startseite Filme vor, die in die Zeit ohne Intervalle passen: eine feste Auswahl (`js/filme.js`), dazu einmal am Tag das Neueste ab 15 min aus drei Kanälen. Der gewählte Film läuft zuerst, danach die eigene Playlist.
 2. Training wählen: 58 Stück, 30 min bis 2 h, fünf Stufen, filterbar nach Art (Grundlage, Tempo, Sweet Spot, Schwelle, VO2max, Sprint, Gemischt) und Länge.
-3. Trainer und Pulsgurt verbinden. Ohne Trainer läuft ein Simulator.
+3. Trainer und Pulsgurt verbinden. Fehlt einer davon, fragt die App beim Start nach. Ohne Trainer läuft ein Simulator, ein Streifen oben sagt es die ganze Fahrt über. Verbindet man den Trainer unterwegs, beginnt die Aufzeichnung von da an.
 4. FTP und Pulsgrenze eintragen, Start.
 
 ## Was es tut
@@ -50,6 +50,7 @@ Ohne Konto bleiben Einstellungen und die Liste der gesehenen Videos im Browser, 
 - Musik: eine Spotify-Playlist (Adresse auf der Startseite; ganze Lieder nur, wenn man im selben Browser bei Spotify angemeldet ist, sonst kurze Ausschnitte), sonst Dateien im Ordner `musik/` (mp3, m4a, ogg, wav, flac), sonst ein einfacher Takt aus dem Rechner.
 - Am Ende Sterne für das Training vergeben; die Karten zeigen den Schnitt, der Filter „Bewertet“ die besten zuerst (bleibt im Browser).
 - Aufzeichnung als FIT-Datei in `fahrten/`, jede Minute zwischengespeichert, eine Runde je Abschnitt. Der Download heißt `Rollenkino - Name des Trainings.fit`, in `fahrten/` kommen Datum und Uhrzeit dazu.
+- Keine Fahrt geht verloren: Der Browser sichert die laufende Fahrt alle 10 s. Nach Absturz, Neuladen oder einem Fehler am Ende bietet die Startseite sie wieder an, mit „Speichern“ und „Verwerfen“, bis es ihre Datei gibt.
 
 ## Knöpfe und Tasten während der Fahrt
 
@@ -120,7 +121,7 @@ Bei Antritten von 15 s kommt der ERG-Modus kaum hinterher: dafür selbst kräfti
 - `js/puls.js`: Pulsmodell, Vorhersage und Lernen
 - `js/form.js`: Messung im Einfahren, Verlauf und Urteil; `js/formansicht.js`: wie das aussieht (nicht `analyse.js`, den Namen sperren Werbeblocker)
 - `js/fahrtblatt.js`: das Blatt zu einer Fahrt, Verlauf und Zeit je Bereich
-- `js/ablage.js`: die FIT-Dateien der letzten Fahrten im Browser
+- `js/ablage.js`: die FIT-Dateien der letzten Fahrten im Browser und die laufende Fahrt
 - `js/gaenge.js`: virtuelle Gänge und Tasten der Zwift-Controller
 - `js/geraete.js`: Bluetooth und Simulator
 - `js/medien.js`: YouTube, Musik, Signaltöne

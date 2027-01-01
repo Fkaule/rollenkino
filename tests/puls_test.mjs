@@ -1,7 +1,7 @@
 // Pulsvorhersage: die Zeiten ohne Video, die schon zu Beginn im Bild stehen, sind die, in denen es dann wirklich ausgeht
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null };
-const { modell, zustand, schritt, voraus, ueber, ohneVideo } = await import('../js/puls.js'), { TRAININGS, segBei } = await import('../js/trainings.js');
+const { modell, zustand, schritt, voraus, ueber, ohneVideo, lernen, verlauf } = await import('../js/puls.js'), { TRAININGS, segBei } = await import('../js/trainings.js');
 
 assert.deepEqual(ueber([1, 5, 5, 1, 5], 10, 5), [{ t: 11, ende: 13 }, { t: 14, ende: 15 }]);
 
@@ -26,4 +26,8 @@ for (const w of TRAININGS) for (const grenze of [150, 160, 170]) {
   assert.deepEqual(ist, soll, `${w.id} bei Grenze ${grenze}`);
 }
 assert.ok(phasen > 100);
+// Dieselbe Fahrt noch einmal gespeichert, weil sie nach einem Absturz wieder angeboten wurde: Das Modell merkt sie sich einmal
+const ablage = {}; globalThis.localStorage = { getItem: k => ablage[k] ?? null, setItem: (k, wert) => { ablage[k] = wert; } };
+let x = 0; const fahrt = Array.from({ length: 1800 }, (_, t) => { const w = t % 600 < 300 ? 220 : 120; x += (w - x) / 50; return { w, hf: 95 + 0.3 * x }; });
+assert.ok(lernen(fahrt, 1e12)); lernen(fahrt, 1e12); assert.equal(verlauf().length, 1); lernen(fahrt, 2e12); assert.equal(verlauf().length, 2);
 console.log(`Puls in Ordnung: ${TRAININGS.length} Trainings, das Video geht zur angezeigten Zeit aus und wieder an`);

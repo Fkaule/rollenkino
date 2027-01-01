@@ -5,7 +5,7 @@ import { saeubern, zusammen } from './abgleich.js';
 import { TRAININGS, profil } from './trainings.js';
 import { blattEinrichten, blattZeigen, minuten } from './fahrtblatt.js';
 import { fitnessHtml } from './formansicht.js';
-import { dateiAblegen, dateiHolen, dateienLoeschen } from './ablage.js';
+import { dateiAblegen, dateiHolen, dateienLoeschen, fahrtVergessen } from './ablage.js';
 
 const FLY = 'https://rollenkino.fly.dev', ANDERE = ['https://fkaule.github.io', 'http://localhost:8925', 'http://127.0.0.1:8925'];
 const OFFEN = true;                          // zeigt auf Pages und lokal den Weg zur Fassung mit Konto
@@ -51,7 +51,7 @@ const eigeneWerte = () => { try { return JSON.parse(localStorage.getItem('rk-fah
 const eigeneWerteSetzen = w => { try { localStorage.setItem('rk-fahrtwerte', JSON.stringify(Object.fromEntries(Object.entries(w).sort((a, b) => b[0] - a[0]).slice(0, 30)))); } catch {} };   // voll: dann eben ohne
 let letzte = null;
 function ablegen() { wartelisteSetzen([...warteliste().filter(f => f.zeit !== letzte.zeit), letzte]); return senden(); }
-export const kontoName = () => ich?.name || '';
+export const kontoName = () => ich?.name || '', kontoId = () => ich?.id || '';
 export function bewertet(sterne) { if (letzte) { letzte.sterne = sterne; ablegen(); } }
 
 const hochladen = async (zeit, datei) => (await ruf(`strava/hochladen?zeit=${zeit}&name=${encodeURIComponent(datei.name.replace(/\.fit$/, ''))}`, datei)).id;   // null: angenommen, aber noch in Arbeit
@@ -60,7 +60,7 @@ export async function fahrtFertig(f, werte, echt, datei) {
   if (!ich?.name) return;
   abgleichen(); privat?.schluss(datei);
   if (echt) {
-    dateiAblegen(ich.id, f.zeit, datei).catch(() => {});   // zum späteren Hochladen, siehe wegeZeigen
+    dateiAblegen(ich.id, f.zeit, datei).then(() => fahrtVergessen(ich.id, f.zeit)).catch(() => {});   // zum späteren Hochladen, siehe wegeZeigen
     const { kurve, fitness, ...zahlen } = werte;
     eigeneWerteSetzen({ ...eigeneWerte(), [f.zeit]: werte });
     letzte = { ...f, ...(ich.werte && zahlen), ...(ich.werte > 1 && { kurve, fitness }), nutzer: ich.id }; await ablegen();
@@ -163,7 +163,7 @@ async function mitteilungEinrichten() {
 }
 
 // ---------- Anzeige ----------
-function wann(zeit) {
+export function wann(zeit) {
   const d = new Date(zeit * 1000), tag = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), n = Math.round((tag(new Date()) - tag(d)) / 864e5);
   return n === 0 ? 'heute' : n === 1 ? 'gestern' : n < 7 ? d.toLocaleDateString('de', { weekday: 'long' }) : d.toLocaleDateString('de', { day: 'numeric', month: 'long' });
 }
@@ -322,7 +322,7 @@ export async function kontoEinrichten(schnitt) {
   $('k-raus').addEventListener('click', tun(async () => { await abgleichen(); await mitteilungAus(); await ruf('abmelden'); location.reload(); }));
   $('k-loeschen').addEventListener('click', tun(async () => {
     if (!confirm('Konto löschen? Gespeicherte Stellen, Fahrten und Freunde verschwinden vom Server, die Messungen der Analyse auch aus diesem Browser. Das lässt sich nicht rückgängig machen. Was in Strava liegt, bleibt dort.')) return;
-    await mitteilungAus(); await ruf('konto/loeschen'); await dateienLoeschen(ich.id).catch(() => {}); for (const k of ['rk-fahrten', ...PERSOENLICH]) localStorage.removeItem(k); location.reload();   // rk-nutzer bleibt: so fängt das nächste Konto hier leer an
+    await mitteilungAus(); await ruf('konto/loeschen'); await dateienLoeschen(ich.id).catch(() => {}); await fahrtVergessen(ich.id).catch(() => {}); for (const k of ['rk-fahrten', ...PERSOENLICH]) localStorage.removeItem(k); location.reload();   // rk-nutzer bleibt: so fängt das nächste Konto hier leer an
   }));
   $('k-freunde').addEventListener('click', e => { const b = e.target.closest('[data-weg]'); if (b && confirm(`${b.dataset.name} entfernen? Ihr seht dann gegenseitig keine Fahrten mehr.`)) tun(() => ruf('freund/weg', { id: b.dataset.weg }))(); });
   for (const b of document.querySelectorAll('.b-einladen')) b.addEventListener('click', tun(async () => {

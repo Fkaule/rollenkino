@@ -92,7 +92,7 @@ button.klein { font-size: 13px; padding: 0; background: none; color: var(--text)
 #g-hinweis { margin: 2px 0 0; }
 #g-hinweis:empty { display: none; }
 #g-hinweis a { color: inherit; }
-#g-hinweis.wichtig { margin-top: 10px; font-size: 15px; padding: 14px 18px; border-radius: 14px; background: rgba(255, 99, 69, .14); color: var(--text); }
+#g-hinweis.wichtig, #e-datei.wichtig { margin-top: 10px; font-size: 15px; padding: 14px 18px; border-radius: 14px; background: rgba(255, 99, 69, .14); color: var(--text); }
 #quellen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; overflow-wrap: anywhere; }   /* sonst zöge ein langer Titel die Spalte über den Rand */
 #quellen > * { display: flex; flex-direction: column; gap: 9px; }
 #quellen .kopf { display: flex; align-items: center; gap: 16px; }
@@ -204,6 +204,10 @@ kbd { font: inherit; font-size: 12.5px; color: var(--text); background: var(--fl
 /* Fahrt: das Video füllt alles, unten eine schmale Leiste */
 #fahrt { --profil: 84px; height: 100%; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #000; }
 #buehne { flex: 1; position: relative; min-height: 0; }
+/* Ohne Trainer die ganze Fahrt über: ein Streifen ganz oben, der sich seinen Platz nimmt und nichts verdeckt */
+#b-sim { position: relative; z-index: 6; flex: none; display: flex; justify-content: center; gap: .8em; border-radius: 0; padding: 6px 12px; background: var(--verlauf); color: #1d0b09; font-size: min(15px, 4vw); font-weight: 700; line-height: 1.25; }
+#b-sim:disabled { cursor: default; }
+#b-sim:disabled u { display: none; }
 #buehne > iframe, #video { width: 100%; height: 100%; display: block; border: 0; background: radial-gradient(circle at 50% 40%, #16203a, #05080f); }
 #fern { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: var(--leise); font-size: 21px; }
 #fern p { margin: 0; }
@@ -485,7 +489,7 @@ details.kasten li b { color: var(--text); font-weight: 600; }
 .fenster h2, #t-freunde h2 { font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin: 0; }
 .fenster h3 { font-size: 17px; margin: 26px 0 10px; }
 .fenster > .zu { float: right; width: 40px; height: 40px; padding: 0; margin: -6px -10px 0 0; font-size: 26px; line-height: 1; background: none; color: var(--leise); }
-.fenster button:not(.haupt, .klein, .zu), .fenster .knopf { background: var(--linie); }
+.fenster button:not(.haupt, .klein, .zu, .geraet), .fenster .knopf { background: var(--linie); }
 .fenster a:not(.knopf), #e-strava a { color: var(--text); text-underline-offset: 3px; }
 .fenster ul { margin: 18px 0 22px; padding-left: 20px; display: grid; gap: 8px; }
 #k-stand { margin: 14px 0 0; color: #ff9a66; }
@@ -554,13 +558,14 @@ details.kasten li b { color: var(--text); font-weight: 600; }
 #a-stand { flex: 1; color: var(--leise); font-size: 15px; }
 
 /* Zuletzt gefahren, von dir und deinen Freunden */
-#f-live { display: grid; gap: 12px; margin: 0 0 24px; }
-#f-live[hidden] { display: none; }
-#f-live > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 24px; padding: 18px 22px; border-radius: 20px; background: var(--flaeche); box-shadow: inset 0 0 0 1px var(--akzent); }
-#f-live p { margin: 0; }
-#f-live b { display: block; font-size: 20px; overflow-wrap: anywhere; }
-#f-live span { color: var(--leise); }
-#f-live .rufe { display: flex; flex-wrap: wrap; gap: 10px; }
+#f-live, #w-offen { display: grid; gap: 12px; margin: 0 0 24px; }
+.angehalten #w-offen { display: none; }
+:is(#f-live, #w-offen) > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 24px; padding: 18px 22px; border-radius: 20px; background: var(--flaeche); box-shadow: inset 0 0 0 1px var(--akzent); }
+:is(#f-live, #w-offen) p { margin: 0; }
+:is(#f-live, #w-offen) b { display: block; font-size: 20px; overflow-wrap: anywhere; }
+:is(#f-live, #w-offen) span { color: var(--leise); }
+:is(#f-live, #w-offen) .rufe { display: flex; flex-wrap: wrap; gap: 10px; }
+#w-offen button:not(.haupt) { background: var(--linie); }
 #f-live button { background: var(--linie); display: flex; align-items: center; gap: 8px; }
 #f-live button svg { width: 20px; height: 20px; fill: var(--akzent); }
 #f-live button i { font-style: normal; }
@@ -947,6 +952,13 @@ button { touch-action: manipulation; }
 #text h2 { font-size: 21px; margin: 34px 0 6px; }
 #text ul { padding-left: 20px; display: grid; gap: 8px; }
 
+/* Fenster vor dem Start, wenn Trainer oder Pulsgurt fehlen */
+#f-titel { padding-right: 34px; }
+#f-text { margin: 10px 0 14px; text-wrap: balance; }
+#f-text:empty { margin: 0 0 10px; }
+#fehlt .geraet:not(.an, .knapp, :disabled) em { background: var(--verlauf); color: #1d0b09; }
+#f-los { margin-top: 18px; }
+
 /* Fenster beim Beenden */
 #schluss .hinweis { margin: 12px 0 22px; }
 #schluss .reihe { justify-content: flex-end; }
@@ -956,5 +968,5 @@ button { touch-action: manipulation; }
 /* Größe der Anzeige am Rechner (Einstellung, je Gerät): alles in px, daher CSS-zoom; am Handy übernimmt der Viewport (app.js skalieren) */
 #start, #ende, .fenster, #melden, #auswahl { zoom: var(--skala, 1); }
 /* in der Fahrt die Zahlen, Knöpfe und Beschriftungen; Ring und große Zahlen richten sich schon nach dem Fenster */
-#meldung, #zurueck, #b-neu, #s-kopf, .wert span, .wert small { zoom: var(--leiste, 1); }
+#meldung, #zurueck, #b-neu, #b-sim, #s-kopf, .wert span, .wert small { zoom: var(--leiste, 1); }
 #zahlen { zoom: var(--zahlen, 1); }

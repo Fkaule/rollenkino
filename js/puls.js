@@ -89,7 +89,7 @@ export function lernen(punkte, datum = Date.now()) {
     if (!best || rmse < best.rmse) best = { datum, a: c[0], b1: c[1], b2: c[2], tau, tauLang, rmse, minuten: Math.round(n / 60) };
   }
   if (!best) return null;
-  const v = verlauf(); v.push(best);
+  const v = verlauf().filter(x => x.datum !== datum); v.push(best);   // dieselbe Fahrt noch einmal gespeichert: zählt einmal
   localStorage.setItem(SCHLUESSEL, JSON.stringify(v.slice(-MERKEN)));
   return best;
 }
